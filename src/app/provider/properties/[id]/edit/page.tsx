@@ -61,9 +61,9 @@ async function EditPropertyContent({
     );
   }
 
-  if (!["draft", "rejected"].includes(property.publication_status)) {
+  if (!["draft", "rejected", "published"].includes(property.publication_status)) {
     redirect(
-      "/list-property?message=This+listing+is+locked+while+under+review+or+published.",
+      "/list-property?message=This+listing+is+locked+while+under+admin+review.",
     );
   }
 
@@ -87,11 +87,14 @@ async function EditPropertyContent({
                 Property editor
               </p>
               <h1 className="mt-3 text-4xl font-bold tracking-tight text-[var(--forest)] sm:text-5xl">
-                Improve {property.name}
+                {property.publication_status === "published"
+                  ? `Manage ${property.name}`
+                  : `Improve ${property.name}`}
               </h1>
               <p className="mt-4 max-w-2xl text-base leading-7 text-[var(--muted)]">
-                Correct the listing details, keep all mandatory costs transparent,
-                and make sure availability matches what students can actually rent.
+                {property.publication_status === "published"
+                  ? "Changes to details, room types, rents and fees go live immediately. Keep availability accurate so students only see rooms you can actually rent."
+                  : "Correct the listing details, keep all mandatory costs transparent, and make sure availability matches what students can actually rent."}
               </p>
             </div>
 

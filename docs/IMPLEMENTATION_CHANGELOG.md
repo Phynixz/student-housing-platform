@@ -56,6 +56,31 @@ gateway or reservation behavior was implemented in this work.
 The hosted Supabase project still needs its **Site URL** and **Redirect URLs**
 updated in the dashboard. That setting cannot be changed from the repository.
 
+## 4. Landlord multi-room platform and accommodation payments
+
+- Replaced the single-room provider draft flow with repeatable room types. Each room type has its
+  own name, annual rent, capacity, total count, available count, and fee list.
+- Added a full provider editor for draft, rejected, and published listings. Content, rooms, fees,
+  and amenities can be edited live; photo upload/removal stays locked on published listings while
+  cover reordering remains available.
+- Added submit-for-review readiness validation covering ownership, description length, room count,
+  rent/capacity/availability, fees, and photos.
+- Added provider workspace analytics: portfolio room totals, availability, occupancy, listing
+  readiness, and inspection status filters.
+- Added verified platform agent assignment and removal per property, with agent-scoped workspaces.
+- Added provider settings for contact name and phone. Public provider name, verification, and
+  Paystack subaccount setup remain admin-controlled.
+- Added student accommodation payments after a completed inspection. Starting checkout requires an
+  available room and an active provider payout account; verification records the Paystack reference
+  and decrements the room type's availability once.
+- Added student payment history, resume-checkout, and verified-payment states, plus a provider
+  payments/payouts summary.
+- Updated the public marketplace to show every room type, a from-price card, per-room fee breakdowns,
+  room-type inspection selection, and a fully-occupied state.
+- Documented that the deployed schema has no reservation/tenancy/lease tables; a verified
+  `accommodation_payments` record is the current room-securing record.
+- No database migrations were added in this phase.
+
 ## Validation
 
 - `npm run lint`

@@ -17,6 +17,12 @@ Support requests and their row-level security policies are defined in
 Student profile updates and role protection are defined in
 `supabase/migrations/202611060001_allow_student_profile_updates.sql`.
 
+The deployed Supabase project also contains tables that are **not** represented by a checked-in
+migration in this repository, including `accommodation_payments`, `provider_payment_accounts`, and
+`property_agent_assignments`. They are documented here from the generated TypeScript types and the
+application queries. This phase deliberately adds no migrations; the application works against the
+deployed schema only.
+
 ## Why the schema is relational
 
 The product contains relationships that should be enforced by the database:
@@ -75,14 +81,21 @@ Public users can read only `published` properties.
 
 ### room_types
 
-Represents the actual type of room being offered.
+Represents the actual type of room being offered. A property may have many rows (for example
+single rooms, self-contained rooms, and shared rooms), each with its own rent, capacity, and
+availability.
 
 Fields include:
 
 - annual rent
 - capacity
+- total room count
 - available room count
 - availability update timestamp
+
+Room type names are unique per property (`unique(property_id, name)`). The public marketplace uses
+the cheapest room type as the card's "from" price and filter value while still exposing every room
+type on the details page.
 
 We keep room data separate from the property because one lodge may offer multiple room categories.
 
@@ -116,7 +129,8 @@ This will replace the current temporary `useState` Save button.
 
 ### inspection_requests
 
-Persists student inspection requests.
+Persists student inspection requests. Each request records the room type the student wants to
+inspect so the provider knows which availability to check.
 
 Current planned status flow:
 
@@ -125,6 +139,30 @@ Current planned status flow:
 or:
 
 `requested → declined/cancelled`
+
+### property_agent_assignments
+
+Links a property to the verified platform agent who manages it. One property has at most one active
+assignment (`property_id` is unique). The owning provider creates the assignment and can remove it;
+assigned agents can read the property's inspection requests and update room availability.
+
+### provider_payment_accounts
+
+Stores the Paystack subaccount an admin configures for a provider. One row per provider. Students
+cannot start an accommodation payment until the provider has an active payout account.
+
+### accommodation_payments
+
+Records Paystack checkout attempts for a completed inspection. This is the deployed room-securing
+record because separate `reservations`, `tenancies`, `leases`, `deposits`, or `payments` tables do
+not exist in the deployed schema.
+
+Key fields include `student_user_id`, `inspection_request_id`, `property_id`, `room_type_id`,
+`provider_id`, `reference`, `amount_kobo`, `status`, `checkout_url`, `paid_at`, and `verified_at`.
+
+When a payment is first verified, the application decrements the selected `room_types.available_count`
+once and updates `availability_updated_at`. The decrement is guarded by a `status=neq.paid` update so
+webhook retries and duplicate verification cannot double-count a payment.
 
 ### reports
 
@@ -169,6 +207,7 @@ Can:
 - read their own saved properties
 - create inspection requests for published properties
 - read their own inspection requests
+- start and read their own accommodation payments after a completed inspection
 - submit reports
 
 ### Providers
@@ -180,6 +219,10 @@ Can additionally:
 - create draft properties
 - manage child room/fee/image/amenity records for properties they own
 - read/update inspection requests for properties they manage
+- read accommodation payments for their own properties
+- read their own payout account summary
+
+`accommodation_payments` and `provider_payment_accounts` are not readable by anonymous users.
 
 ### Admins
 
@@ -221,14 +264,16 @@ This follows Supabase guidance for safer security-definer functions.
 
 The schema intentionally does not yet include:
 
-- payment transactions
+- dedicated reservation, tenancy, lease, or deposit tables (a verified
+  `accommodation_payments` row is the current room-securing record)
 - chat/messaging
 - reviews/ratings
 - university staff accounts
 - complex agent commissions
 - notification delivery tables
 
-Those features should be added only after the core discovery → inspection workflow is validated.
+Those features should be added only after the core discovery → inspection → payment workflow is
+validated. Adding reservation/tenancy tables requires an explicit schema migration decision.
 
 
 ## Mutation guards

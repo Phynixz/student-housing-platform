@@ -86,7 +86,7 @@ async function storageRemove(accessToken: string, storagePaths: string[]) {
   return response.ok;
 }
 
-async function getEditableProperty(propertyId: string, providerId: string) {
+async function getOwnedProperty(propertyId: string, providerId: string) {
   const rows = await supabaseAuthenticatedRest<
     Array<{
       id: string;
@@ -101,7 +101,11 @@ async function getEditableProperty(propertyId: string, providerId: string) {
     )}&select=id,name,publication_status&limit=1`,
   );
 
-  const property = rows[0];
+  return rows[0] ?? null;
+}
+
+async function getEditableProperty(propertyId: string, providerId: string) {
+  const property = await getOwnedProperty(propertyId, providerId);
 
   if (!property || !["draft", "rejected"].includes(property.publication_status)) {
     return null;
@@ -379,7 +383,7 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const property = await getEditableProperty(propertyId, provider.id);
+  const property = await getOwnedProperty(propertyId, provider.id);
 
   if (!property) {
     return NextResponse.json(

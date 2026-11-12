@@ -117,21 +117,27 @@ Need to review listings, manage verification states, handle reports, and keep ma
 
 - authenticated draft property form
 - atomic property + first room type creation
-- required fee entry
+- additional room types with independent rent, capacity, availability, and fees
+- required fee entry per room type
 - amenities
-- room availability
+- room availability per room type
 - provider draft list
-- submit property for review
-- first room type only; multiple room types remain future work
+- live-listing editing for details, rooms, fees, and amenities
+- submit property for review with readiness validation
 
 ### M7 — Real marketplace data + inspection requests
 **Status: implemented in application code; verify against the deployed database**
 
 - public Explore and property details use published Postgres properties
-- inspection requests persist and have student/provider status flows
+- every room type is shown with its own rent, capacity, availability, and fees
+- inspection requests persist, reference the chosen room type, and have student/provider status flows
 - student saved homes persist and can be compared
 - student portal profile, saved-home, and inspection activity
-- tenancy activation and room reservations are not yet implemented
+- accommodation payments through Paystack after a completed inspection
+- verified payments reduce the selected room type's availability once
+- provider workspace shows verified payments, pending checkouts, and payout readiness
+- a separate reservations/tenancies table is not present in the deployed schema; a verified
+  accommodation payment is the current room-securing record
 
 ### M8 — Verification and moderation
 **Status: implemented foundation; requires workflow testing**
@@ -152,8 +158,8 @@ Need to review listings, manage verification states, handle reports, and keep ma
 
 ### M9 — Production launch
 
-- reservation/payment workflow with gateway-verified room holds
-- property photo Storage buckets and policies
+- dedicated reservation/tenancy records and room holds if the product needs them
+- property photo Storage buckets and policies for live listings
 - analytics
 - performance
 - accessibility review

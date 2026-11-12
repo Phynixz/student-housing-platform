@@ -6,6 +6,7 @@ import { getCurrentProvider } from "@/lib/data/providers";
 interface ListPropertyContentProps {
   searchParams: Promise<{
     message?: string;
+    inspection?: string;
   }>;
 }
 

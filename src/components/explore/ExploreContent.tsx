@@ -57,28 +57,29 @@ export default async function ExploreContent({
   const hasStructuredUniversity = normalizedUniversity.length > 0;
   const maximumBudget = Number(budget) || Number.POSITIVE_INFINITY;
 
-  const filteredProperties =
-    hasStructuredUniversity || normalizedLegacyLocation.length > 0
-      ? properties.filter((property) => {
-          const matchesUniversity = hasStructuredUniversity
-            ? property.university.toLowerCase() === normalizedUniversity
-            : property.university.toLowerCase().includes(normalizedLegacyLocation) ||
-              property.area.toLowerCase().includes(normalizedLegacyLocation) ||
-              property.name.toLowerCase().includes(normalizedLegacyLocation);
+  const filteredProperties = properties.filter((property) => {
+    const matchesUniversity = hasStructuredUniversity
+      ? property.university.toLowerCase() === normalizedUniversity
+      : normalizedLegacyLocation.length === 0 ||
+        property.university.toLowerCase().includes(normalizedLegacyLocation) ||
+        property.area.toLowerCase().includes(normalizedLegacyLocation) ||
+        property.name.toLowerCase().includes(normalizedLegacyLocation);
 
-          const matchesArea =
-            normalizedArea.length === 0 ||
-            property.area.toLowerCase().includes(normalizedArea);
+    const matchesArea =
+      normalizedArea.length === 0 ||
+      property.area.toLowerCase().includes(normalizedArea);
 
-          const matchesBudget = property.annualRent <= maximumBudget;
+    const matchesBudget = property.annualRent <= maximumBudget;
 
-          const matchesRoomType =
-            roomType.length === 0 ||
-            property.roomType.toLowerCase().includes(roomType.toLowerCase());
+    const normalizedRoomType = roomType.toLowerCase();
+    const matchesRoomType =
+      normalizedRoomType.length === 0 ||
+      property.roomTypes.some((room) =>
+        room.name.toLowerCase().includes(normalizedRoomType),
+      );
 
-          return matchesUniversity && matchesArea && matchesBudget && matchesRoomType;
-        })
-      : properties;
+    return matchesUniversity && matchesArea && matchesBudget && matchesRoomType;
+  });
 
   const sortedProperties = [...filteredProperties];
 
@@ -95,8 +96,14 @@ export default async function ExploreContent({
   }
 
   const roomTypes = Array.from(
-    new Set(properties.map((property) => property.roomType.trim()).filter(Boolean)),
-  ).sort((a, b) => a.localeCompare(b));
+    new Set(
+      properties.flatMap((property) =>
+        property.roomTypes.map((room) => room.name.trim()),
+      ),
+    ),
+  )
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b));
 
   return (
     <>

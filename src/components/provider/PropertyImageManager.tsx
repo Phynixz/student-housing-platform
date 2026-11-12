@@ -43,13 +43,18 @@ export default function PropertyImageManager({
   const [isBusy, setIsBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const canEdit = ["draft", "rejected"].includes(publicationStatus);
+  const canUpload = ["draft", "rejected"].includes(publicationStatus);
+  const canReorder = canUpload || publicationStatus === "published";
   const remainingSlots = Math.max(0, MAX_PROPERTY_IMAGES - images.length);
   const coverImage = images[0] ?? null;
 
   const helperText = useMemo(() => {
-    if (!canEdit) {
-      return "Photos are locked while this listing is under review or already published.";
+    if (publicationStatus === "published") {
+      return "Photos are locked on a live listing, but you can still choose which existing photo is the cover.";
+    }
+
+    if (!canUpload) {
+      return "Photos are locked while this listing is under review.";
     }
 
     if (remainingSlots === 0) {
@@ -57,7 +62,7 @@ export default function PropertyImageManager({
     }
 
     return `${remainingSlots} photo ${remainingSlots === 1 ? "slot" : "slots"} remaining.`;
-  }, [canEdit, remainingSlots]);
+  }, [canUpload, publicationStatus, remainingSlots]);
 
   async function uploadImage(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -230,6 +235,14 @@ export default function PropertyImageManager({
           while browsing.
         </p>
 
+        {publicationStatus === "published" ? (
+          <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
+            This listing is live. You can choose a different cover photo, but
+            adding or removing photos is locked until the review team returns the
+            listing to draft.
+          </p>
+        ) : null}
+
         <div className="mt-5 rounded-2xl bg-[var(--cream)] p-4 text-sm leading-6 text-[var(--muted)]">
           <p>• Up to {MAX_PROPERTY_IMAGES} photos.</p>
           <p>• JPEG, PNG or WebP.</p>
@@ -246,7 +259,7 @@ export default function PropertyImageManager({
               ref={fileInputRef}
               required
               multiple
-              disabled={!canEdit || remainingSlots === 0 || isBusy}
+              disabled={!canUpload || remainingSlots === 0 || isBusy}
               type="file"
               accept="image/jpeg,image/png,image/webp"
               onChange={(event) =>
@@ -268,7 +281,7 @@ export default function PropertyImageManager({
             <input
               value={altText}
               onChange={(event) => setAltText(event.target.value)}
-              disabled={!canEdit || isBusy}
+              disabled={!canUpload || isBusy}
               maxLength={160}
               type="text"
               placeholder="e.g. Self-contained room with private bathroom"
@@ -277,7 +290,7 @@ export default function PropertyImageManager({
           </label>
 
           <button
-            disabled={!canEdit || remainingSlots === 0 || isBusy}
+            disabled={!canUpload || remainingSlots === 0 || isBusy}
             className="w-full rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-bold text-white transition hover:bg-[var(--emerald)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isBusy
@@ -386,7 +399,7 @@ export default function PropertyImageManager({
                     <p className="min-h-10 text-sm leading-5 text-[var(--muted)]">
                       {image.alt_text || `Property photo ${index + 1}`}
                     </p>
-                    {canEdit ? (
+                    {canReorder ? (
                       <div className="mt-3 flex flex-wrap gap-2">
                         {index !== 0 ? (
                           <button
@@ -398,14 +411,16 @@ export default function PropertyImageManager({
                             Make cover
                           </button>
                         ) : null}
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => removeImage(image.id)}
-                          className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700"
-                        >
-                          Remove
-                        </button>
+                        {canUpload ? (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => removeImage(image.id)}
+                            className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700"
+                          >
+                            Remove
+                          </button>
+                        ) : null}
                       </div>
                     ) : null}
                   </div>

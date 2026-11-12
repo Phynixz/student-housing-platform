@@ -13,18 +13,36 @@ export interface StudentPropertyImage {
   sortOrder: number;
 }
 
+export interface StudentPropertyRoomType {
+  id: string;
+  name: string;
+  annualRent: number;
+  totalRooms: number;
+  availableRooms: number;
+  occupiedRooms: number;
+  capacity: number;
+  availability: PropertyAvailability;
+  fees: PropertyFee[];
+  availabilityUpdatedAt: string;
+}
+
 export interface StudentProperty {
   id: string;
   slug: string;
   name: string;
   university: string;
   area: string;
+  /**
+   * The primary (lowest-priced) room type. Kept on the property so cards and
+   * filters can show a single starting price without losing the full room list.
+   */
   roomType: string;
   annualRent: number;
   totalRooms: number;
   availableRooms: number;
   occupiedRooms: number;
   availability: PropertyAvailability;
+  roomTypes: StudentPropertyRoomType[];
   images: StudentPropertyImage[];
   facilities: string[];
   description: string;

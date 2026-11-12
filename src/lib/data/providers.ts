@@ -1,16 +1,16 @@
 import "server-only";
 
-import { getCurrentUser } from "@/lib/supabase/auth-server";
+import { getCurrentAccount } from "@/lib/data/account";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 import type { Tables } from "@/types/database";
 
 export type Provider = Tables<"providers">;
 
 export async function getCurrentProvider() {
-  const user = await getCurrentUser();
+  const { user, profile } = await getCurrentAccount();
 
   if (!user) {
-    return { user: null, provider: null };
+    return { user: null, profile: null, provider: null };
   }
 
   const providers = await supabaseAuthenticatedRest<Provider[]>(
@@ -19,6 +19,7 @@ export async function getCurrentProvider() {
 
   return {
     user,
+    profile,
     provider: providers[0] ?? null,
   };
 }

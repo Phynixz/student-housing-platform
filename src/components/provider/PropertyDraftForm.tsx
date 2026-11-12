@@ -16,13 +16,47 @@ type PropertyField =
   | "name"
   | "universityId"
   | "area"
-  | "description"
-  | "roomType"
-  | "annualRent"
-  | "totalCount"
-  | "availableCount";
+  | "description";
 
 type FieldErrors = Partial<Record<PropertyField, string>>;
+
+interface DraftFee {
+  key: string;
+  label: string;
+  amount: string;
+  required: boolean;
+}
+
+interface DraftRoom {
+  key: string;
+  name: string;
+  annualRent: string;
+  capacity: string;
+  totalCount: string;
+  availableCount: string;
+  fees: DraftFee[];
+}
+
+let roomSequence = 0;
+let feeSequence = 0;
+
+function newFee(): DraftFee {
+  feeSequence += 1;
+  return { key: `fee-${feeSequence}`, label: "", amount: "", required: true };
+}
+
+function newRoom(): DraftRoom {
+  roomSequence += 1;
+  return {
+    key: `room-${roomSequence}`,
+    name: "",
+    annualRent: "",
+    capacity: "1",
+    totalCount: "1",
+    availableCount: "1",
+    fees: [newFee()],
+  };
+}
 
 function ErrorMessage({ message }: { message?: string }) {
   if (!message) {
@@ -55,20 +89,68 @@ export default function PropertyDraftForm({
   amenities,
 }: PropertyDraftFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
-  const [feeRows, setFeeRows] = useState([0]);
+  const [rooms, setRooms] = useState<DraftRoom[]>(() => [newRoom()]);
   const [allAmenitiesSelected, setAllAmenitiesSelected] = useState(false);
   const [selectedUniversityId, setSelectedUniversityId] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [formErrors, setFormErrors] = useState<string[]>([]);
 
-  function addFeeRow() {
-    setFeeRows((rows) => {
-      const nextId = rows.length === 0 ? 0 : Math.max(...rows) + 1;
-      return [...rows, nextId];
+  function updateRoom(key: string, patch: Partial<DraftRoom>) {
+    setRooms((current) =>
+      current.map((room) => (room.key === key ? { ...room, ...patch } : room)),
+    );
+  }
+
+  function addRoom() {
+    setRooms((current) => [...current, newRoom()]);
+  }
+
+  function removeRoom(key: string) {
+    setRooms((current) => {
+      const next = current.filter((room) => room.key !== key);
+      return next.length > 0 ? next : [newRoom()];
     });
   }
 
-  function removeFeeRow(id: number) {
-    setFeeRows((rows) => rows.filter((rowId) => rowId !== id));
+  function updateFee(roomKey: string, feeKey: string, patch: Partial<DraftFee>) {
+    setRooms((current) =>
+      current.map((room) =>
+        room.key === roomKey
+          ? {
+              ...room,
+              fees: room.fees.map((fee) =>
+                fee.key === feeKey ? { ...fee, ...patch } : fee,
+              ),
+            }
+          : room,
+      ),
+    );
+  }
+
+  function addFee(roomKey: string) {
+    setRooms((current) =>
+      current.map((room) =>
+        room.key === roomKey
+          ? { ...room, fees: [...room.fees, newFee()] }
+          : room,
+      ),
+    );
+  }
+
+  function removeFee(roomKey: string, feeKey: string) {
+    setRooms((current) =>
+      current.map((room) =>
+        room.key === roomKey
+          ? {
+              ...room,
+              fees:
+                room.fees.length > 1
+                  ? room.fees.filter((fee) => fee.key !== feeKey)
+                  : [newFee()],
+            }
+          : room,
+      ),
+    );
   }
 
   function syncAllAmenitiesSelected() {
@@ -107,14 +189,11 @@ export default function PropertyDraftForm({
 
   function validatePropertyForm(form: HTMLFormElement) {
     const errors: FieldErrors = {};
+    const messages: string[] = [];
     const name = inputValue(form, "name").trim();
     const universityId = inputValue(form, "universityId");
     const area = inputValue(form, "area").trim();
     const description = inputValue(form, "description").trim();
-    const roomType = inputValue(form, "roomType").trim();
-    const annualRent = Number(inputValue(form, "annualRent"));
-    const totalRooms = Number(inputValue(form, "totalCount"));
-    const availableRooms = Number(inputValue(form, "availableCount"));
 
     if (name.length < 3) {
       errors.name = "Enter a property name with at least 3 characters.";
@@ -133,25 +212,61 @@ export default function PropertyDraftForm({
         "Describe the property in at least 20 characters so students know what to expect.";
     }
 
-    if (roomType.length < 2) {
-      errors.roomType = "Enter a room type, for example Self-contained.";
+    if (rooms.length === 0) {
+      messages.push("Add at least one room type.");
     }
 
-    if (!Number.isFinite(annualRent) || annualRent <= 0) {
-      errors.annualRent = "Enter a valid annual rent greater than ₦0.";
-    }
+    const names = new Set<string>();
 
-    if (!Number.isInteger(totalRooms) || totalRooms < 1) {
-      errors.totalCount = "Total rooms must be a whole number of at least 1.";
-    }
+    rooms.forEach((room, index) => {
+      const label = `Room type ${index + 1}`;
+      const roomName = room.name.trim();
+      const annualRent = Number(room.annualRent);
+      const capacity = Number(room.capacity);
+      const totalCount = Number(room.totalCount);
+      const availableCount = Number(room.availableCount);
 
-    if (!Number.isInteger(availableRooms) || availableRooms < 0) {
-      errors.availableCount = "Available rooms must be a whole number from 0 upward.";
-    } else if (Number.isInteger(totalRooms) && availableRooms > totalRooms) {
-      errors.availableCount = "Available rooms cannot be greater than total rooms.";
-    }
+      if (roomName.length < 2) {
+        messages.push(`${label}: enter a room type name.`);
+      } else if (names.has(roomName.toLowerCase())) {
+        messages.push(`${label}: room type names must be unique.`);
+      }
 
-    return errors;
+      names.add(roomName.toLowerCase());
+
+      if (!Number.isFinite(annualRent) || annualRent <= 0) {
+        messages.push(`${label}: enter an annual rent greater than ₦0.`);
+      }
+
+      if (!Number.isInteger(capacity) || capacity < 1) {
+        messages.push(`${label}: capacity must be a whole number of at least 1.`);
+      }
+
+      if (!Number.isInteger(totalCount) || totalCount < 1) {
+        messages.push(`${label}: total rooms must be a whole number of at least 1.`);
+      }
+
+      if (!Number.isInteger(availableCount) || availableCount < 0) {
+        messages.push(`${label}: available rooms must be 0 or more.`);
+      } else if (Number.isInteger(totalCount) && availableCount > totalCount) {
+        messages.push(`${label}: available rooms cannot be greater than total rooms.`);
+      }
+
+      room.fees.forEach((fee) => {
+        const feeLabel = fee.label.trim();
+        const amount = Number(fee.amount);
+
+        if (!feeLabel && fee.amount !== "") {
+          messages.push(`${label}: add a label for each fee amount.`);
+        }
+
+        if (feeLabel && (fee.amount === "" || !Number.isFinite(amount) || amount < 0)) {
+          messages.push(`${label}: enter a valid amount for the "${feeLabel}" fee.`);
+        }
+      });
+    });
+
+    return { errors, messages };
   }
 
   function focusFirstError(errors: FieldErrors) {
@@ -211,18 +326,37 @@ export default function PropertyDraftForm({
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     const form = event.currentTarget;
-    const errors = validatePropertyForm(form);
+    const { errors, messages } = validatePropertyForm(form);
 
-    if (Object.keys(errors).length > 0) {
+    if (Object.keys(errors).length > 0 || messages.length > 0) {
       event.preventDefault();
       setFieldErrors(errors);
+      setFormErrors(messages);
       focusFirstError(errors);
       return;
     }
 
     setFieldErrors({});
-
+    setFormErrors([]);
   }
+
+  const roomsJson = JSON.stringify(
+    rooms.map((room) => ({
+      name: room.name,
+      annualRent: room.annualRent === "" ? null : Number(room.annualRent),
+      capacity: room.capacity === "" ? null : Number(room.capacity),
+      totalCount: room.totalCount === "" ? null : Number(room.totalCount),
+      availableCount:
+        room.availableCount === "" ? null : Number(room.availableCount),
+      fees: room.fees.map((fee) => ({
+        label: fee.label,
+        amount: fee.amount === "" ? null : Number(fee.amount),
+        required: fee.required,
+      })),
+    })),
+  );
+
+  const errorCount = Object.keys(fieldErrors).length + formErrors.length;
 
   return (
     <form
@@ -233,13 +367,18 @@ export default function PropertyDraftForm({
       noValidate
       className="space-y-8"
     >
-      {Object.keys(fieldErrors).length > 0 ? (
+      <input type="hidden" name="roomsJson" value={roomsJson} />
+
+      {errorCount > 0 ? (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4" role="alert">
           <p className="font-bold text-red-800">
-            Please fix {Object.keys(fieldErrors).length === 1 ? "this field" : "the highlighted fields"} before saving.
+            Please fix {errorCount === 1 ? "this issue" : "these issues"} before saving.
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-red-700">
             {Object.values(fieldErrors).map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+            {formErrors.map((message) => (
               <li key={message}>{message}</li>
             ))}
           </ul>
@@ -350,135 +489,206 @@ export default function PropertyDraftForm({
       </section>
 
       <section className="rounded-3xl border border-[var(--border)] bg-white p-6 sm:p-8">
-        <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
-          First room type
-        </p>
-
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          <label>
-            <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-              Room type
-            </span>
-            <input
-              required
-              name="roomType"
-              type="text"
-              placeholder="Self-contained room"
-              aria-invalid={Boolean(fieldErrors.roomType)}
-              className={`w-full rounded-xl border px-4 py-3 outline-none focus:border-[var(--emerald)] ${
-                fieldErrors.roomType ? "border-red-400 bg-red-50/40" : "border-[var(--border)]"
-              }`}
-            />
-            <ErrorMessage message={fieldErrors.roomType} />
-          </label>
-
-          <label>
-            <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-              Annual rent (₦)
-            </span>
-            <input
-              required
-              min="1"
-              step="1"
-              name="annualRent"
-              type="number"
-              placeholder="250000"
-              aria-invalid={Boolean(fieldErrors.annualRent)}
-              className={`w-full rounded-xl border px-4 py-3 outline-none focus:border-[var(--emerald)] ${
-                fieldErrors.annualRent ? "border-red-400 bg-red-50/40" : "border-[var(--border)]"
-              }`}
-            />
-            <ErrorMessage message={fieldErrors.annualRent} />
-          </label>
-
-          <label>
-            <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-              Total rooms
-            </span>
-            <input
-              required
-              min="1"
-              step="1"
-              name="totalCount"
-              type="number"
-              defaultValue="1"
-              aria-invalid={Boolean(fieldErrors.totalCount)}
-              className={`w-full rounded-xl border px-4 py-3 outline-none focus:border-[var(--emerald)] ${
-                fieldErrors.totalCount ? "border-red-400 bg-red-50/40" : "border-[var(--border)]"
-              }`}
-            />
-            <ErrorMessage message={fieldErrors.totalCount} />
-          </label>
-
-          <label>
-            <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-              Available rooms
-            </span>
-            <input
-              required
-              min="0"
-              step="1"
-              name="availableCount"
-              type="number"
-              defaultValue="1"
-              aria-invalid={Boolean(fieldErrors.availableCount)}
-              className={`w-full rounded-xl border px-4 py-3 outline-none focus:border-[var(--emerald)] ${
-                fieldErrors.availableCount ? "border-red-400 bg-red-50/40" : "border-[var(--border)]"
-              }`}
-            />
-            <ErrorMessage message={fieldErrors.availableCount} />
-          </label>
-        </div>
-      </section>
-
-      <section className="rounded-3xl border border-[var(--border)] bg-white p-6 sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
-              Required fees
+              Room types
             </p>
-            <p className="mt-2 text-sm text-[var(--muted)]">
-              Add mandatory costs students must know before deciding.
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+              Add every room type students can choose, each with its own rent,
+              capacity, availability and mandatory fees.
             </p>
           </div>
 
           <button
             type="button"
-            onClick={addFeeRow}
+            onClick={addRoom}
             className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold text-[var(--forest)]"
           >
-            + Add fee
+            + Add room type
           </button>
         </div>
 
-        <div className="mt-6 space-y-3">
-          {feeRows.map((rowId) => (
+        <div className="mt-6 space-y-5">
+          {rooms.map((room, index) => (
             <div
-              key={rowId}
-              className="grid gap-3 sm:grid-cols-[1fr_0.55fr_auto]"
+              key={room.key}
+              className="rounded-2xl border border-[var(--border)] bg-[var(--paper)] p-4 sm:p-5"
             >
-              <input
-                name="feeLabel"
-                type="text"
-                placeholder="e.g. Agreement / documentation"
-                className="rounded-xl border border-[var(--border)] px-4 py-3 outline-none focus:border-[var(--emerald)]"
-              />
-              <input
-                min="0"
-                step="500"
-                name="feeAmount"
-                type="number"
-                placeholder="15000"
-                className="rounded-xl border border-[var(--border)] px-4 py-3 outline-none focus:border-[var(--emerald)]"
-              />
-              <button
-                type="button"
-                onClick={() => removeFeeRow(rowId)}
-                disabled={feeRows.length === 1}
-                className="rounded-xl px-3 py-2 text-sm font-semibold text-[var(--muted)] disabled:opacity-30"
-              >
-                Remove
-              </button>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm font-bold text-[var(--forest)]">
+                  Room type {index + 1}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => removeRoom(room.key)}
+                  disabled={rooms.length === 1}
+                  className="text-sm font-semibold text-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Remove room type
+                </button>
+              </div>
+
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                <label className="lg:col-span-2">
+                  <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                    Room type name
+                  </span>
+                  <input
+                    value={room.name}
+                    onChange={(event) =>
+                      updateRoom(room.key, { name: event.target.value })
+                    }
+                    type="text"
+                    placeholder="e.g. Self-contained"
+                    className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 outline-none focus:border-[var(--emerald)]"
+                  />
+                </label>
+
+                <label>
+                  <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                    Annual rent (₦)
+                  </span>
+                  <input
+                    value={room.annualRent}
+                    onChange={(event) =>
+                      updateRoom(room.key, { annualRent: event.target.value })
+                    }
+                    min="1"
+                    step="1"
+                    type="number"
+                    placeholder="250000"
+                    className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 outline-none focus:border-[var(--emerald)]"
+                  />
+                </label>
+
+                <label>
+                  <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                    Sleeps
+                  </span>
+                  <input
+                    value={room.capacity}
+                    onChange={(event) =>
+                      updateRoom(room.key, { capacity: event.target.value })
+                    }
+                    min="1"
+                    step="1"
+                    type="number"
+                    className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 outline-none focus:border-[var(--emerald)]"
+                  />
+                </label>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label>
+                    <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                      Total
+                    </span>
+                    <input
+                      value={room.totalCount}
+                      onChange={(event) =>
+                        updateRoom(room.key, { totalCount: event.target.value })
+                      }
+                      min="1"
+                      step="1"
+                      type="number"
+                      className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 outline-none focus:border-[var(--emerald)]"
+                    />
+                  </label>
+
+                  <label>
+                    <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                      Available
+                    </span>
+                    <input
+                      value={room.availableCount}
+                      onChange={(event) =>
+                        updateRoom(room.key, {
+                          availableCount: event.target.value,
+                        })
+                      }
+                      min="0"
+                      step="1"
+                      type="number"
+                      className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 outline-none focus:border-[var(--emerald)]"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="mt-5 rounded-xl border border-[var(--border)] bg-white p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                      Fees for this room type
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--muted)]">
+                      Add mandatory or optional costs students should see.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => addFee(room.key)}
+                    className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-semibold text-[var(--forest)]"
+                  >
+                    + Add fee
+                  </button>
+                </div>
+
+                <div className="mt-3 space-y-2">
+                  {room.fees.map((fee) => (
+                    <div
+                      key={fee.key}
+                      className="grid gap-2 sm:grid-cols-[1fr_0.5fr_auto_auto]"
+                    >
+                      <input
+                        value={fee.label}
+                        onChange={(event) =>
+                          updateFee(room.key, fee.key, {
+                            label: event.target.value,
+                          })
+                        }
+                        type="text"
+                        placeholder="e.g. Agreement / documentation"
+                        className="rounded-lg border border-[var(--border)] px-3 py-2 text-sm outline-none focus:border-[var(--emerald)]"
+                      />
+                      <input
+                        value={fee.amount}
+                        onChange={(event) =>
+                          updateFee(room.key, fee.key, {
+                            amount: event.target.value,
+                          })
+                        }
+                        min="0"
+                        step="500"
+                        type="number"
+                        placeholder="15000"
+                        className="rounded-lg border border-[var(--border)] px-3 py-2 text-sm outline-none focus:border-[var(--emerald)]"
+                      />
+                      <label className="flex items-center gap-2 text-xs font-semibold text-[var(--muted)]">
+                        <input
+                          checked={fee.required}
+                          onChange={(event) =>
+                            updateFee(room.key, fee.key, {
+                              required: event.target.checked,
+                            })
+                          }
+                          type="checkbox"
+                          className="h-4 w-4"
+                        />
+                        Required
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => removeFee(room.key, fee.key)}
+                        disabled={room.fees.length === 1}
+                        className="rounded-lg px-2 py-1 text-xs font-semibold text-[var(--muted)] disabled:opacity-30"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           ))}
         </div>

@@ -13,6 +13,23 @@ export const featuredProperties: StudentProperty[] = [
     availableRooms: 2,
     occupiedRooms: 10,
     availability: "limited",
+    roomTypes: [
+      {
+        id: "demo-001-self-contained",
+        name: "Self-contained room",
+        annualRent: 250000,
+        totalRooms: 12,
+        availableRooms: 2,
+        occupiedRooms: 10,
+        capacity: 1,
+        availability: "limited",
+        fees: [
+          { label: "Annual rent", amount: 250000, required: true },
+          { label: "Agreement / documentation", amount: 15000, required: true },
+        ],
+        availabilityUpdatedAt: "2026-10-25",
+      },
+    ],
     images: [],
     facilities: ["Water supply", "Private bathroom", "Near campus"],
     description:
@@ -37,6 +54,23 @@ export const featuredProperties: StudentProperty[] = [
     availableRooms: 6,
     occupiedRooms: 10,
     availability: "available",
+    roomTypes: [
+      {
+        id: "demo-002-single",
+        name: "Single room",
+        annualRent: 180000,
+        totalRooms: 16,
+        availableRooms: 6,
+        occupiedRooms: 10,
+        capacity: 1,
+        availability: "available",
+        fees: [
+          { label: "Annual rent", amount: 180000, required: true },
+          { label: "Caution fee", amount: 10000, required: true },
+        ],
+        availabilityUpdatedAt: "2026-10-25",
+      },
+    ],
     images: [],
     facilities: ["Water supply", "Security", "Study-friendly area"],
     description:
@@ -61,6 +95,23 @@ export const featuredProperties: StudentProperty[] = [
     availableRooms: 3,
     occupiedRooms: 7,
     availability: "limited",
+    roomTypes: [
+      {
+        id: "demo-003-self-contained",
+        name: "Self-contained room",
+        annualRent: 320000,
+        totalRooms: 10,
+        availableRooms: 3,
+        occupiedRooms: 7,
+        capacity: 1,
+        availability: "limited",
+        fees: [
+          { label: "Annual rent", amount: 320000, required: true },
+          { label: "Service / maintenance", amount: 20000, required: true },
+        ],
+        availabilityUpdatedAt: "2026-10-25",
+      },
+    ],
     images: [],
     facilities: ["Private bathroom", "Kitchen space", "Fenced compound"],
     description:

@@ -7,9 +7,14 @@ import {
   rescheduleStudentInspection,
 } from "@/app/account/inspection-actions";
 import { updateStudentProfile } from "@/app/account/profile-actions";
+import { startAccommodationPayment } from "@/app/payments/actions";
 import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
 import SavePropertyButton from "@/components/property/SavePropertyButton";
 import { getCurrentAccount } from "@/lib/data/account";
+import {
+  getStudentPayments,
+  type AccommodationPayment,
+} from "@/lib/data/accommodation-payments";
 import { getStudentDashboardData } from "@/lib/data/student-dashboard";
 import { getUniversities } from "@/lib/data/universities";
 import { propertyImagePublicUrl } from "@/lib/property-images";
@@ -60,12 +65,24 @@ export default async function StudentAccountContent({
     redirect("/list-property");
   }
 
-  const [{ savedHomes, inspections }, universities] = await Promise.all([
-    getStudentDashboardData(),
-    getUniversities(),
-  ]);
+  const [{ savedHomes, inspections }, universities, payments] =
+    await Promise.all([
+      getStudentDashboardData(),
+      getUniversities(),
+      getStudentPayments().catch(() => [] as AccommodationPayment[]),
+    ]);
   const displayName =
     profile?.full_name ?? user.user_metadata?.full_name ?? "Student";
+
+  const paymentsByInspection = new Map<string, AccommodationPayment[]>();
+
+  for (const payment of payments) {
+    const existing = paymentsByInspection.get(payment.inspection_request_id) ?? [];
+    existing.push(payment);
+    paymentsByInspection.set(payment.inspection_request_id, existing);
+  }
+
+  const paidPayments = payments.filter((payment) => payment.status === "paid");
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-12 lg:px-8 lg:py-16">
@@ -77,10 +94,10 @@ export default async function StudentAccountContent({
           Welcome, {displayName}.
         </h1>
         <p className="mt-4 max-w-2xl leading-7 text-white/70">
-          Keep the homes you are considering and your inspection activity in
-          one place. This portal tracks your housing search and inspection
-          activity; it does not yet represent a confirmed tenancy or room
-          reservation.
+          Keep the homes you are considering, your inspection activity, and
+          accommodation payments in one place. A completed inspection followed by
+          a verified payment is what secures a room; requesting an inspection
+          alone does not create a tenancy.
         </p>
         <Link
           href="/explore"
@@ -107,7 +124,7 @@ export default async function StudentAccountContent({
         </div>
       ) : null}
 
-      <div className="mt-8 grid gap-5 sm:grid-cols-3">
+      <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <section className="rounded-3xl border border-[var(--border)] bg-white p-6">
           <p className="text-sm font-bold text-[var(--forest)]">Saved homes</p>
           <p className="mt-2 text-3xl font-bold text-[var(--forest)]">
@@ -145,6 +162,18 @@ export default async function StudentAccountContent({
           </p>
           <p className="mt-2 text-sm text-[var(--muted)]">
             Visits awaiting a response or scheduled with a provider.
+          </p>
+        </section>
+
+        <section className="rounded-3xl border border-[var(--border)] bg-white p-6">
+          <p className="text-sm font-bold text-[var(--forest)]">
+            Verified payments
+          </p>
+          <p className="mt-2 text-3xl font-bold text-[var(--forest)]">
+            {paidPayments.length}
+          </p>
+          <p className="mt-2 text-sm text-[var(--muted)]">
+            Rooms secured through a completed Paystack payment.
           </p>
         </section>
       </div>
@@ -401,6 +430,18 @@ export default async function StudentAccountContent({
           ) : (
             <div className="mt-5 divide-y divide-[var(--border)]">
               {inspections.map((item) => {
+                const inspectionPayments =
+                  paymentsByInspection.get(item.id) ?? [];
+                const paidPayment = inspectionPayments.find(
+                  (payment) => payment.status === "paid",
+                );
+                const pendingPayment = inspectionPayments.find(
+                  (payment) =>
+                    payment.status === "pending" &&
+                    Boolean(payment.checkout_url),
+                );
+                const latestPayment = inspectionPayments[0];
+
                 return (
                   <div key={item.id} className="py-4 first:pt-0">
                     <div className="flex items-start justify-between gap-4">
@@ -423,6 +464,11 @@ export default async function StudentAccountContent({
                             "en-NG",
                           )}
                         </p>
+                        {item.room_types?.name ? (
+                          <p className="mt-1 text-sm text-[var(--muted)]">
+                            Room type: {item.room_types.name}
+                          </p>
+                        ) : null}
                         <p className="mt-1 text-sm text-[var(--muted)]">
                           Planning to stay:{" "}
                           {item.occupant_group_size === "4+"
@@ -451,10 +497,76 @@ export default async function StudentAccountContent({
                         <p className="text-sm font-bold text-[var(--forest)]">
                           Inspection completed
                         </p>
-                        <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
-                          This visit is recorded as an inspection only; it does
-                          not change your accommodation status.
-                        </p>
+
+                        {paidPayment ? (
+                          <>
+                            <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
+                              Your payment of{" "}
+                              {currencyFormatter.format(
+                                paidPayment.amount_kobo / 100,
+                              )}{" "}
+                              was verified
+                              {paidPayment.paid_at
+                                ? ` on ${new Date(
+                                    paidPayment.paid_at,
+                                  ).toLocaleDateString("en-NG")}`
+                                : ""}
+                              . This room is now secured for you.
+                            </p>
+                            <p className="mt-2 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-[var(--forest)]">
+                              Reference: {paidPayment.reference}
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
+                              The visit is complete. Pay the annual rent and
+                              required fees through Paystack to secure the room.
+                              Payment is only released to the provider after the
+                              platform verifies the transaction.
+                            </p>
+
+                            {pendingPayment?.checkout_url ? (
+                              <a
+                                href={pendingPayment.checkout_url}
+                                className="mt-3 inline-flex rounded-xl bg-[var(--forest)] px-4 py-2.5 text-sm font-bold text-white"
+                              >
+                                Resume payment
+                              </a>
+                            ) : item.room_type_id ? (
+                              <form
+                                action={startAccommodationPayment}
+                                className="mt-3"
+                              >
+                                <input
+                                  type="hidden"
+                                  name="inspectionRequestId"
+                                  value={item.id}
+                                />
+                                <ActionSubmitButton
+                                  pendingText="Starting payment…"
+                                  className="rounded-xl bg-[var(--forest)] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[var(--emerald)]"
+                                >
+                                  Pay to secure this room
+                                </ActionSubmitButton>
+                              </form>
+                            ) : (
+                              <p className="mt-2 text-xs leading-5 text-amber-800">
+                                This inspection was made before room types were
+                                recorded. Contact the provider to confirm the
+                                room type before paying.
+                              </p>
+                            )}
+
+                            {latestPayment &&
+                            latestPayment.status !== "pending" ? (
+                              <p className="mt-2 text-xs capitalize text-[var(--muted)]">
+                                Last payment attempt:{" "}
+                                {statusLabel(latestPayment.status)}
+                              </p>
+                            ) : null}
+                          </>
+                        )}
                       </div>
                     ) : null}
 
@@ -543,6 +655,61 @@ export default async function StudentAccountContent({
           )}
         </section>
       </div>
+
+      <section className="mt-8 rounded-3xl border border-[var(--border)] bg-white p-6">
+        <h2 className="text-xl font-bold text-[var(--forest)]">
+          Payments and receipts
+        </h2>
+
+        {payments.length === 0 ? (
+          <p className="mt-5 text-sm leading-6 text-[var(--muted)]">
+            You have not started any accommodation payment yet. Once an
+            inspection is completed, you can pay for the room you inspected from
+            the inspection activity above.
+          </p>
+        ) : (
+          <div className="mt-5 divide-y divide-[var(--border)]">
+            {payments.map((payment) => (
+              <div key={payment.id} className="py-4 first:pt-0">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="font-bold text-[var(--forest)]">
+                      {payment.properties?.name ?? "Accommodation payment"}
+                    </p>
+                    <p className="mt-1 text-sm text-[var(--muted)]">
+                      {currencyFormatter.format(payment.amount_kobo / 100)}
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--muted)]">
+                      Reference: {payment.reference}
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--muted)]">
+                      {payment.paid_at
+                        ? `Paid ${new Date(payment.paid_at).toLocaleDateString(
+                            "en-NG",
+                          )}`
+                        : `Started ${new Date(
+                            payment.created_at,
+                          ).toLocaleDateString("en-NG")}`}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[var(--cream)] px-3 py-1 text-xs font-bold capitalize text-[var(--forest)]">
+                    {statusLabel(payment.status)}
+                  </span>
+                </div>
+
+                {payment.status === "pending" && payment.checkout_url ? (
+                  <a
+                    href={payment.checkout_url}
+                    className="mt-3 inline-flex rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-bold text-[var(--forest)]"
+                  >
+                    Resume payment
+                  </a>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
     </div>
   );

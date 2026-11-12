@@ -7,6 +7,7 @@ import SiteHeader from "@/components/layout/SiteHeader";
 interface ListPropertyPageProps {
   searchParams: Promise<{
     message?: string;
+    inspection?: string;
   }>;
 }
 

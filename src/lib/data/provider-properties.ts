@@ -2,10 +2,22 @@ import "server-only";
 
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 
+export interface ProviderPropertyRoom {
+  id: string;
+  name: string;
+  annual_rent: number;
+  capacity: number;
+  total_count: number;
+  available_count: number;
+  availability_updated_at: string;
+  property_fees: Array<{ id: string }>;
+}
+
 export interface ProviderProperty {
   id: string;
   name: string;
   slug: string;
+  description: string;
   area: string;
   distance_label: string | null;
   publication_status: "draft" | "pending_review" | "published" | "rejected" | "archived";
@@ -14,24 +26,18 @@ export interface ProviderProperty {
   universities: {
     name: string;
   } | null;
-  room_types: Array<{
-    id: string;
-    name: string;
-    total_count: number;
-    available_count: number;
-    annual_rent: number;
-    availability_updated_at: string;
-  }>;
+  property_images: Array<{ id: string }>;
+  property_amenities: Array<{ amenity_id: string }>;
+  room_types: ProviderPropertyRoom[];
 }
 
 export async function getProviderProperties(providerId: string) {
   return supabaseAuthenticatedRest<ProviderProperty[]>(
     `properties?provider_id=eq.${encodeURIComponent(
       providerId,
-    )}&select=id,name,slug,area,distance_label,publication_status,verification_status,updated_at,universities(name),room_types(id,name,total_count,available_count,annual_rent,availability_updated_at)&order=updated_at.desc`,
+    )}&select=id,name,slug,description,area,distance_label,publication_status,verification_status,updated_at,universities(name),property_images(id),property_amenities(amenity_id),room_types(id,name,annual_rent,capacity,total_count,available_count,availability_updated_at,property_fees(id))&order=updated_at.desc`,
   );
 }
-
 
 export interface EditableProviderProperty {
   id: string;
@@ -47,6 +53,7 @@ export interface EditableProviderProperty {
     id: string;
     name: string;
     annual_rent: number;
+    capacity: number;
     total_count: number;
     available_count: number;
     property_fees: Array<{
@@ -75,7 +82,7 @@ export async function getEditableProviderProperty(
       propertyId,
     )}&provider_id=eq.${encodeURIComponent(
       providerId,
-    )}&select=id,name,slug,description,area,distance_label,university_id,publication_status,verification_status,room_types(id,name,annual_rent,total_count,available_count,property_fees(id,label,amount,required)),property_amenities(amenity_id)&limit=1`,
+    )}&select=id,name,slug,description,area,distance_label,university_id,publication_status,verification_status,room_types(id,name,annual_rent,capacity,total_count,available_count,property_fees(id,label,amount,required)),property_amenities(amenity_id)&limit=1`,
   );
 
   return rows[0] ?? null;

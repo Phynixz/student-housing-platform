@@ -9,6 +9,7 @@ interface StoredPayment {
   amount_kobo: number;
   currency: string;
   status: string;
+  room_type_id: string;
 }
 
 function mapGatewayStatus(status: string) {
@@ -17,6 +18,34 @@ function mapGatewayStatus(status: string) {
   if (status === "failed") return "failed";
   if (status === "reversed") return "reversed";
   return "pending";
+}
+
+async function decrementRoomAvailability(roomTypeId: string) {
+  const rooms = await supabaseSecretRest<
+    Array<{ id: string; available_count: number }>
+  >(
+    `room_types?id=eq.${encodeURIComponent(
+      roomTypeId,
+    )}&select=id,available_count&limit=1`,
+  );
+
+  const room = rooms[0];
+
+  if (!room || room.available_count <= 0) {
+    return;
+  }
+
+  await supabaseSecretRest(
+    `room_types?id=eq.${encodeURIComponent(room.id)}`,
+    {
+      method: "PATCH",
+      prefer: "return=minimal",
+      body: JSON.stringify({
+        available_count: room.available_count - 1,
+        availability_updated_at: new Date().toISOString(),
+      }),
+    },
+  );
 }
 
 export interface VerifiedPaymentResult {
@@ -32,7 +61,7 @@ export async function verifyAndRecordPaystackPayment(
   const rows = await supabaseSecretRest<StoredPayment[]>(
     `accommodation_payments?reference=eq.${encodeURIComponent(
       reference,
-    )}&select=id,reference,amount_kobo,currency,status&limit=1`,
+    )}&select=id,reference,amount_kobo,currency,status,room_type_id&limit=1`,
   );
 
   const payment = rows[0];
@@ -96,11 +125,13 @@ export async function verifyAndRecordPaystackPayment(
       ? gateway.paid_at || new Date().toISOString()
       : null;
 
-  await supabaseSecretRest(
-    `accommodation_payments?id=eq.${encodeURIComponent(payment.id)}`,
+  const updated = await supabaseSecretRest<Array<{ id: string }>>(
+    `accommodation_payments?id=eq.${encodeURIComponent(
+      payment.id,
+    )}&status=neq.paid`,
     {
       method: "PATCH",
-      prefer: "return=minimal",
+      prefer: "return=representation",
       body: JSON.stringify({
         status: nextStatus,
         gateway_transaction_id: gateway.id,
@@ -112,6 +143,14 @@ export async function verifyAndRecordPaystackPayment(
       }),
     },
   );
+
+  if (nextStatus === "paid" && updated.length > 0) {
+    try {
+      await decrementRoomAvailability(payment.room_type_id);
+    } catch {
+      // The payment is already verified; availability can be corrected by the provider.
+    }
+  }
 
   return {
     found: true,

@@ -2,7 +2,11 @@ import "server-only";
 
 import { supabasePublicRest } from "@/lib/supabase/public-rest";
 import { propertyImagePublicUrl } from "@/lib/property-images";
-import type { StudentProperty } from "@/types/property";
+import type {
+  PropertyAvailability,
+  StudentProperty,
+  StudentPropertyRoomType,
+} from "@/types/property";
 
 interface PublicPropertyRow {
   id: string;
@@ -19,6 +23,7 @@ interface PublicPropertyRow {
     id: string;
     name: string;
     annual_rent: number;
+    capacity: number;
     total_count: number;
     available_count: number;
     availability_updated_at: string;
@@ -41,12 +46,69 @@ interface PublicPropertyRow {
   }>;
 }
 
-function mapProperty(row: PublicPropertyRow): StudentProperty | null {
-  const roomType = row.room_types[0];
+function availabilityFor(availableRooms: number): PropertyAvailability {
+  if (availableRooms <= 0) {
+    return "occupied";
+  }
 
-  if (!roomType) {
+  return availableRooms <= 3 ? "limited" : "available";
+}
+
+function mapRoomType(
+  room: PublicPropertyRow["room_types"][number],
+): StudentPropertyRoomType {
+  const occupiedRooms = Math.max(0, room.total_count - room.available_count);
+
+  return {
+    id: room.id,
+    name: room.name,
+    annualRent: Number(room.annual_rent),
+    totalRooms: room.total_count,
+    availableRooms: room.available_count,
+    occupiedRooms,
+    capacity: room.capacity,
+    availability: availabilityFor(room.available_count),
+    fees: [
+      {
+        label: "Annual rent",
+        amount: Number(room.annual_rent),
+        required: true,
+      },
+      ...room.property_fees.map((fee) => ({
+        label: fee.label,
+        amount: Number(fee.amount),
+        required: fee.required,
+      })),
+    ],
+    availabilityUpdatedAt: room.availability_updated_at,
+  };
+}
+
+function mapProperty(row: PublicPropertyRow): StudentProperty | null {
+  if (row.room_types.length === 0) {
     return null;
   }
+
+  const roomTypes = [...row.room_types]
+    .map(mapRoomType)
+    .sort(
+      (a, b) => a.annualRent - b.annualRent || a.name.localeCompare(b.name),
+    );
+
+  const primaryRoom = roomTypes[0];
+  const totalRooms = roomTypes.reduce(
+    (total, room) => total + room.totalRooms,
+    0,
+  );
+  const availableRooms = roomTypes.reduce(
+    (total, room) => total + room.availableRooms,
+    0,
+  );
+  const occupiedRooms = Math.max(0, totalRooms - availableRooms);
+  const latestAvailabilityUpdate = roomTypes
+    .map((room) => room.availabilityUpdatedAt)
+    .sort()
+    .at(-1) ?? primaryRoom.availabilityUpdatedAt;
 
   const facilities = row.property_amenities
     .map((item) => item.amenities?.name)
@@ -58,17 +120,14 @@ function mapProperty(row: PublicPropertyRow): StudentProperty | null {
     name: row.name,
     university: row.universities?.name ?? "University not specified",
     area: row.area,
-    roomType: roomType.name,
-    annualRent: Number(roomType.annual_rent),
-    totalRooms: roomType.total_count,
-    availableRooms: roomType.available_count,
-    occupiedRooms: Math.max(0, roomType.total_count - roomType.available_count),
-    availability:
-      roomType.available_count === 0
-        ? "occupied"
-        : roomType.available_count <= 3
-          ? "limited"
-          : "available",
+    roomType:
+      roomTypes.length > 1 ? `${roomTypes.length} room types` : primaryRoom.name,
+    annualRent: primaryRoom.annualRent,
+    totalRooms,
+    availableRooms,
+    occupiedRooms,
+    availability: availabilityFor(availableRooms),
+    roomTypes,
     images: [...row.property_images]
       .sort((a, b) => a.sort_order - b.sort_order)
       .map((image) => ({
@@ -81,25 +140,14 @@ function mapProperty(row: PublicPropertyRow): StudentProperty | null {
     description: row.description,
     distanceFromCampus: row.distance_label ?? "Distance not provided",
     utilities: [],
-    fees: [
-      {
-        label: "Annual rent",
-        amount: Number(roomType.annual_rent),
-        required: true,
-      },
-      ...roomType.property_fees.map((fee) => ({
-        label: fee.label,
-        amount: Number(fee.amount),
-        required: fee.required,
-      })),
-    ],
-    availabilityUpdatedAt: roomType.availability_updated_at,
+    fees: primaryRoom.fees,
+    availabilityUpdatedAt: latestAvailabilityUpdate,
     verified: row.verification_status === "verified",
   };
 }
 
 const PUBLIC_PROPERTY_SELECT =
-  "id,slug,name,area,description,distance_label,verification_status,universities(name),room_types(id,name,annual_rent,total_count,available_count,availability_updated_at,property_fees(label,amount,required)),property_images(id,storage_path,alt_text,sort_order),property_amenities(amenities(name))";
+  "id,slug,name,area,description,distance_label,verification_status,universities(name),room_types(id,name,annual_rent,capacity,total_count,available_count,availability_updated_at,property_fees(label,amount,required)),property_images(id,storage_path,alt_text,sort_order),property_amenities(amenities(name))";
 
 export async function getPublishedProperties() {
   const rows = await supabasePublicRest<PublicPropertyRow[]>(

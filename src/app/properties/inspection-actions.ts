@@ -45,6 +45,7 @@ export async function requestInspection(
 ): Promise<InspectionActionState> {
   const propertyId = String(formData.get("propertyId") ?? "").trim();
   const propertySlug = String(formData.get("propertySlug") ?? "").trim();
+  const roomTypeId = String(formData.get("roomTypeId") ?? "").trim();
   const phone = String(formData.get("phone") ?? "").trim();
   const preferredDate = String(formData.get("preferredDate") ?? "").trim();
   const occupantGroupSize = String(formData.get("occupantGroupSize") ?? "").trim();
@@ -69,6 +70,46 @@ export async function requestInspection(
     return {
       status: "error",
       message: "We could not identify this property. Refresh the page and try again.",
+    };
+  }
+
+  if (!roomTypeId) {
+    return {
+      status: "error",
+      message: "Choose the room type you want to inspect.",
+    };
+  }
+
+  try {
+    const roomTypes = await supabaseAuthenticatedRest<
+      Array<{ id: string; available_count: number }>
+    >(
+      `room_types?id=eq.${encodeURIComponent(
+        roomTypeId,
+      )}&property_id=eq.${encodeURIComponent(
+        propertyId,
+      )}&select=id,available_count&limit=1`,
+    );
+
+    if (roomTypes.length === 0) {
+      return {
+        status: "error",
+        message: "Choose a valid room type for this property.",
+      };
+    }
+
+    if (roomTypes[0].available_count <= 0) {
+      return {
+        status: "error",
+        message:
+          "That room type is now fully occupied. Choose another room type or check back later.",
+      };
+    }
+  } catch {
+    return {
+      status: "error",
+      message:
+        "We could not confirm room availability. Refresh the page and try again.",
     };
   }
 
@@ -138,6 +179,7 @@ export async function requestInspection(
       body: JSON.stringify({
         student_user_id: user.id,
         property_id: propertyId,
+        room_type_id: roomTypeId,
         preferred_date: preferredDate,
         contact_phone: phone,
         occupant_group_size: occupantGroupSize,

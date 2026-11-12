@@ -40,10 +40,6 @@ export default async function PropertyDetailsContent({
       ? await isPropertySaved(property.id)
       : false;
 
-  const totalRequiredFees = property.fees
-    .filter((fee) => fee.required)
-    .reduce((total, fee) => total + fee.amount, 0);
-
   const availabilityLabel =
     property.availability === "occupied"
       ? "Fully occupied"
@@ -101,7 +97,7 @@ export default async function PropertyDetailsContent({
 
             <div className="rounded-3xl bg-[var(--forest)] p-6 text-white">
               <p className="text-sm font-semibold text-white/70">
-                Annual rent
+                {property.roomTypes.length > 1 ? "Room types from" : "Annual rent"}
               </p>
               <p className="mt-2 text-4xl font-bold">
                 {currencyFormatter.format(property.annualRent)}
@@ -187,13 +183,35 @@ export default async function PropertyDetailsContent({
                     <p className="mt-1 text-xs font-medium text-[var(--muted)]">Occupied</p>
                   </div>
                 </div>
-                <div>
+                <div className="sm:col-span-2">
                   <p className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-                    Room type
+                    Room types
                   </p>
-                  <p className="mt-2 font-semibold capitalize text-[var(--forest)]">
-                    {property.roomType}
-                  </p>
+                  <ul className="mt-3 grid gap-2">
+                    {property.roomTypes.map((room) => (
+                      <li
+                        key={room.id}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--cream)] px-4 py-3"
+                      >
+                        <div>
+                          <p className="font-semibold capitalize text-[var(--forest)]">
+                            {room.name}
+                          </p>
+                          <p className="mt-0.5 text-xs text-[var(--muted)]">
+                            Sleeps {room.capacity} · {room.availableRooms} of{" "}
+                            {room.totalRooms} available
+                          </p>
+                        </div>
+                        <p className="font-bold text-[var(--forest)]">
+                          {currencyFormatter.format(room.annualRent)}
+                          <span className="text-xs font-medium text-[var(--muted)]">
+                            {" "}
+                            / year
+                          </span>
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
 
                 <div>
@@ -253,39 +271,68 @@ export default async function PropertyDetailsContent({
 
             <section className="rounded-3xl border border-[var(--border)] bg-white p-6">
               <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
-                Required cost breakdown
+                Cost breakdown by room type
               </p>
 
-              <div className="mt-6 divide-y divide-[var(--border)]">
-                {property.fees.map((fee) => (
-                  <div
-                    key={`${fee.label}-${fee.amount}`}
-                    className="flex items-center justify-between gap-4 py-4 first:pt-0"
-                  >
-                    <div>
-                      <p className="font-semibold text-[var(--forest)]">
-                        {fee.label}
-                      </p>
-                      <p className="mt-1 text-xs text-[var(--muted)]">
-                        {fee.required ? "Required" : "Optional"}
-                      </p>
+              <div className="mt-6 space-y-4">
+                {property.roomTypes.map((room) => {
+                  const totalRequired = room.fees
+                    .filter((fee) => fee.required)
+                    .reduce((total, fee) => total + fee.amount, 0);
+
+                  return (
+                    <div
+                      key={room.id}
+                      className="rounded-2xl border border-[var(--border)] p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-bold capitalize text-[var(--forest)]">
+                            {room.name}
+                          </p>
+                          <p className="mt-0.5 text-xs text-[var(--muted)]">
+                            {room.availableRooms} of {room.totalRooms} rooms
+                            available
+                          </p>
+                        </div>
+                        <p className="font-bold text-[var(--forest)]">
+                          {currencyFormatter.format(totalRequired)}
+                          <span className="text-xs font-medium text-[var(--muted)]">
+                            {" "}
+                            required
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="mt-3 divide-y divide-[var(--border)]">
+                        {room.fees.map((fee) => (
+                          <div
+                            key={`${room.id}-${fee.label}-${fee.amount}`}
+                            className="flex items-center justify-between gap-4 py-3"
+                          >
+                            <div>
+                              <p className="text-sm font-semibold text-[var(--forest)]">
+                                {fee.label}
+                              </p>
+                              <p className="mt-0.5 text-xs text-[var(--muted)]">
+                                {fee.required ? "Required" : "Optional"}
+                              </p>
+                            </div>
+                            <p className="text-sm font-bold text-[var(--forest)]">
+                              {currencyFormatter.format(fee.amount)}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-
-                    <p className="font-bold text-[var(--forest)]">
-                      {currencyFormatter.format(fee.amount)}
-                    </p>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
-              <div className="mt-5 flex items-center justify-between rounded-2xl bg-[var(--cream)] p-4">
-                <p className="font-bold text-[var(--forest)]">
-                  Total required amount
-                </p>
-                <p className="text-xl font-bold text-[var(--forest)]">
-                  {currencyFormatter.format(totalRequiredFees)}
-                </p>
-              </div>
+              <p className="mt-5 rounded-2xl bg-[var(--cream)] px-4 py-3 text-xs leading-5 text-[var(--muted)]">
+                Choose a room type when requesting an inspection. The final
+                amount depends on the room type you select.
+              </p>
             </section>
 
             <section className="rounded-3xl border border-[var(--border)] bg-white p-6">
@@ -318,6 +365,12 @@ export default async function PropertyDetailsContent({
                 propertyId={property.id}
                 propertySlug={property.slug}
                 propertyName={property.name}
+                roomTypes={property.roomTypes.map((room) => ({
+                  id: room.id,
+                  name: room.name,
+                  annualRent: room.annualRent,
+                  availableRooms: room.availableRooms,
+                }))}
               />
             </div>
           </aside>

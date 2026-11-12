@@ -180,3 +180,26 @@ export async function getStudentPaymentByReference(reference: string) {
 
   return rows[0] ?? null;
 }
+
+export interface ProviderAccommodationPayment {
+  id: string;
+  status: AccommodationPayment["status"];
+  amount_kobo: number;
+  currency: string;
+  reference: string;
+  paid_at: string | null;
+  created_at: string;
+  properties: {
+    name: string;
+    slug: string;
+  } | null;
+  room_types: {
+    name: string;
+  } | null;
+}
+
+export async function getProviderPayments() {
+  return supabaseAuthenticatedRest<ProviderAccommodationPayment[]>(
+    "accommodation_payments?select=id,status,amount_kobo,currency,reference,paid_at,created_at,properties(name,slug),room_types(name)&order=created_at.desc&limit=20",
+  );
+}

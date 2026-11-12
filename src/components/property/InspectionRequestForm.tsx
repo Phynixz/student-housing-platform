@@ -13,10 +13,24 @@ const initialInspectionActionState: InspectionActionState = {
   message: "",
 };
 
+const currencyFormatter = new Intl.NumberFormat("en-NG", {
+  style: "currency",
+  currency: "NGN",
+  maximumFractionDigits: 0,
+});
+
+export interface InspectionRoomTypeOption {
+  id: string;
+  name: string;
+  annualRent: number;
+  availableRooms: number;
+}
+
 interface InspectionRequestFormProps {
   propertyId: string;
   propertySlug: string;
   propertyName: string;
+  roomTypes: InspectionRoomTypeOption[];
 }
 
 function localDateString() {
@@ -33,11 +47,38 @@ export default function InspectionRequestForm({
   propertyId,
   propertySlug,
   propertyName,
+  roomTypes,
 }: InspectionRequestFormProps) {
   const [state, formAction, isPending] = useActionState(
     requestInspection,
     initialInspectionActionState,
   );
+  const availableRoomTypes = roomTypes.filter(
+    (room) => room.availableRooms > 0,
+  );
+
+  if (availableRoomTypes.length === 0) {
+    return (
+      <div className="rounded-3xl border border-[var(--border)] bg-white p-6">
+        <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
+          Request an inspection
+        </p>
+        <h2 className="mt-3 text-2xl font-bold text-[var(--forest)]">
+          This property is fully occupied.
+        </h2>
+        <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
+          No room type currently has availability. Save the property and check
+          back later, or browse other verified homes near the same campus.
+        </p>
+        <Link
+          href="/explore"
+          className="mt-6 inline-flex rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white"
+        >
+          Browse other homes
+        </Link>
+      </div>
+    );
+  }
 
   if (state.status === "success") {
     return (
@@ -96,6 +137,28 @@ export default function InspectionRequestForm({
       ) : null}
 
       <div className="mt-6 grid gap-4">
+        <label>
+          <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+            Room type
+          </span>
+          <select
+            required
+            name="roomTypeId"
+            defaultValue={availableRoomTypes[0]?.id ?? ""}
+            className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--emerald)]"
+          >
+            {availableRoomTypes.map((room) => (
+              <option key={room.id} value={room.id}>
+                {room.name} — {currencyFormatter.format(room.annualRent)} / year
+              </option>
+            ))}
+          </select>
+          <span className="mt-1.5 block text-xs text-[var(--muted)]">
+            Availability is updated by the provider. Confirm the room type is
+            still available before paying.
+          </span>
+        </label>
+
         <label>
           <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
             Phone number

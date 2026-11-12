@@ -24,6 +24,7 @@ export default function PropertyCard({
 }: PropertyCardProps) {
   const coverImage = property.images[0] ?? null;
   const freshness = getAvailabilityFreshness(property.availabilityUpdatedAt);
+  const hasMultipleRoomTypes = property.roomTypes.length > 1;
   const availabilityLabel =
     property.availability === "occupied"
       ? "Fully occupied"
@@ -63,7 +64,7 @@ export default function PropertyCard({
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-              Annual rent
+              {hasMultipleRoomTypes ? "Room types from" : "Annual rent"}
             </p>
             <p className="mt-1 text-2xl font-bold text-[var(--forest)]">
               {currencyFormatter.format(property.annualRent)}
@@ -106,9 +107,28 @@ export default function PropertyCard({
           </p>
         ) : null}
 
-        <p className="mt-4 text-sm font-semibold capitalize text-[var(--ink)]">
-          {property.roomType}
-        </p>
+        {hasMultipleRoomTypes ? (
+          <ul className="mt-4 space-y-2" aria-label="Room types and rents">
+            {property.roomTypes.map((room) => (
+              <li
+                key={room.id}
+                className="flex items-center justify-between gap-3 text-sm"
+              >
+                <span className="font-semibold capitalize text-[var(--ink)]">
+                  {room.name}
+                </span>
+                <span className="text-[var(--muted)]">
+                  {currencyFormatter.format(room.annualRent)}
+                  {room.availableRooms === 0 ? " · occupied" : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-4 text-sm font-semibold capitalize text-[var(--ink)]">
+            {property.roomType}
+          </p>
+        )}
 
         {property.facilities.length > 0 ? (
           <ul className="mt-4 flex flex-wrap gap-2" aria-label="Property facilities">
