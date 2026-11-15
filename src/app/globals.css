@@ -17,10 +17,30 @@
   --color-foreground: var(--ink);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-fraunces);
 }
 
 * {
   box-sizing: border-box;
+}
+
+.landing-page {
+  --landing-navy: #102a56;
+  --landing-blue: #2f5f96;
+  --landing-sky: #a9c4e0;
+  --landing-orange: #e8622c;
+  --landing-yellow: #f2c572;
+  --landing-mist: #eef2f6;
+  --landing-sand: #f1e9dc;
+  --landing-paper: #fbf8f2;
+  --landing-slate: #5c6a7d;
+  --forest: var(--landing-navy);
+  --emerald: var(--landing-blue);
+  --cream: var(--landing-sand);
+  --paper: var(--landing-paper);
+  --ink: var(--landing-navy);
+  --muted: var(--landing-slate);
+  --border: #e2dccf;
 }
 
 html {
@@ -53,6 +73,12 @@ html {
 
 .ui-enter {
   animation: ui-enter 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-enter {
+    animation: none;
+  }
 }
 
 .ui-skeleton {

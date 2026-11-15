@@ -3,6 +3,7 @@
 import {
   useId,
   useMemo,
+  useRef,
   useState,
   type KeyboardEvent,
 } from "react";
@@ -12,6 +13,7 @@ import type { University } from "@/lib/data/universities";
 interface UniversitySearchSelectProps {
   universities: University[];
   name: string;
+  id?: string;
   value?: string;
   valueMode?: "id" | "name";
   placeholder?: string;
@@ -32,6 +34,7 @@ function normalizeSearch(value: string) {
 export default function UniversitySearchSelect({
   universities,
   name,
+  id,
   value = "",
   valueMode = "name",
   placeholder = "Search university...",
@@ -41,6 +44,7 @@ export default function UniversitySearchSelect({
   inputClassName = "",
 }: UniversitySearchSelectProps) {
   const listId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const selectedUniversity = universities.find((university) =>
     valueMode === "id" ? university.id === value : university.name === value,
   );
@@ -86,14 +90,23 @@ export default function UniversitySearchSelect({
     setSelectedValue(nextValue);
     setIsOpen(false);
     setActiveIndex(-1);
+    inputRef.current?.setCustomValidity("");
     onValueChange?.(nextValue);
   }
 
-  function handleQueryChange(nextQuery: string) {
+  function handleQueryChange(
+    nextQuery: string,
+    input: HTMLInputElement,
+  ) {
     setQuery(nextQuery);
     setSelectedValue("");
     setActiveIndex(-1);
     setIsOpen(true);
+    input.setCustomValidity(
+      required && nextQuery
+        ? "Choose a university from the suggestions."
+        : "",
+    );
     onValueChange?.("");
   }
 
@@ -140,6 +153,8 @@ export default function UniversitySearchSelect({
       <input type="hidden" name={name} value={selectedValue} />
 
       <input
+        ref={inputRef}
+        id={id}
         data-university-combobox-input={name}
         type="text"
         value={query}
@@ -147,7 +162,7 @@ export default function UniversitySearchSelect({
         autoComplete="off"
         placeholder={placeholder}
         role="combobox"
-        aria-label="Search and select a university"
+        aria-label={id ? undefined : "Search and select a university"}
         aria-autocomplete="list"
         aria-expanded={isOpen}
         aria-controls={listId}
@@ -162,7 +177,9 @@ export default function UniversitySearchSelect({
           setIsOpen(true);
           setActiveIndex(-1);
         }}
-        onChange={(event) => handleQueryChange(event.target.value)}
+        onChange={(event) =>
+          handleQueryChange(event.target.value, event.currentTarget)
+        }
         onKeyDown={handleKeyDown}
         onBlur={() => {
           window.setTimeout(() => setIsOpen(false), 120);
@@ -182,6 +199,13 @@ export default function UniversitySearchSelect({
               const optionValue =
                 valueMode === "id" ? university.id : university.name;
               const isActive = index === activeIndex;
+              const meta = [university.city, university.state]
+                .filter(
+                  (value): value is string =>
+                    Boolean(value) &&
+                    value!.trim().toLowerCase() !== "not specified",
+                )
+                .join(" · ");
 
               return (
                 <button
@@ -198,14 +222,14 @@ export default function UniversitySearchSelect({
                     isActive ? "bg-[var(--cream)]" : "hover:bg-[var(--cream)]",
                   ].join(" ")}
                 >
-                  <span className="block text-sm font-semibold text-[var(--forest)]">
+                  <span className="line-clamp-2 block text-sm font-semibold text-[var(--forest)]">
                     {university.name}
                   </span>
-                  <span className="mt-1 block text-xs text-[var(--muted)]">
-                    {[university.city, university.state, university.ownership]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
+                  {meta ? (
+                    <span className="mt-1 block text-xs text-[var(--muted)]">
+                      {meta}
+                    </span>
+                  ) : null}
                 </button>
               );
             })

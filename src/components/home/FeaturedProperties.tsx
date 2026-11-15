@@ -1,53 +1,60 @@
 import Link from "next/link";
+import { connection } from "next/server";
 
 import PropertyCard from "@/components/property/PropertyCard";
 import { getPublishedProperties } from "@/lib/data/public-properties";
 
 export default async function FeaturedProperties() {
+  await connection();
+
   const properties = (await getPublishedProperties()).slice(0, 3);
 
   return (
-    <section className="bg-[var(--paper)] py-20">
+    <section className="bg-[var(--paper)] py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-5 lg:px-8">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl">
-            <p className="text-sm font-bold uppercase tracking-wider text-[var(--emerald)]">
-              Featured verified homes
+        <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--landing-orange)]">
+              Live marketplace
             </p>
-
-            <h2 className="mt-3 text-3xl font-bold tracking-tight text-[var(--forest)] sm:text-4xl">
-              Start with recently approved accommodation.
+            <h2 className="mt-4 max-w-3xl font-serif text-4xl leading-[1.05] tracking-[-0.03em] text-[var(--forest)] sm:text-5xl">
+              Places worth a closer look.
             </h2>
-
-            <p className="mt-4 text-base leading-7 text-[var(--muted)]">
-              These listings come from the live marketplace and only appear
-              here after they pass the platform review workflow.
+            <p className="mt-4 max-w-2xl text-base leading-7 text-[var(--muted)]">
+              Explore published homes with rent, room types, facilities and
+              availability information in one place.
             </p>
           </div>
-
           <Link
             href="/explore"
-            className="text-sm font-bold text-[var(--forest)] underline decoration-[var(--gold)] decoration-2 underline-offset-4"
+            className="inline-flex items-center gap-3 text-sm font-bold text-[var(--forest)] underline decoration-[var(--landing-orange)] decoration-2 underline-offset-4"
           >
-            View all approved homes
+            Browse all homes
+            <span aria-hidden="true">→</span>
           </Link>
         </div>
 
         {properties.length > 0 ? (
           <div className="mt-10 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
             {properties.map((property) => (
-              <PropertyCard key={property.id} property={property} />
+              <PropertyCard key={property.id} property={property} compact />
             ))}
           </div>
         ) : (
-          <div className="mt-10 rounded-3xl border border-dashed border-[var(--border)] bg-white px-6 py-12 text-center">
-            <h3 className="text-xl font-bold text-[var(--forest)]">
+          <div className="mt-10 border-y border-[var(--border)] px-6 py-12 text-center">
+            <h3 className="font-serif text-2xl text-[var(--forest)] sm:text-3xl">
               No verified properties have been published yet.
             </h3>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-[var(--muted)]">
-              Approved properties will automatically appear here once the
-              review process is complete.
+              Approved listings will appear here as soon as they pass review.
+              In the meantime, browse the full marketplace or check back soon.
             </p>
+            <Link
+              href="/explore"
+              className="mt-6 inline-flex rounded-xl bg-[var(--landing-navy)] px-5 py-3 text-sm font-semibold text-white"
+            >
+              Explore homes
+            </Link>
           </div>
         )}
       </div>

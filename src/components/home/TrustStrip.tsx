@@ -1,27 +1,38 @@
 const trustItems = [
-  "Clear pricing",
-  "Real availability",
-  "Property information",
-  "Safer enquiries",
+  {
+    title: "Clear costs",
+    detail: "See rent and required fees before you enquire",
+  },
+  {
+    title: "Current availability",
+    detail: "Every listing shows when rooms were last confirmed",
+  },
+  {
+    title: "Reviewed listings",
+    detail: "A verified label follows a defined review process",
+  },
+  {
+    title: "Inspection first",
+    detail: "Visit the room before you make a decision",
+  },
 ];
 
 export default function TrustStrip() {
   return (
     <section
-      className="border-y border-[var(--border)] bg-white"
+      className="bg-[var(--landing-navy)] text-white"
       aria-label="Platform trust principles"
     >
-      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-4 px-5 py-6 md:grid-cols-4 lg:px-8">
+      <div className="mx-auto grid max-w-7xl gap-x-8 gap-y-6 px-5 py-8 sm:grid-cols-2 lg:grid-cols-4 lg:px-8 lg:py-9">
         {trustItems.map((item) => (
           <div
-            key={item}
-            className="flex items-center justify-center gap-2 text-center text-sm font-semibold text-[var(--forest)]"
+            key={item.title}
+            className="border-t border-white/15 pt-4"
           >
-            <span
-              className="h-2 w-2 rounded-full bg-[var(--gold)]"
-              aria-hidden="true"
-            />
-            {item}
+            <p className="text-sm font-bold">{item.title}</p>
+            <p className="mt-1.5 text-xs leading-5 text-white/60">
+              {item.detail}
+            </p>
           </div>
         ))}
       </div>

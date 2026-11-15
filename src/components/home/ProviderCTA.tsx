@@ -1,58 +1,83 @@
+import Image from "next/image";
 import Link from "next/link";
+
+const providerImageUrl =
+  "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=80&w=1400";
+
+const providerPoints = [
+  "Create and manage property drafts",
+  "Set room pricing and availability",
+  "Submit listings for platform review",
+  "Track verification and publication status",
+];
 
 export default function ProviderCTA() {
   return (
-    <section className="bg-[var(--paper)] py-20 sm:py-24">
+    <section className="bg-[var(--landing-sand)] py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-5 lg:px-8">
-        <div className="grid overflow-hidden rounded-[2rem] border border-[var(--border)] bg-white lg:grid-cols-[1.15fr_0.85fr]">
-          <div className="p-8 sm:p-10 lg:p-12">
-            <p className="text-sm font-bold uppercase tracking-wider text-[var(--emerald)]">
-              For property providers
+        <div className="grid overflow-hidden rounded-2xl bg-[var(--landing-navy)] text-white lg:grid-cols-[1.05fr_0.95fr]">
+          <div className="p-7 sm:p-10 lg:p-14">
+            <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-white/70">
+              <span
+                aria-hidden="true"
+                className="h-px w-8 bg-[var(--landing-orange)]"
+              />
+              For landlords and agents
             </p>
-
-            <h2 className="mt-3 max-w-2xl text-3xl font-bold tracking-tight text-[var(--forest)] sm:text-4xl">
-              Own or manage student accommodation?
+            <h2 className="mt-5 max-w-2xl font-serif text-4xl leading-[1.05] tracking-[-0.03em] sm:text-5xl">
+              Make your property easier to understand.
             </h2>
-
-            <p className="mt-5 max-w-2xl text-base leading-7 text-[var(--muted)]">
-              Present your property with clearer pricing, room information,
-              facilities, availability, and a professional enquiry flow.
+            <p className="mt-5 max-w-xl text-base leading-7 text-white/75">
+              Present the rent, rooms, facilities and availability clearly to
+              students looking near campus.
             </p>
 
-            <div className="mt-8 flex flex-wrap gap-3">
+            <ul className="mt-8 grid gap-x-8 gap-y-3 border-y border-white/15 py-5 sm:grid-cols-2">
+              {providerPoints.map((point) => (
+                <li
+                  key={point}
+                  className="flex items-start gap-3 text-sm font-semibold"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--landing-orange)]"
+                  />
+                  {point}
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-8 flex flex-wrap items-center gap-4">
               <Link
                 href="/list-property"
-                className="rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[var(--emerald)]"
+                className="inline-flex items-center gap-3 rounded-lg bg-white px-5 py-3 text-sm font-bold text-[var(--forest)] transition hover:bg-[var(--cream)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 List a property
+                <span aria-hidden="true">→</span>
               </Link>
-
-              {/* Native anchor keeps homepage hash navigation stable. */}
-              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-              <a
-                href="/#how-it-works"
-                className="rounded-xl border border-[var(--border)] px-5 py-3 text-sm font-semibold text-[var(--forest)] transition hover:border-[var(--forest)]"
+              <Link
+                href="/signup?accountType=provider"
+                className="text-sm font-semibold text-white underline decoration-white/40 underline-offset-4 transition hover:decoration-white"
               >
-                See how it works
-              </a>
+                Create a provider account
+              </Link>
             </div>
           </div>
 
-          <div className="flex min-h-72 flex-col justify-between bg-[var(--cream)] p-8 sm:p-10 lg:p-12">
-            <p className="text-sm font-semibold text-[var(--muted)]">
-              Provider tools available now
-            </p>
-
-            <ul className="mt-6 space-y-4 text-sm font-semibold text-[var(--forest)]">
-              <li>Create and manage property drafts</li>
-              <li>Set room pricing and availability</li>
-              <li>Submit listings for platform review</li>
-              <li>Track verification and publication status</li>
-            </ul>
-
-            <p className="mt-8 text-xs leading-5 text-[var(--muted)]">
-              Inspection-request management and richer provider analytics are
-              still being developed.
+          <div className="relative min-h-[280px] lg:min-h-full">
+            <Image
+              src={providerImageUrl}
+              alt="A well-presented student apartment living room"
+              fill
+              sizes="(min-width: 1024px) 45vw, 100vw"
+              className="object-cover"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-[linear-gradient(180deg,rgb(16_42_86_/_15%)_0%,rgb(16_42_86_/_45%)_100%)] lg:bg-[linear-gradient(90deg,rgb(16_42_86_/_85%)_0%,rgb(16_42_86_/_10%)_55%)]"
+            />
+            <p className="absolute bottom-5 left-5 right-5 max-w-xs border-l-2 border-[var(--landing-orange)] pl-3 text-sm font-semibold text-white lg:bottom-8 lg:left-8">
+              One workspace for rooms, fees, availability and review status.
             </p>
           </div>
         </div>

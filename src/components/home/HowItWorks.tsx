@@ -9,13 +9,13 @@ const steps = [
     number: "02",
     title: "Compare the important details",
     description:
-      "Check price, facilities, availability, location context, and trust information side by side.",
+      "Check price, facilities, availability, location context and trust information side by side.",
   },
   {
     number: "03",
     title: "Request an inspection",
     description:
-      "When a place looks right, request a viewing or register your interest before making a decision.",
+      "When a place looks right, request a viewing and visit before making a decision.",
   },
 ];
 
@@ -23,42 +23,48 @@ export default function HowItWorks() {
   return (
     <section
       id="how-it-works"
-      className="scroll-mt-24 bg-[var(--cream)] py-20 sm:scroll-mt-28 sm:py-24"
+      className="scroll-mt-24 bg-[var(--landing-sand)] py-20 sm:scroll-mt-28 sm:py-28"
     >
       <div className="mx-auto max-w-7xl px-5 lg:px-8">
-        <div className="max-w-2xl">
-          <p className="text-sm font-bold uppercase tracking-wider text-[var(--emerald)]">
-            How it works
-          </p>
-          <h2 className="mt-3 text-3xl font-bold tracking-tight text-[var(--forest)] sm:text-4xl">
-            A clearer path from search to inspection.
-          </h2>
-          <p className="mt-4 text-base leading-7 text-[var(--muted)]">
-            We want students to understand a property before spending transport
-            money, inspection fees, or making payments.
+        <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:items-end">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--landing-orange)]">
+              Three simple steps
+            </p>
+            <h2 className="mt-4 max-w-xl font-serif text-4xl leading-[1.05] tracking-[-0.03em] text-[var(--forest)] sm:text-5xl">
+              From first search
+              <br />
+              to in-person visit.
+            </h2>
+          </div>
+          <p className="max-w-xl leading-7 text-[var(--muted)] lg:justify-self-end">
+            A more considered way to find somewhere near campus, without
+            confusing an enquiry with a confirmed room.
           </p>
         </div>
 
-        <div className="mt-10 grid gap-5 md:grid-cols-3">
+        <ol className="mt-14 grid gap-10 md:grid-cols-3 md:gap-8">
           {steps.map((step) => (
-            <article
-              key={step.number}
-              className="rounded-3xl border border-[var(--border)] bg-white p-6"
-            >
-              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--forest)] text-sm font-bold text-white">
-                {step.number}
+            <li key={step.number} className="relative">
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-sm font-bold tracking-[0.2em] text-[var(--landing-orange)]">
+                  {step.number}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="h-px flex-1 bg-[var(--forest)]/15"
+                />
               </div>
 
-              <h3 className="mt-6 text-xl font-bold text-[var(--forest)]">
+              <h3 className="mt-5 max-w-xs font-serif text-2xl leading-[1.1] text-[var(--forest)] sm:text-3xl">
                 {step.title}
               </h3>
-
-              <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
+              <p className="mt-3 max-w-sm text-sm leading-6 text-[var(--muted)]">
                 {step.description}
               </p>
-            </article>
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
     </section>
   );

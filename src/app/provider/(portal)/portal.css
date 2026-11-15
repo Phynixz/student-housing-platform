@@ -1,0 +1,87 @@
+.portal {
+  --portal-navy: #102a56;
+  --portal-navy-deep: #0a1c3b;
+  --portal-blue: #2f5f96;
+  --portal-ink: #16233a;
+  --portal-muted: #5c6a7d;
+  --portal-line: #e3ded2;
+  --portal-line-strong: #d3ccbd;
+  --portal-paper: #f7f4ec;
+  --portal-card: #ffffff;
+  --portal-sand: #f1e9dc;
+  --portal-sand-deep: #e6dbc8;
+  --portal-orange: #e8622c;
+  --portal-gold: #d6a448;
+  --portal-green: #1f7a55;
+  --portal-green-soft: #e8f3ec;
+  --portal-amber: #9a6210;
+  --portal-amber-soft: #fbf0d9;
+  --portal-red: #b42318;
+  --portal-red-soft: #fbe9e7;
+  --portal-blue-soft: #eaf1f8;
+
+  min-height: 100vh;
+  background: var(--portal-paper);
+  color: var(--portal-ink);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.portal ::selection {
+  background: rgb(16 42 86 / 14%);
+}
+
+.portal-tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.portal-skeleton {
+  background: linear-gradient(
+    100deg,
+    var(--portal-sand) 30%,
+    #fffdf7 50%,
+    var(--portal-sand) 70%
+  );
+  background-size: 200% 100%;
+  animation: ui-sheen 1.6s ease-in-out infinite;
+}
+
+.portal-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 22%) transparent;
+}
+
+.portal-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.portal-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgb(255 255 255 / 22%);
+}
+
+.portal a:focus-visible,
+.portal button:focus-visible,
+.portal select:focus-visible,
+.portal summary:focus-visible {
+  outline: 2px solid var(--portal-orange);
+  outline-offset: 3px;
+}
+
+.portal-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235c6a7d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.9rem center;
+  background-repeat: no-repeat;
+  padding-right: 2.4rem;
+}
+
+.portal-table-wrap {
+  overflow-x: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-skeleton {
+    animation: none;
+  }
+}

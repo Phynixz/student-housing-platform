@@ -2,7 +2,7 @@
 
 ## Direction
 
-Trustworthy, warm, modern, and student-friendly.
+Trustworthy, confident, modern, and student-friendly.
 
 Avoid:
 
@@ -23,6 +23,25 @@ Avoid:
 | Muted | `#66746F` | Secondary text |
 | Danger | `#B42318` | Errors/destructive states |
 | Border | `#DCE6DF` | Dividers and controls |
+
+### Landing page palette
+
+The homepage uses a page-scoped palette so other product areas retain the
+working palette above:
+
+| Color | Value | Use |
+|---|---|---|
+| Navy | `#102A56` | Headings and primary dark surfaces |
+| Blue | `#386CA8` | Secondary emphasis and process section |
+| Light blue | `#7FA6D6` | Low-key highlights on dark surfaces |
+| Orange | `#F28C3A` | Primary search action and small accents |
+| Yellow | `#F2C572` | Limited highlight on blue surfaces |
+| Cool gray | `#E8E9EE` | Soft section backgrounds |
+| White | `#FFFFFF` | Main surfaces |
+
+Use navy, white, and cool gray as the base. Reserve orange for calls to action
+and use blue or yellow sparingly in separate sections. The homepage uses a
+typographic, image-free hero rather than generic stock or generated imagery.
 
 ## Principles
 

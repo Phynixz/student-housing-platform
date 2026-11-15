@@ -102,12 +102,15 @@ export default function ExploreFilters({
             className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--emerald)]"
           >
             <option value="">Any budget</option>
-            <option value="150000">Up to ₦150,000</option>
             <option value="250000">Up to ₦250,000</option>
-            <option value="350000">Up to ₦350,000</option>
             <option value="500000">Up to ₦500,000</option>
             <option value="750000">Up to ₦750,000</option>
             <option value="1000000">Up to ₦1,000,000</option>
+            <option value="1500000">Up to ₦1,500,000</option>
+            <option value="2000000">Up to ₦2,000,000</option>
+            <option value="3000000">Up to ₦3,000,000</option>
+            <option value="5000000">Up to ₦5,000,000</option>
+            <option value="10000000">Up to ₦10,000,000</option>
           </select>
         </label>
 

@@ -23,7 +23,7 @@ export default function SiteHeader() {
         </Link>
 
         <nav
-          className="hidden items-center gap-8 md:flex"
+          className="hidden items-center gap-8 lg:flex"
           aria-label="Primary navigation"
         >
           <Link

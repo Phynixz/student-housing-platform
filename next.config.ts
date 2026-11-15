@@ -11,6 +11,11 @@ const nextConfig: NextConfig = {
         hostname: "vucekwajkvrlcxzpqolc.supabase.co",
         pathname: "/storage/v1/object/public/property-images/**",
       },
+      {
+        protocol: "https",
+        hostname: "images.unsplash.com",
+        pathname: "/**",
+      },
     ],
   },
   turbopack: {

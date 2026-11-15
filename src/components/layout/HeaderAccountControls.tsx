@@ -18,7 +18,7 @@ export default async function HeaderAccountControls() {
 
   return (
     <>
-      <div className="hidden items-center gap-3 md:flex">
+      <div className="hidden items-center gap-3 lg:flex">
         {user ? (
           <AccountMenu email={email} name={name} role={role} />
         ) : (
@@ -53,14 +53,14 @@ export default async function HeaderAccountControls() {
 export function HeaderAccountFallback() {
   return (
     <>
-      <div className="hidden items-center gap-3 md:flex">
+      <div className="hidden items-center gap-3 lg:flex">
         <span
           aria-hidden="true"
           className="size-10 animate-pulse rounded-full bg-[var(--cream)] motion-reduce:animate-none"
         />
       </div>
 
-      <div className="flex items-center gap-2 md:hidden" aria-hidden="true">
+      <div className="flex items-center gap-2 lg:hidden" aria-hidden="true">
         <span className="size-9 animate-pulse rounded-full bg-[var(--cream)] motion-reduce:animate-none" />
         <span className="size-11 animate-pulse rounded-xl bg-[var(--cream)] motion-reduce:animate-none" />
       </div>

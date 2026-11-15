@@ -23,36 +23,39 @@ const trustPoints = [
 
 export default function TrustAndSafety() {
   return (
-    <section className="bg-[var(--forest)] py-20 text-white sm:py-24">
-      <div className="mx-auto grid max-w-7xl gap-12 px-5 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
-        <div>
-          <p className="text-sm font-bold uppercase tracking-wider text-[var(--gold)]">
-            Trust is part of the product
+    <section className="bg-[var(--landing-navy)] py-20 text-white sm:py-28">
+      <div className="mx-auto grid max-w-7xl gap-12 px-5 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20 lg:px-8">
+        <div className="lg:sticky lg:top-32 lg:self-start">
+          <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[var(--landing-sky)]">
+            <span
+              aria-hidden="true"
+              className="h-px w-8 bg-[var(--landing-orange)]"
+            />
+            Before you decide
           </p>
-
-          <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
-            Better information before money changes hands.
+          <h2 className="mt-5 max-w-xl font-serif text-4xl leading-[1.05] tracking-[-0.03em] sm:text-5xl">
+            Know the details.
+            <br />
+            Then make the move.
           </h2>
-
           <p className="mt-5 max-w-xl text-base leading-7 text-white/70">
-            We cannot promise that every risk disappears. What we can build is
-            a system that makes important information easier to inspect,
-            compare, question, and report.
+            A listing is a starting point, not a guarantee. Review what is
+            provided, ask questions and visit before making a decision.
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
           {trustPoints.map((point) => (
             <article
               key={point.title}
-              className="rounded-3xl border border-white/10 bg-white/5 p-6"
+              className="border-t border-white/15 pt-5"
             >
-              <div
-                className="mb-5 h-2 w-10 rounded-full bg-[var(--gold)]"
+              <span
                 aria-hidden="true"
+                className="block h-0.5 w-8 bg-[var(--landing-orange)]"
               />
-              <h3 className="text-lg font-bold">{point.title}</h3>
-              <p className="mt-3 text-sm leading-6 text-white/65">
+              <h3 className="mt-4 text-lg font-bold">{point.title}</h3>
+              <p className="mt-2 max-w-sm text-sm leading-6 text-white/65">
                 {point.description}
               </p>
             </article>

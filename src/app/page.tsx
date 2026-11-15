@@ -31,7 +31,7 @@ function FeaturedPropertiesFallback() {
 
 export default function Home() {
   return (
-    <>
+    <div className="landing-page flex min-h-full flex-1 flex-col">
       <SiteHeader />
 
       <main>
@@ -46,7 +46,7 @@ export default function Home() {
         <ProviderCTA />
       </main>
 
-      <SiteFooter />
-    </>
+      <SiteFooter variant="landing" />
+    </div>
   );
 }
