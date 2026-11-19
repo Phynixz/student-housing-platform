@@ -1,5 +1,11 @@
 # Component Inventory
 
+This inventory describes existing marketplace UI and provider components; it
+does not define the approved De Crown target landlord permissions. In the
+target, De Crown Agency controls physical-room inventory, availability, and
+allocation, while landlords have property-level oversight and may propose
+pricing for agency approval.
+
 | Component | Responsibility | Initial page | States |
 |---|---|---|---|
 | SiteHeader | Brand, desktop navigation, auth actions | Multiple | desktop |

@@ -1,10 +1,14 @@
 # UX Flows
 
+> This file records current marketplace flows and target tenant UX. The tenant/agency target in the
+> [architecture pack](./tenant-portal-architecture/03-business-workflows.md) takes precedence over
+> legacy marketplace-payment behavior below.
+
 ## Student discovery
 
-Home → search → Explore results → refine filters → property details → save or request inspection → authenticate only when necessary → confirmation/status.
+Home → search → Explore results → refine filters → property details → understand pricing and availability → optionally save, inspect, or begin an application. Browsing remains public; identity is requested only for an action that needs it.
 
-### Current implemented slice
+### Current marketplace implementation
 
 1. The homepage hero submits search values as URL search parameters.
 2. `/explore` reads the search state on the server and loads published properties from Supabase.
@@ -14,25 +18,35 @@ Home → search → Explore results → refine filters → property details → 
    breakdown, and let students save a home, compare it later, or request an inspection for a
    specific room type.
 6. Students can track, reschedule, or cancel eligible inspection requests from their account.
-7. After a completed inspection, the student can start a Paystack checkout for the selected room
-   type. A verified payment reduces availability once and appears in the student payment history.
-   Requesting an inspection alone does not confirm a tenancy or reserve a room.
-8. The student portal stores profile, saved-home, inspection, and payment activity.
+7. The existing marketplace payment implementation can start a Paystack checkout after a completed
+   inspection; this is legacy inspection-linked behavior, not the target tenant annual-obligation
+   workflow.
+8. The current student account stores profile, saved-home, inspection, and legacy payment activity.
 
-## Landlord listing and room management
+### Tenant target flow
 
-Landlord workspace → add property → describe property → add one or more room types with rent,
-capacity, availability, and fees → choose amenities → save draft → upload photos → submit for
-review → admin verification → published listing.
+Inspection remains a distinct, optional enquiry. It is not a booking/payment prerequisite, room hold,
+or allocation. The target workflow is: browse publicly → register with minimal details when ready →
+select an individual physical room → atomically reserve it → initiate one full academic-session
+payment within five minutes → retain the reservation while payment is processing/uncertain →
+automatically confirm that room and activate accommodation after server-side verified success.
+No routine agency approval follows payment. The five-minute timer does not expire an initiated or
+uncertain payment reservation. The founder spec does not decide whether a manual eligibility gate
+precedes reservation; do not assume one. Agreement signing/upload is excluded from MVP and is not a
+payment prerequisite. See [03 — Business Workflows](./tenant-portal-architecture/03-business-workflows.md).
 
-- Published listings can still be edited for details, room types, rents, fees, amenities, and
-  availability. Photo upload/removal stays locked, but the cover photo can be reordered.
-- The workspace shows a readiness checklist, aggregate room counts, occupancy, inspection status
-  filters, verified earnings, pending checkouts, and payout status.
-- Removing a room type that already has inspection or payment records is blocked; providers should
-  set its availability to zero instead.
-- Landlords can update their contact name and phone from provider settings. Public provider name,
-  verification, and Paystack subaccount setup remain admin-controlled.
+## Landlord monitoring and agency-managed operations
+
+Landlord workspace → view owned properties, listing status, agency activity and approved operational
+summaries. Landlords see property-level room/occupancy counts, occupancy percentage, revenue/payment
+and outstanding-settlement reporting, maintenance expenditure/progress, verification updates,
+announcements/reports, and basic occupant name/room/session dates/status. De Crown Agency manages
+tenant operations and physical inventory.
+
+- Existing provider tools may continue to manage listing drafts under current behavior. Target tenant
+  operations must not expose direct room allocation or tenant-document access to landlords.
+- Landlords do not access private tenant documents, credentials, internal agency discussion,
+  payment verification, availability controls, room allocation, or maintenance coordination.
 
 ## Account recovery
 
@@ -42,10 +56,10 @@ verified session in HTTP-only cookies.
 
 ## Sign in and sign up
 
-Sign in and sign up have separate routes and focused forms. Signup first asks the user to choose
-Tenant or Landlord, then collects account details. Those choices map to student or provider account
-metadata respectively. Tenant sign-in routes to the student portal; Landlord sign-in resumes
-landlord setup until a landlord workspace record exists, then routes to that workspace. Landlord
+Sign in and sign up have separate routes and focused forms. Signup lets the user choose Tenant or
+Landlord, then collects account details. A tenant uses the existing `student` profile role; a landlord
+uses the existing provider onboarding flow. Tenant sign-in routes to the tenant/student portal;
+Landlord sign-in resumes landlord setup until a landlord workspace record exists, then routes to that workspace. Landlord
 setup adds a profile to the existing login; it does not create another authentication account.
 Agents do not self-register and are managed by the platform team. The database role remains the
 authorization source. The account menu identifies the signed-in role with a matching icon and portal
@@ -55,25 +69,27 @@ loading and entrance effects.
 
 ## Support and policies
 
-Footer → Support → sign in (if needed) → submit a private support request → administrator queue →
-reply by email and mark the request in progress/resolved/dismissed. Terms and Privacy pages are
-available as clearly labeled drafts pending operator and legal review.
+Tenant dashboard → submit a categorized private support request → agency assigns, responds, tracks,
+and resolves it → tenant receives status/response updates. Phone, WhatsApp, and email remain
+additional channels. The in-platform support flow is confirmed as a target, but the live audit found
+no `support_requests` table; persistence is not verified. Terms and Privacy pages are available as
+clearly labeled drafts pending operator and legal review.
 
-## Provider listing
+## Existing provider listing (marketplace baseline)
 
-Provider entry → sign in or create a Landlord login → finish the landlord profile on that same login → property details → photos/facilities/pricing → location → submit for review → admin decision → publish. Agents are managed by the platform team, not through public signup. Listing forms are not available to guests; public listing information remains viewable without an account.
+Provider entry → sign in or create a Landlord login → finish the landlord profile on that same login → property details → photos/facilities/pricing → location → submit for review → admin decision → publish. This records the current marketplace workflow; target annual rent/fee changes are landlord proposals that require De Crown Agency approval and an effective date. Agents are managed by the platform team, not through public signup. Listing forms are not available to guests; public listing information remains viewable without an account.
 
 ## Admin verification
 
 Review queue → inspect provider/property evidence → approve, request changes, or reject → verification state → audit record.
 
-## Admin payout setup
+## Existing marketplace payout setup (legacy)
 
 Admin reviews verified property providers → searches by provider or subaccount → filters by account status → configures or updates the Paystack subaccount → receives an in-form pending state and a confirmation message.
 
-## Provider workspace feedback
+## Existing provider workspace feedback (marketplace baseline)
 
-Providers and assigned agents scan linked workspace counts → jump to inspection requests or properties → submit updates with visible pending feedback. Workspace and payout screens use content-shaped loading skeletons; entry motion and skeleton shimmer are disabled for reduced-motion preferences.
+Providers and assigned agents scan linked workspace counts → jump to inspection requests or properties → submit updates with visible pending feedback. This is existing marketplace behavior; it does not grant landlord controls over target tenant inventory, room allocation, payment verification, or maintenance. Workspace and payout screens use content-shaped loading skeletons; entry motion and skeleton shimmer are disabled for reduced-motion preferences.
 
 ## Anti-bot
 

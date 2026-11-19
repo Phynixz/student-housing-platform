@@ -1,5 +1,7 @@
 # Application Architecture
 
+> **Scope and authority:** This document describes the existing marketplace foundation. It predates the tenant-portal target and contains as-built/legacy workflow notes. The [Founder Decisions & Architecture Specification](./DE_CROWN_FOUNDER_DECISIONS_ARCHITECTURE_SPEC.md) is authoritative for confirmed business decisions; use the [Tenant Portal Architecture](./tenant-portal-architecture/01-database-architecture.md) pack for target design. Neither implies deployment; reconcile the live schema before any migration. Settlement and cancellation/refund remain deferred.
+
 This document explains how the Student Housing application evolves into a production application.
 
 ## Architecture goal

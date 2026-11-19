@@ -1,5 +1,7 @@
 # Product Specification
 
+> **Tenant portal target:** The [founder specification](./DE_CROWN_FOUNDER_DECISIONS_ARCHITECTURE_SPEC.md) is authoritative for confirmed decisions; the [architecture pack](./tenant-portal-architecture/01-database-architecture.md) translates them into a target design. Existing marketplace milestones below describe legacy implementation, not target booking/payment behavior.
+
 ## Vision
 
 Build a trusted student-accommodation marketplace and management platform that helps students discover legitimate housing near universities, understand total costs, request inspections, and communicate with property providers.
@@ -20,9 +22,18 @@ Build a trusted student-accommodation marketplace and management platform that h
 
 Need to compare accommodation by price, location, room type, facilities, availability, and trust signals.
 
-### Property providers
+### Tenants
 
-Landlords and authorized agents need a clear way to present properties, manage availability, and receive useful enquiries.
+Students use the tenant portal to manage multiple applications, reserve an individual physical room,
+pay once for an academic session, view verified receipts, request support, and see their active
+accommodation. Successful server verification automatically confirms the reserved room and
+activates the session stay. Property discovery remains public and does not require registration.
+
+### Landlords / property providers
+
+Landlords receive property-level performance, financial reporting and basic occupant oversight, but
+not operational controls. De Crown Agency centrally manages inventory and operations; provider-agent
+relationships do not independently grant agency authority.
 
 ### Platform administrators
 
@@ -41,6 +52,15 @@ Need to review listings, manage verification states, handle reports, and keep ma
 - Admin verification
 - Terms and privacy
 - Report/support flow
+- Multiple tenant applications and an open pre-payment eligibility-gate decision
+- Academic-session pricing, full payment history, and individual-room reservation/automatic confirmation
+- Agency-managed physical inventory and landlord property-level oversight
+- Tenant support and progressive document collection
+
+Agreement signing and agreement upload are excluded from the tenant MVP and are not prerequisites
+for annual payment. Accommodation charges are one full payment per academic session; do not introduce
+monthly billing or instalments. F-08 settlement and F-09 cancellation/refund remain deferred and block
+financial implementation.
 
 ## What the MVP must prove
 
@@ -125,7 +145,11 @@ Need to review listings, manage verification states, handle reports, and keep ma
 - live-listing editing for details, rooms, fees, and amenities
 - submit property for review with readiness validation
 
-### M7 — Real marketplace data + inspection requests
+These are existing marketplace capabilities. In the target landlord oversight model, annual rent
+and applicable property-fee changes are proposals that De Crown Agency must approve with an
+effective date; tenant bookings use an immutable snapshot of approved pricing.
+
+### M7 — Real marketplace data + inspection requests (existing marketplace baseline)
 **Status: implemented in application code; verify against the deployed database**
 
 - public Explore and property details use published Postgres properties
@@ -133,11 +157,10 @@ Need to review listings, manage verification states, handle reports, and keep ma
 - inspection requests persist, reference the chosen room type, and have student/provider status flows
 - student saved homes persist and can be compared
 - student portal profile, saved-home, and inspection activity
-- accommodation payments through Paystack after a completed inspection
-- verified payments reduce the selected room type's availability once
+- legacy marketplace payment checkout is inspection-linked; it is not the target room-reservation and academic-session booking workflow
 - provider workspace shows verified payments, pending checkouts, and payout readiness
-- a separate reservations/tenancies table is not present in the deployed schema; a verified
-  accommodation payment is the current room-securing record
+- the live schema has no target session, individual-room reservation, or tenant booking structures;
+  verified legacy payments are not the target booking truth
 
 ### M8 — Verification and moderation
 **Status: implemented foundation; requires workflow testing**
@@ -150,13 +173,21 @@ Need to review listings, manage verification states, handle reports, and keep ma
 - admin operations overview with linked moderation, support, and payout queues
 
 ### Supporting pages and requests
-**Status: implemented in application code; support migration must be applied**
+**Status: UI/code exists; live support persistence is unverified**
 
-- Support request form with authenticated submission and admin queue
+- Support request form and admin queue code; live `support_requests` table is absent
 - Terms and privacy draft pages (not final legal documents)
 - Footer links to support, terms, and privacy
 
-### M9 — Production launch
+### Tenant portal target roadmap
+
+The target sequence is: schema reconciliation → guest browse/identity → per-university sessions,
+approved pricing and verified physical inventory → applications/progressive documents/support →
+atomic five-minute room reservation → (after F-08/F-09 approval) full-session payment and server
+verification → automatic room confirmation/activation → renewal and operations. See
+[09 — Implementation Roadmap](./tenant-portal-architecture/09-implementation-roadmap.md).
+
+### Existing marketplace launch checklist
 
 - dedicated reservation/tenancy records and room holds if the product needs them
 - property photo Storage buckets and policies for live listings

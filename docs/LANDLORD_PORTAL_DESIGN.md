@@ -1,12 +1,32 @@
 # Landlord / Provider Portal — Structural Design
 
-Status: proposed, awaiting approval. No database migrations are included in this
-document; every screen below is either buildable on the deployed schema or is
-explicitly marked as blocked pending a schema/policy decision.
+Status: historical marketplace/provider-portal design. Its information
+architecture, visual design, and descriptions of existing provider features
+are retained for reference. It is not the approved De Crown target landlord
+permission model. The founder decisions and
+`docs/tenant-portal-architecture/02-roles-and-permissions.md`,
+`03-business-workflows.md`, and `04-frontend-architecture.md` are authoritative
+for target behavior.
 
-Scope: the authenticated provider product (landlord, property manager, agent).
-The public marketplace and the landing page are out of scope except for the
-entry/exit points listed in §2.
+Scope of the historical design: the authenticated provider product (landlord,
+property manager, agent) as built/proposed for the existing marketplace. The
+target De Crown landlord portal is property-level oversight; De Crown Agency
+centrally manages inventory and operations.
+
+> **Target supersession:** Landlords may propose annual rent and applicable
+> property fees, but De Crown Agency controls approval and effective dates.
+> Landlords do not create or edit individual physical rooms, independently
+> change room availability, allocate rooms, or publish unapproved fee/pricing
+> changes. They may monitor approved property-level performance and report
+> corrections/issues to the agency. Existing marketplace screens and actions
+> below are historical implementation/design, not authorization for target
+> landlord controls.
+
+Payment initialization, verification, webhooks, settlement, and automatic
+financial processing in the target are blocked until F-08 (settlement) and
+F-09 (cancellation/refunds) are resolved and separately approved. The payment
+screens below describe only existing marketplace records unless clearly
+labelled otherwise.
 
 ---
 
@@ -48,7 +68,7 @@ The restructure fixes the information architecture first, then the UI.
 
 ---
 
-## 2. Target information architecture
+## 2. Historical provider-portal information architecture
 
 ### 2.1 Public / entry routes
 
@@ -61,7 +81,7 @@ The restructure fixes the information architecture first, then the UI.
 important structural change: acquisition stays public, product lives behind
 `/provider`.
 
-### 2.2 Portal routes (auth + provider role)
+### 2.2 Portal routes (historical marketplace provider role)
 
 | Route | Job | Phase |
 |---|---|---|
@@ -69,13 +89,13 @@ important structural change: acquisition stays public, product lives behind
 | `/provider/listings` | All listings, filterable and sortable | 1 |
 | `/provider/listings/[id]` | Listing home with tabs | 2 |
 | `/provider/listings/[id]/edit` | Edit listing content | 3 |
-| `/provider/listings/[id]/rooms` | Room types, rents, fees, availability | 2 |
+| `/provider/listings/[id]/rooms` | Existing marketplace room-type/rent/fee/aggregate-availability screen; target landlord view is read-only oversight and pricing proposal | 2 |
 | `/provider/listings/[id]/media` | Photos and cover order | 3 |
 | `/provider/listings/[id]/preview` | Public preview before/after publish | 3 |
 | `/provider/listings/new` | Create listing (3-step wizard) | 3 |
 | `/provider/inspections` | Inspection inbox | 2 |
 | `/provider/inspections/[id]` | Request detail and actions | 2 (optional) |
-| `/provider/payments` | Payment records and payout account | 4 |
+| `/provider/payments` | Legacy marketplace payment records; target financial processing is blocked pending F-08/F-09 | 4 |
 | `/provider/agents` | Agent directory and per-listing assignments | 4 |
 | `/provider/settings` | Profile, contact, payout, verification | 4 |
 
@@ -85,7 +105,7 @@ Legacy routes to keep as redirects (not delete):
 - `/provider/properties/[id]/edit` → `/provider/listings/[id]/edit`
 - `/provider/properties/[id]/images` → `/provider/listings/[id]/media`
 
-### 2.3 Navigation model
+### 2.3 Navigation model (historical provider workspace)
 
 Desktop (≥1024px): fixed left sidebar, 240px.
 
@@ -112,20 +132,28 @@ active item.
 
 ---
 
-## 3. Roles and permissions
+## 3. Roles and permissions — existing marketplace behavior only
+
+The matrix below records the prior provider portal's assumed/current marketplace
+capabilities. It is **superseded for the De Crown target** wherever a row
+conflicts with centralized agency operations. Do not use it as the target
+authorization matrix; use
+`docs/tenant-portal-architecture/02-roles-and-permissions.md`.
 
 | Capability | Landlord / property manager | Agent | Platform admin |
 |---|---|---|---|
 | View own listings | Yes | Assigned only | All |
-| Create listing | Yes | No | Yes |
-| Edit content, rooms, fees | Yes | Assigned listings | Yes |
-| Update availability | Yes | Assigned listings | Yes |
+| Create listing | Existing marketplace behavior; target onboarding/operational role requires agency workflow confirmation | No | Yes |
+| Edit content, rooms, fees | Existing marketplace behavior; **room/fee edits superseded for target**; pricing changes must be proposals for agency approval | Assigned listings (legacy only) | Yes |
+| Update availability | Existing aggregate-count behavior; **independent landlord/agent changes superseded for target**; agency controls physical-room availability | Assigned listings (legacy only) | Yes |
 | Upload/delete photos | Yes, until published | No | Yes |
 | Submit for review | Yes | No | Yes |
 | Pause / unpublish / archive | **Blocked** (policy) | No | Yes |
 | Assign agent | Yes | No | Yes |
 | Handle inspections | Own + assigned | Assigned only | Yes |
-| View payments | Yes | No | Yes |
+| View payments | Existing legacy records only; target permits approved property-level financial oversight, not payment processing | No | Yes |
+| Create physical rooms | Aggregate room-type editing in legacy UI only; **target room registration is agency-controlled** | No | Yes |
+| Allocate a physical room | No target authority; agency-controlled | No target authority | Authorized agency personnel only |
 | Edit display name | **Blocked** (admin-only) | **Blocked** | Yes |
 | Edit payout account | **Blocked** (admin-managed) | No | Yes |
 
@@ -135,7 +163,7 @@ explanation builds trust.
 
 ---
 
-## 4. Domain model and the status system
+## 4. Existing marketplace domain model and status system
 
 ### 4.1 Objects
 
@@ -188,7 +216,7 @@ The badge always shows the publication state; verification is a separate
 inline indicator. Do not create a combined "Verified Live" badge that hides
 which axis failed.
 
-### 4.3 Attention model
+### 4.3 Attention model (historical provider workspace)
 
 Overview is driven by a derived queue, not a raw count:
 
@@ -199,7 +227,7 @@ Overview is driven by a derived queue, not a raw count:
 | In review too long | `pending_review` > 5 days | View status / contact |
 | New enquiry | inspection `requested` | Confirm or decline |
 | Confirmed inspection due | `confirmed` and `preferred_date` ≤ 2 days | Prepare / mark completed |
-| Stale availability | `published` and `availability_updated_at` > 14 days | Update rooms |
+| Stale availability | `published` and `availability_updated_at` > 14 days | Existing UI says “Update rooms”; target should let the landlord report a correction/request for agency review, not change availability |
 | Payment pending | payment `pending` > 24h | View record |
 
 Cap the queue at 5 items with "View all". Each item links to the exact screen
@@ -277,7 +305,7 @@ Pause/Archive appear disabled with the policy reason.
 - Empty filter state is distinct from empty account state.
 - Agents see "Assigned listings" and no create button.
 
-### 5.4 Listing home — `/provider/listings/[id]`
+### 5.4 Listing home — `/provider/listings/[id]` (historical screen design)
 
 **Header:** cover thumbnail, name, area/university, status badge,
 verification indicator, public link when live, primary next action, overflow
@@ -296,9 +324,13 @@ menu.
 1. **Overview** — readiness checklist, rent range, room summary, fee summary,
    enquiry count (30 days), inspections completed, verified payments, agent
    assigned.
-2. **Rooms & fees** — editable room type cards/table. Inline availability
-   update with timestamp refresh. Fee rows per room type. Cheapest room is
-   labelled "Primary price shown in search".
+2. **Rooms & fees** — the editable room-type, fee, and aggregate availability
+   controls described here are existing marketplace UI only and are
+   **superseded for the target**. The target landlord view is read-only
+   property/room oversight plus a pricing-proposal flow; De Crown Agency
+   approves pricing and controls physical-room inventory and availability.
+   Cheapest approved price may remain labelled "Primary price shown in
+   search".
 3. **Photos** — grid, cover badge, reorder. Upload/delete disabled when
    published, with explanation and support link.
 4. **Enquiries** — inspection requests for this listing only.
@@ -307,25 +339,29 @@ menu.
 **Right rail (desktop):** listing facts (university, area, distance label,
 created, updated), agent card, quick links (public page, preview, support).
 
-### 5.5 Create listing — `/provider/listings/new`
+### 5.5 Create listing — `/provider/listings/new` (historical marketplace flow)
 
 Three steps, one route with `?step=` so refresh and back work.
 
 1. **Basics** — name, university, area, distance label, description (min 20
    chars with counter), amenities.
-2. **Rooms & fees** — repeatable room type cards: name, annual rent, capacity,
-   total rooms, available rooms, fees (label, amount, required). Live preview
-   of the cheapest room as the search price. Validation before continuing.
+2. **Rooms & fees** — this historical form permits providers to enter room
+   types, counts, availability, and fees. For the target, room registration
+   and availability are managed by De Crown Agency. Landlords may propose
+   annual rent and applicable property fees, but those changes require agency
+   approval and an effective date before tenants see them.
 3. **Photos & review** — upload, choose cover, readiness checklist, submit.
 
 **Persistence:** "Save draft" after each step using existing create/update
 actions. Drafts are resumable from Listings. Submit is enabled only at 100%
 readiness.
 
-**Editing a published listing:** same wizard but rooms/fees/amenities are
-editable, photo add/delete is locked, cover reorder allowed, and a note says
-changes go live immediately (or trigger re-review if the platform decides so —
-see §9).
+**Existing published-listing behavior:** the marketplace wizard allows edits
+to room types, fees, and amenities. These landlord room/availability and
+unapproved fee/pricing controls are **superseded for the target**. Target
+pricing changes are proposals pending agency approval; physical rooms and
+availability remain agency-controlled. Retain the wizard details as
+implementation history, not target authority.
 
 ### 5.6 Inspections — `/provider/inspections`
 
@@ -349,7 +385,7 @@ date, occupancy, requested timestamp, status history we can derive, actions:
 - No implied messaging channel: the only contact detail available is
   `contact_phone`.
 
-### 5.7 Payments — `/provider/payments`
+### 5.7 Payments — `/provider/payments` (existing marketplace records only)
 
 **Summary cards:** verified total, pending count, verified count, payout
 account status.
@@ -363,6 +399,11 @@ support. No "withdraw" button until a payout ledger exists.
 
 **Language:** "Payment verified" and "Room availability reduced", never
 "funds settled" or "you have earned" unless a payout record exists.
+
+This section documents the legacy marketplace payment view, not the target
+payment workflow. Do not implement or enable target payment initialization,
+verification, webhooks, settlement, or other automatic financial processing
+until F-08 and F-09 are resolved and separately approved.
 
 ### 5.8 Agents — `/provider/agents`
 
@@ -413,19 +454,20 @@ Reviewer rejects → verification_event(property_rejected, notes)
 The notes must be visible next to the fields they refer to where possible;
 otherwise at the top of the edit screen, never only on the dashboard.
 
-### 6.3 Availability update
+### 6.3 Availability update — legacy flow, superseded for target
 
 ```
-Overview stale flag / listing rooms tab → edit available count
-→ updateRoomAvailability → availability_updated_at refreshed
-→ public listing reflects new count
+Legacy marketplace: Overview stale flag / listing rooms tab → edit aggregate
+available count → updateRoomAvailability → availability_updated_at refreshed.
 ```
 
-Guard: available ≤ total, ≥ 0. A verified payment decrements automatically;
-manual edits must not undo that silently (show a note when a payment was
-verified in the last 24h).
+This landlord/agent-controlled count change is not the target workflow. De
+Crown Agency registers physical rooms and controls availability; landlords
+may report a correction/request. The old aggregate-count guard remains
+relevant only to the legacy marketplace implementation and must not be used
+to authorize target inventory changes.
 
-### 6.4 Inspection to payment
+### 6.4 Inspection to payment — legacy marketplace flow only
 
 ```
 Student requests → provider confirms → inspection completed
@@ -433,17 +475,25 @@ Student requests → provider confirms → inspection completed
 → provider sees payment record
 ```
 
-The portal must label the last step "payment verified", not "room secured",
-until a reservation/tenancy record exists.
+This inspection-linked flow is not the target booking workflow. Target
+inspection is optional and separate. The target reserves an individual
+physical room before payment, then automatically confirms that reservation
+and activates the tenant after verified success. Target payment
+initialization, verification, webhooks, and automatic financial processing
+remain blocked pending resolution and separate approval of F-08/F-09.
 
-### 6.5 Agent assignment
+### 6.5 Agent assignment — existing marketplace behavior only
 
 ```
 Owner opens listing → Agents tab → select verified agent → assign
 → agent sees listing under Assigned listings
-→ agent handles enquiries and availability
+→ agent handles enquiries and (legacy only) availability
 → owner still sees the listing and its payments
 ```
+
+Existing `property_agent_assignments` do not make a provider agent De Crown
+Agency staff. Target room registration, availability, and allocation remain
+agency-controlled; an assignment alone grants no such permissions.
 
 ---
 
@@ -486,8 +536,8 @@ New:
 | `EmptyState` | Icon, headline, explanation, one CTA |
 | `ReadinessChecklist` | Checks with links to the exact fix |
 | `ListingStatusBanner` | Contextual status + next action |
-| `RoomTypeEditor` | Room + fees editing with validation |
-| `AvailabilityControl` | Count update with timestamp |
+| `RoomTypeEditor` | Existing marketplace room/fee editing; target landlord use is superseded |
+| `AvailabilityControl` | Existing aggregate-count update; target availability controls are agency-only |
 | `InspectionCard` | Request summary + status actions |
 | `PaymentTable` | Records with status filters |
 | `AgentAssignPanel` | Directory + assignment |
@@ -509,7 +559,12 @@ Retired after parity: `ProviderWorkspaceContent.tsx`.
 
 ---
 
-## 8. Backend-first or frontend-first?
+## 8. Historical provider-portal delivery proposal
+
+The phases and metrics below were written for the existing marketplace
+provider redesign. They are retained as implementation history and are not
+the approved De Crown tenant/landlord implementation roadmap. Target landlord
+permissions and the F-08/F-09 financial gate take precedence.
 
 **Recommendation: neither globally. Use a contract-first approach delivered as
 vertical slices, with backend/policy leading only where the database cannot
@@ -540,8 +595,8 @@ Reasoning:
 | 1 | Portal shell, Overview, Listings read | None (existing queries) | Frontend |
 | 2 | Listing home, Rooms & fees, Inspections | None (existing actions) | Vertical |
 | 3 | Create/edit wizard, media, readiness, preview | None; handle photo lock | Vertical |
-| 4 | Payments, Agents, Settings | None; language must not overclaim | Vertical |
-| 5 | Pause/archive, published media, notifications, reservations, payouts, audit | Migrations + policies | Backend first |
+| 4 | Legacy payment records, Agents, Settings | None; target financial processing blocked by F-08/F-09 | Vertical |
+| 5 | Pause/archive, published media, notifications, reservations, payouts, audit | Migrations + policies; payment initialization/verification/webhooks/automatic financial processing additionally require F-08/F-09 resolution and separate approval | Backend first |
 
 Phase 1 is the point of no return for the structure: once the shell and routes
 exist, every later screen has a home. It requires **zero schema changes**.
@@ -557,7 +612,12 @@ exist, every later screen has a home. It requires **zero schema changes**.
 
 ---
 
-## 9. Schema and policy decisions required before phase 5
+## 9. Historical marketplace schema and policy questions
+
+These questions were raised for the former provider-portal proposal. They do
+not reopen or override the approved target decisions; F-08 and F-09 remain
+deferred and must be resolved and separately approved before target financial
+processing is implemented.
 
 These are the only items that need database control. Each is a decision, not
 an implementation detail.
@@ -595,7 +655,10 @@ reason, and the docs say so.
 
 ---
 
-## 10. Migration from the current implementation
+## 10. Historical migration proposal for the marketplace provider portal
+
+This sequence is preserved as implementation history only. It does not
+authorize target landlord room/availability controls or financial processing.
 
 1. Add the shell and `/provider` routes; leave `/list-property` rendering the
    old workspace behind a temporary flag.

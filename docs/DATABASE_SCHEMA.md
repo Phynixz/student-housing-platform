@@ -1,6 +1,12 @@
 # Database Schema
 
-This document summarizes the first production database migration.
+> **Reconciliation warning:** This file mixes checked-in migration intent and historic deployed-schema notes. A read-only live audit found migration-ledger drift and differences, including an absent live `support_requests` table, a profile-update policy mismatch, a storage-policy mismatch, and a non-null live `verification_events.admin_user_id`. Do not apply migrations or use this file alone as a live schema snapshot. See [08 — Database Reconciliation](./tenant-portal-architecture/08-database-reconciliation.md) and [01 — Database Architecture](./tenant-portal-architecture/01-database-architecture.md) for audited baseline and target schema.
+
+This document summarizes the first production migration and earlier marketplace schema notes. The
+lower sections describe legacy marketplace behavior or checked-in intent, not the approved tenant
+booking target. For that target, see the [database architecture](./tenant-portal-architecture/01-database-architecture.md),
+[business workflows](./tenant-portal-architecture/03-business-workflows.md), and
+[permissions](./tenant-portal-architecture/02-roles-and-permissions.md).
 
 Migration file:
 
@@ -57,12 +63,17 @@ Application profile linked one-to-one to `auth.users`.
 Important rule:
 
 New users always start as `student`. A browser must never be able to sign itself up as an admin.
-Students may update their own name, phone, and university, while a database trigger protects the
-profile ID and role from self-editing.
+The checked-in profile-update migration permits students to update their own name, phone, and
+university while protecting profile ID and role; the live audit did not find the matching own-profile
+update policy, so this is migration intent and must not be assumed to work in the live database.
 
 ### providers
 
-Represents a landlord, agent, or property manager.
+Represents a landlord, agent, or property manager in the existing marketplace.
+Provider capabilities described in this section and the mutation-guard notes
+below are legacy marketplace behavior, not the approved De Crown target
+landlord permissions. See the target
+[role matrix](./tenant-portal-architecture/02-roles-and-permissions.md).
 
 A provider starts `unverified`.
 
@@ -109,11 +120,10 @@ This supports the product promise that mandatory costs should be visible and not
 
 Stores references to files in Supabase Storage.
 
-Property photos use the public `property-images` bucket. Uploads are limited to
-JPEG, PNG, and WebP files up to 4 MiB; Storage policies allow providers to add
-or remove files only under their own draft or rejected property. Run the
-property-image storage migration in each Supabase project before enabling
-uploads.
+The live database has a public `property-images` bucket limited to JPEG, PNG, and WebP files up to
+4 MiB. The live owner policies differ from the checked-in migration's property-state and path-depth
+restrictions. Treat the live bucket as listing-photo-only and reconcile its policies before changing
+them. Tenant application documents require a separate private bucket and policy boundary.
 
 Identity/verification evidence must eventually use a private bucket separate from public property photography.
 
@@ -140,22 +150,26 @@ or:
 
 `requested → declined/cancelled`
 
-### property_agent_assignments
+### property_agent_assignments — existing marketplace behavior
 
-Links a property to the verified platform agent who manages it. One property has at most one active
-assignment (`property_id` is unique). The owning provider creates the assignment and can remove it;
-assigned agents can read the property's inspection requests and update room availability.
+Links a property to a provider agent. One property has at most one active assignment
+(`property_id` is unique). Existing policy behavior lets owners manage assignments and assigned
+agents access some operational information. For the tenant-portal target, this relationship alone
+must not grant De Crown Agency application-review, tenant-document, payment-verification, or
+room-allocation rights.
 
 ### provider_payment_accounts
 
-Stores the Paystack subaccount an admin configures for a provider. One row per provider. Students
-cannot start an accommodation payment until the provider has an active payout account.
+Legacy marketplace structure: stores the Paystack subaccount an admin configures for a provider,
+one row per provider. Do not assume it governs the target booking payment or settlement model;
+F-08 remains deferred.
 
-### accommodation_payments
+### accommodation_payments — existing legacy marketplace behavior
 
-Records Paystack checkout attempts for a completed inspection. This is the deployed room-securing
-record because separate `reservations`, `tenancies`, `leases`, `deposits`, or `payments` tables do
-not exist in the deployed schema.
+Records Paystack checkout attempts linked to completed inspections in the existing marketplace
+workflow. This is legacy behavior, not the target annual-obligation workflow. Separate
+`reservations`, `tenancies`, `leases`, `deposits`, or annual-obligation tables do not exist in the
+audited live schema.
 
 Key fields include `student_user_id`, `inspection_request_id`, `property_id`, `room_type_id`,
 `provider_id`, `reference`, `amount_kobo`, `status`, `checkout_url`, `paid_at`, and `verified_at`.
@@ -164,15 +178,20 @@ When a payment is first verified, the application decrements the selected `room_
 once and updates `availability_updated_at`. The decrement is guarded by a `status=neq.paid` update so
 webhook retries and duplicate verification cannot double-count a payment.
 
+The description above is the existing inspection-linked application workflow, not the target tenant
+booking model. The target reserves an individual physical room before checkout, uses a five-minute
+pre-payment initiation window, and automatically confirms that reserved room after verified
+payment. Preserve legacy rows and do not infer new target tables are deployed.
+
 ### reports
 
 Student/user reports about suspicious or inaccurate listings.
 
-### support_requests
+### support_requests (checked-in migration only)
 
-Authenticated student/provider questions stored for the support queue. Users can insert and read
-only their own requests; administrators can review and update request status. The support request
-stores the authenticated account email so the team can reply.
+The checked-in migration and generated types define authenticated student/provider questions for
+the support queue. The live audit found no `support_requests` table, so the described functionality
+must not be treated as deployed until reconciled and authorized.
 
 ### verification_events
 
@@ -199,6 +218,9 @@ Cannot:
 - view private user data
 
 ### Students/authenticated users
+
+The permissions below describe the legacy marketplace model. Tenant target permissions are defined
+in the linked target matrix above.
 
 Can:
 
@@ -262,18 +284,18 @@ This follows Supabase guidance for safer security-definer functions.
 
 ## What is not implemented yet
 
-The schema intentionally does not yet include:
+The live audit found no target tenant booking structures, including:
 
-- dedicated reservation, tenancy, lease, or deposit tables (a verified
-  `accommodation_payments` row is the current room-securing record)
-- chat/messaging
-- reviews/ratings
-- university staff accounts
-- complex agent commissions
-- notification delivery tables
+- academic-session configuration
+- landlord pricing proposal/agency approval history
+- individual physical-room inventory and reservation/hold history
+- tenant applications, confirmed stays, or session payment obligations
+- tenant support requests (the checked-in migration exists, but live table is absent)
+- comprehensive tenant/landlord/agency audit-event records and access logs
 
-Those features should be added only after the core discovery → inspection → payment workflow is
-validated. Adding reservation/tenancy tables requires an explicit schema migration decision.
+The existing verified inspection-linked payment remains a legacy marketplace record, not the
+target room-booking truth. Any new structures require the reconciliation and implementation gates
+in [08 — Database Reconciliation](./tenant-portal-architecture/08-database-reconciliation.md).
 
 
 ## Mutation guards
@@ -282,7 +304,13 @@ RLS controls which rows a user can reach, but some rows contain sensitive workfl
 
 ### Property review fields
 
-Providers may edit content on properties they own, but they cannot arbitrarily change:
+The following describes legacy marketplace policy behavior only. For the De
+Crown target, landlords may propose pricing but do not create/edit physical
+rooms, independently change availability, allocate tenants, or publish
+unapproved prices/fees; De Crown Agency controls those operations. See the
+[target workflows](./tenant-portal-architecture/03-business-workflows.md).
+
+Legacy providers may edit content on properties they own, but they cannot arbitrarily change:
 
 - `provider_id`
 - `verification_status`
