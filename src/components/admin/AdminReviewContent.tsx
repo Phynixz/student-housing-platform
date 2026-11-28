@@ -16,7 +16,11 @@ import {
   getPendingProviderVerifications,
   getAdminSupportRequests,
 } from "@/lib/data/admin";
-import { getPendingPropertyDetailSubmissions } from "@/lib/data/property-details";
+import {
+  ADMIN_PROPERTY_DETAIL_PAGE_SIZE,
+  getAdminPropertyDetailSubmissions,
+  type PropertyDetailReviewFilter,
+} from "@/lib/data/property-details";
 import { getAmenities } from "@/lib/data/amenities";
 import { propertyImagePublicUrl } from "@/lib/property-images";
 import { isSupabaseSecretKeyConfigured } from "@/lib/supabase/secret-rest";
@@ -26,11 +30,73 @@ interface AdminReviewContentProps {
   searchParams: Promise<{
     error?: string;
     message?: string;
+    detailStatus?: string | string[];
+    detailOffset?: string | string[];
   }>;
 }
 
+const propertyDetailFilters: {
+  value: PropertyDetailReviewFilter;
+  label: string;
+}[] = [
+  { value: "all", label: "All submissions" },
+  { value: "pending_review", label: "Pending" },
+  { value: "approved", label: "Approved" },
+  { value: "changes_requested", label: "Changes requested" },
+  { value: "rejected", label: "Rejected" },
+];
+
 function providerTypeLabel(value: string) {
   return value.replaceAll("_", " ");
+}
+
+function propertyDetailStatusLabel(
+  status: string,
+  photosPublishedAt: string | null,
+) {
+  if (status === "approved" && !photosPublishedAt) {
+    return "Approved · photos awaiting publication";
+  }
+
+  const labels: Record<string, string> = {
+    pending_review: "Pending agency review",
+    approved: "Approved",
+    changes_requested: "Changes requested",
+    rejected: "Rejected",
+  };
+
+  return labels[status] ?? status.replaceAll("_", " ");
+}
+
+function propertyDetailStatusClass(status: string) {
+  const classes: Record<string, string> = {
+    pending_review: "border-amber-200 bg-amber-50 text-amber-900",
+    approved: "border-emerald-200 bg-emerald-50 text-emerald-900",
+    changes_requested: "border-sky-200 bg-sky-50 text-sky-900",
+    rejected: "border-red-200 bg-red-50 text-red-800",
+  };
+
+  return classes[status] ?? "border-[var(--border)] bg-[var(--cream)] text-[var(--forest)]";
+}
+
+function propertyDetailQueueUrl(
+  status: PropertyDetailReviewFilter,
+  offset: number,
+) {
+  const query = new URLSearchParams();
+  if (status !== "all") query.set("detailStatus", status);
+  if (offset > 0) query.set("detailOffset", String(offset));
+  const queryString = query.toString();
+  return `${queryString ? `/admin/reviews?${queryString}` : "/admin/reviews"}#property-details`;
+}
+
+function adminDate(value: string | null) {
+  if (!value) return "Date unavailable";
+  return `${new Intl.DateTimeFormat("en", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  }).format(new Date(value))} UTC`;
 }
 
 function reportReasonLabel(value: string) {
@@ -66,6 +132,24 @@ export default async function AdminReviewContent({
     return <AdminDataUnavailable section="Review queues" />;
   }
 
+  const params = await searchParams;
+  const requestedDetailStatus = Array.isArray(params.detailStatus)
+    ? params.detailStatus[0]
+    : params.detailStatus;
+  const requestedDetailOffset = Array.isArray(params.detailOffset)
+    ? params.detailOffset[0]
+    : params.detailOffset;
+  const selectedDetailStatus =
+    propertyDetailFilters.find((filter) => filter.value === requestedDetailStatus)
+      ?.value ?? "all";
+  const parsedDetailOffset =
+    requestedDetailOffset && /^\d{1,8}$/.test(requestedDetailOffset)
+      ? Number(requestedDetailOffset)
+      : 0;
+  const detailOffset = Number.isSafeInteger(parsedDetailOffset)
+    ? Math.floor(parsedDetailOffset / ADMIN_PROPERTY_DETAIL_PAGE_SIZE) *
+      ADMIN_PROPERTY_DETAIL_PAGE_SIZE
+    : 0;
   const [
     properties,
     providersToVerify,
@@ -73,15 +157,13 @@ export default async function AdminReviewContent({
     supportQueue,
     detailQueue,
     amenities,
-    params,
   ] = await Promise.all([
     getPendingPropertyReviews(),
     getPendingProviderVerifications(),
     getAdminPropertyReports(),
     getAdminSupportRequests(),
-    getPendingPropertyDetailSubmissions(),
+    getAdminPropertyDetailSubmissions(selectedDetailStatus, detailOffset),
     getAmenities(),
-    searchParams,
   ]);
   const supportRequests =
     supportQueue.status === "available" ? supportQueue.requests : [];
@@ -124,11 +206,11 @@ export default async function AdminReviewContent({
                 label: "Details",
                 count:
                   detailQueue.status === "available"
-                    ? propertyDetails.length
+                    ? `${propertyDetails.length}${detailQueue.hasMore ? "+" : ""}`
                     : "—",
                 detail:
                   detailQueue.status === "available"
-                    ? "submissions"
+                    ? "applications shown"
                     : "schema unavailable",
               },
               {
@@ -697,216 +779,358 @@ export default async function AdminReviewContent({
       </section>
 
       <section
-                    id="property-details"
-                    aria-labelledby="property-details-title"
-                    className="mt-12 scroll-mt-28"
-                  >
-                    <div>
-                      <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
-                        Property detail review
-                      </p>
-                      <h2
-                        id="property-details-title"
-                        className="mt-2 text-3xl font-bold text-[var(--forest)]"
-                      >
-                        Details awaiting agency approval
-                      </h2>
-                      <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-                        Review proposed descriptions, facilities, security, utilities,
-                        connectivity and photographs. Approved photos are published
-                        separately and can be retried if publication fails.
-                      </p>
-                    </div>
+        id="property-details"
+        aria-labelledby="property-details-title"
+        className="mt-12 scroll-mt-28"
+      >
+        <div>
+          <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
+            Property detail applications
+          </p>
+          <h2
+            id="property-details-title"
+            className="mt-2 text-3xl font-bold text-[var(--forest)]"
+          >
+            Agency review and decisions
+          </h2>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+            Review submitted property information and private photographs, track
+            every decision, and retry publication for approved photos if a storage
+            operation fails. Property activation and room operations remain
+            agency-controlled.
+          </p>
+        </div>
 
-                    {detailQueue.status === "unavailable" ? (
-                      <div
-                        role="status"
-                        className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-950"
-                      >
-                        Property detail submissions are not available yet. Apply the
-                        reviewed property-details migration before enabling this queue.
-                      </div>
-                    ) : propertyDetails.length === 0 ? (
-                      <div className="mt-6 rounded-3xl border border-dashed border-[var(--border)] bg-white px-6 py-10 text-center">
-                        <p className="text-sm text-[var(--muted)]">
-                          No property detail submissions are waiting for review.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="mt-6 space-y-5">
-                        {propertyDetails.map((submission) => {
-                          const property = submission.properties;
-                          const fields = [
-                            ["Description", submission.description],
-                            ["Facilities and access", submission.facility_notes],
-                            ["Security", submission.security_details],
-                            ["Utilities", submission.utility_details],
-                            ["Connectivity", submission.connectivity_details],
-                          ];
+        {detailQueue.status === "unavailable" ? (
+          <div
+            role="status"
+            className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-950"
+          >
+            Property detail applications are unavailable. Apply the existing
+            property-details migration after its required schema and policy
+            review.
+          </div>
+        ) : (
+          <>
+            <nav
+              aria-label="Filter property detail applications"
+              className="mt-6 flex flex-wrap gap-2"
+            >
+              {propertyDetailFilters.map((filter) => (
+                <Link
+                  key={filter.value}
+                  href={propertyDetailQueueUrl(filter.value, 0)}
+                  aria-current={
+                    selectedDetailStatus === filter.value ? "page" : undefined
+                  }
+                  className={`rounded-full border px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)] ${
+                    selectedDetailStatus === filter.value
+                      ? "border-[var(--forest)] bg-[var(--forest)] text-white"
+                      : "border-[var(--border)] bg-white text-[var(--forest)] hover:border-[var(--emerald)]"
+                  }`}
+                >
+                  {filter.label}
+                </Link>
+              ))}
+            </nav>
 
-                          return (
-                            <article
-                              key={submission.id}
-                              className="overflow-hidden rounded-3xl border border-[var(--border)] bg-white"
-                            >
-                              <header className="flex flex-col gap-3 border-b border-[var(--border)] p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
-                                <div>
-                                  <p className="text-xs font-bold uppercase tracking-wide text-[var(--emerald)]">
-                                    Submitted property details
-                                  </p>
-                                  <h3 className="mt-2 text-2xl font-bold text-[var(--forest)]">
-                                    {property?.name ?? "Property"}
-                                  </h3>
-                                  <p className="mt-1 text-sm text-[var(--muted)]">
-                                    {property?.area ?? "Area unavailable"}
-                                    {" · "}
-                                    {property?.providers?.display_name ?? "Landlord"}
-                                  </p>
-                                </div>
-                                <span className="inline-flex h-fit rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-900">
-                                  {submission.status === "approved"
-                                    ? "Approved · photos awaiting publication"
-                                    : "Pending review"}
-                                </span>
-                              </header>
+            {propertyDetails.length === 0 ? (
+              <div className="mt-6 rounded-3xl border border-dashed border-[var(--border)] bg-white px-6 py-10 text-center">
+                <p className="text-sm text-[var(--muted)]">
+                  No applications match this status.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-6 space-y-5">
+                {propertyDetails.map((submission) => {
+                  const property = submission.properties;
+                  const fields = [
+                    ["Description", submission.description],
+                    ["Facilities and access", submission.facility_notes],
+                    ["Security", submission.security_details],
+                    ["Utilities", submission.utility_details],
+                    ["Connectivity", submission.connectivity_details],
+                  ];
 
-                              <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[1.2fr_0.8fr]">
-                                <div className="space-y-4">
-                                  <dl className="grid gap-3 sm:grid-cols-2">
-                                    {fields.map(([label, value]) => (
-                                      <div
-                                        key={label}
-                                        className="rounded-2xl bg-[var(--paper)] p-4"
-                                      >
-                                        <dt className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-                                          {label}
-                                        </dt>
-                                        <dd className="mt-2 whitespace-pre-line text-sm leading-6 text-[var(--forest)]">
-                                          {value || "Not provided"}
-                                        </dd>
-                                      </div>
-                                    ))}
-                                  </dl>
+                  return (
+                    <article
+                      key={submission.id}
+                      id={`property-detail-${submission.id}`}
+                      className="overflow-hidden rounded-3xl border border-[var(--border)] bg-white"
+                    >
+                      <header className="flex flex-col gap-3 border-b border-[var(--border)] p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
+                        <div>
+                          <p className="text-xs font-bold uppercase tracking-wide text-[var(--emerald)]">
+                            Application submitted{" "}
+                            <time dateTime={submission.submitted_at ?? undefined}>
+                              {adminDate(submission.submitted_at)}
+                            </time>
+                          </p>
+                          <h3 className="mt-2 text-2xl font-bold text-[var(--forest)]">
+                            {property?.name ?? "Property"}
+                          </h3>
+                          <p className="mt-1 text-sm text-[var(--muted)]">
+                            {property?.area ?? "Area unavailable"}
+                            {" · "}
+                            {property?.providers?.display_name ?? "Landlord"}
+                          </p>
+                        </div>
+                        <span
+                          className={`inline-flex h-fit rounded-full border px-3 py-1 text-xs font-bold ${propertyDetailStatusClass(submission.status)}`}
+                        >
+                          {propertyDetailStatusLabel(
+                            submission.status,
+                            submission.photos_published_at,
+                          )}
+                        </span>
+                      </header>
 
-                                  <div>
-                                    <h4 className="text-sm font-bold text-[var(--forest)]">
-                                      Selected amenities
-                                    </h4>
-                                    <div className="mt-2 flex flex-wrap gap-2">
-                                      {submission.amenity_ids.length > 0 ? (
-                                        submission.amenity_ids.map((amenityId) => (
-                                          <span
-                                            key={amenityId}
-                                            className="rounded-full bg-[var(--cream)] px-3 py-1 text-xs font-semibold text-[var(--forest)]"
-                                          >
-                                            {amenityNames.get(amenityId) ?? "Unknown amenity"}
-                                          </span>
-                                        ))
-                                      ) : (
-                                        <span className="text-sm text-[var(--muted)]">
-                                          No catalogue amenities selected.
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  {submission.photo_paths.length > 0 ? (
-                                    <div>
-                                      <h4 className="text-sm font-bold text-[var(--forest)]">
-                                        Additional photos for approval
-                                      </h4>
-                                      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                                        {submission.photo_paths.map((path, index) => (
-                                          <div
-                                            key={path}
-                                            className="relative aspect-[4/3] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--cream)]"
-                                          >
-                                            <Image
-                                              src={`/admin/property-detail-photos?${new URLSearchParams({
-                                                submissionId: submission.id,
-                                                path,
-                                              }).toString()}`}
-                                              alt={`${property?.name ?? "Property"} additional photo ${index + 1}`}
-                                              fill
-                                              unoptimized
-                                              sizes="(min-width: 640px) 25vw, 50vw"
-                                              className="object-cover"
-                                            />
-                                          </div>
-                                        ))}
-                                      </div>
-                                    </div>
-                                  ) : null}
-                                </div>
-
-                                <form
-                                  action={reviewPropertyDetails}
-                                  className="h-fit rounded-2xl border border-[var(--border)] bg-[var(--paper)] p-4 sm:p-5"
-                                >
-                                  <input
-                                    type="hidden"
-                                    name="submissionId"
-                                    value={submission.id}
-                                  />
-                                  {submission.status === "pending_review" ? (
-                                  <>
-                                  <label className="block">
-                                    <span className="text-sm font-semibold text-[var(--forest)]">
-                                      Feedback to landlord
-                                    </span>
-                                    <textarea
-                                      name="notes"
-                                      rows={4}
-                                      maxLength={2000}
-                                      placeholder="Required when requesting changes or rejecting."
-                                      className="mt-2 w-full resize-y rounded-xl border border-[var(--border)] bg-white px-3.5 py-3 text-sm leading-6 outline-none focus:border-[var(--emerald)] focus:ring-2 focus:ring-emerald-100"
-                                    />
-                                  </label>
-                                  <div className="mt-4 grid gap-2">
-                                    <ActionSubmitButton
-                                      name="decision"
-                                      value="approved"
-                                      pendingText="Approving…"
-                                      className="w-full rounded-xl bg-[var(--forest)] px-4 py-3 text-sm font-bold text-white"
-                                    >
-                                      Approve details
-                                    </ActionSubmitButton>
-                                    <ActionSubmitButton
-                                      name="decision"
-                                      value="changes_requested"
-                                      pendingText="Returning for changes…"
-                                      className="w-full rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900"
-                                    >
-                                      Request changes
-                                    </ActionSubmitButton>
-                                    <ActionSubmitButton
-                                      name="decision"
-                                      value="rejected"
-                                      pendingText="Rejecting…"
-                                      className="w-full rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-bold text-red-700"
-                                    >
-                                      Reject submission
-                                    </ActionSubmitButton>
-                                  </div>
-                                  </>
-                                  ) : (
-                                    <ActionSubmitButton
-                                      name="decision"
-                                      value="retry_photos"
-                                      pendingText="Publishing photos…"
-                                      className="w-full rounded-xl bg-[var(--forest)] px-4 py-3 text-sm font-bold text-white"
-                                    >
-                                      Retry photo publication
-                                    </ActionSubmitButton>
-                                  )}
-                                </form>
+                      <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[1.2fr_0.8fr]">
+                        <div className="space-y-4">
+                          <dl className="grid gap-3 sm:grid-cols-2">
+                            {fields.map(([label, value]) => (
+                              <div
+                                key={label}
+                                className="rounded-2xl bg-[var(--paper)] p-4"
+                              >
+                                <dt className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                                  {label}
+                                </dt>
+                                <dd className="mt-2 whitespace-pre-line text-sm leading-6 text-[var(--forest)]">
+                                  {value || "Not provided"}
+                                </dd>
                               </div>
-                            </article>
-                          );
-                        })}
+                            ))}
+                          </dl>
+
+                          <div>
+                            <h4 className="text-sm font-bold text-[var(--forest)]">
+                              Selected amenities
+                            </h4>
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {submission.amenity_ids.length > 0 ? (
+                                submission.amenity_ids.map((amenityId) => (
+                                  <span
+                                    key={amenityId}
+                                    className="rounded-full bg-[var(--cream)] px-3 py-1 text-xs font-semibold text-[var(--forest)]"
+                                  >
+                                    {amenityNames.get(amenityId) ?? "Unknown amenity"}
+                                  </span>
+                                ))
+                              ) : (
+                                <span className="text-sm text-[var(--muted)]">
+                                  No catalogue amenities selected.
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {submission.photo_paths.length > 0 ? (
+                            <div>
+                              <h4 className="text-sm font-bold text-[var(--forest)]">
+                                Submitted photographs
+                              </h4>
+                              <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
+                                These files stay private unless the agency approves
+                                this application.
+                              </p>
+                              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                {submission.photo_paths.map((path, index) => (
+                                  <div
+                                    key={path}
+                                    className="relative aspect-[4/3] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--cream)]"
+                                  >
+                                    <Image
+                                      src={`/admin/property-detail-photos?${new URLSearchParams({
+                                        submissionId: submission.id,
+                                        path,
+                                      }).toString()}`}
+                                      alt={`${property?.name ?? "Property"} additional photo ${index + 1}`}
+                                      fill
+                                      unoptimized
+                                      sizes="(min-width: 640px) 25vw, 50vw"
+                                      className="object-cover"
+                                    />
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ) : null}
+
+                          {submission.feedback ? (
+                            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                              <h4 className="text-sm font-bold text-amber-950">
+                                Latest feedback
+                              </h4>
+                              <p className="mt-2 whitespace-pre-line text-sm leading-6 text-amber-950">
+                                {submission.feedback}
+                              </p>
+                            </div>
+                          ) : null}
+
+                          <details className="rounded-2xl border border-[var(--border)] bg-white p-4">
+                            <summary className="cursor-pointer text-sm font-bold text-[var(--forest)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]">
+                              Review history ({submission.review_events.length})
+                            </summary>
+                            {submission.review_events.length > 0 ? (
+                              <ol className="mt-4 space-y-4">
+                                {submission.review_events.map((event) => (
+                                  <li
+                                    key={event.id}
+                                    className="border-l-2 border-[var(--gold)] pl-4"
+                                  >
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span
+                                        className={`rounded-full border px-2.5 py-1 text-xs font-bold ${propertyDetailStatusClass(event.decision)}`}
+                                      >
+                                        {propertyDetailStatusLabel(
+                                          event.decision,
+                                          submission.photos_published_at,
+                                        )}
+                                      </span>
+                                      <time
+                                        className="text-xs text-[var(--muted)]"
+                                        dateTime={event.created_at}
+                                      >
+                                        {adminDate(event.created_at)}
+                                      </time>
+                                    </div>
+                                    <p className="mt-2 text-xs text-[var(--muted)]">
+                                      Reviewed by {event.reviewer_email}
+                                    </p>
+                                    <p className="mt-1 whitespace-pre-line text-sm leading-6 text-[var(--forest)]">
+                                      {event.notes || "No feedback recorded."}
+                                    </p>
+                                  </li>
+                                ))}
+                              </ol>
+                            ) : (
+                              <p className="mt-3 text-sm text-[var(--muted)]">
+                                No review decisions have been recorded.
+                              </p>
+                            )}
+                          </details>
+                        </div>
+
+                          {submission.status === "pending_review" ? (
+                            <form
+                              action={reviewPropertyDetails}
+                              className="h-fit rounded-2xl border border-[var(--border)] bg-[var(--paper)] p-4 sm:p-5"
+                            >
+                              <input
+                                type="hidden"
+                                name="submissionId"
+                                value={submission.id}
+                              />
+                              <label className="block">
+                                <span className="text-sm font-semibold text-[var(--forest)]">
+                                  Feedback to landlord
+                                </span>
+                                <textarea
+                                  name="notes"
+                                  rows={4}
+                                  maxLength={2000}
+                                  placeholder="Required when requesting changes or rejecting."
+                                  className="mt-2 w-full resize-y rounded-xl border border-[var(--border)] bg-white px-3.5 py-3 text-sm leading-6 outline-none focus:border-[var(--emerald)] focus:ring-2 focus:ring-emerald-100"
+                                />
+                              </label>
+                              <div className="mt-4 grid gap-2">
+                                <ActionSubmitButton
+                                  name="decision"
+                                  value="approved"
+                                  pendingText="Approving…"
+                                  className="w-full rounded-xl bg-[var(--forest)] px-4 py-3 text-sm font-bold text-white"
+                                >
+                                  Approve details
+                                </ActionSubmitButton>
+                                <ActionSubmitButton
+                                  name="decision"
+                                  value="changes_requested"
+                                  pendingText="Returning for changes…"
+                                  className="w-full rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900"
+                                >
+                                  Request changes
+                                </ActionSubmitButton>
+                                <ActionSubmitButton
+                                  name="decision"
+                                  value="rejected"
+                                  pendingText="Rejecting…"
+                                  className="w-full rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-bold text-red-700"
+                                >
+                                  Reject submission
+                                </ActionSubmitButton>
+                              </div>
+                            </form>
+                          ) : submission.status === "approved" &&
+                            !submission.photos_published_at ? (
+                            <form
+                              action={reviewPropertyDetails}
+                              className="h-fit rounded-2xl border border-[var(--border)] bg-[var(--paper)] p-4 sm:p-5"
+                            >
+                              <input
+                                type="hidden"
+                                name="submissionId"
+                                value={submission.id}
+                              />
+                              <ActionSubmitButton
+                                name="decision"
+                                value="retry_photos"
+                                pendingText="Publishing photos…"
+                                className="w-full rounded-xl bg-[var(--forest)] px-4 py-3 text-sm font-bold text-white"
+                              >
+                                Retry photo publication
+                              </ActionSubmitButton>
+                            </form>
+                          ) : (
+                            <p className="h-fit rounded-2xl border border-[var(--border)] bg-[var(--paper)] p-4 text-sm leading-6 text-[var(--muted)]">
+                              No further agency action is available for this
+                              decision.
+                            </p>
+                          )}
                       </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+
+            {(detailOffset > 0 || detailQueue.hasMore) && (
+              <nav
+                aria-label="Property detail application pages"
+                className="mt-6 flex items-center justify-between gap-4"
+              >
+                {detailOffset > 0 ? (
+                  <Link
+                    href={propertyDetailQueueUrl(
+                      selectedDetailStatus,
+                      Math.max(
+                        0,
+                        detailOffset - ADMIN_PROPERTY_DETAIL_PAGE_SIZE,
+                      ),
                     )}
-                  </section>
+                    className="rounded-xl border border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--forest)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
+                  >
+                    Newer applications
+                  </Link>
+                ) : (
+                  <span />
+                )}
+                {detailQueue.hasMore ? (
+                  <Link
+                    href={propertyDetailQueueUrl(
+                      selectedDetailStatus,
+                      detailOffset + ADMIN_PROPERTY_DETAIL_PAGE_SIZE,
+                    )}
+                    className="rounded-xl border border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--forest)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
+                  >
+                    Older applications
+                  </Link>
+                ) : null}
+              </nav>
+            )}
+          </>
+        )}
+      </section>
     </div>
   );
 }

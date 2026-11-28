@@ -81,6 +81,19 @@ updated in the dashboard. That setting cannot be changed from the repository.
   `accommodation_payments` record is the current room-securing record.
 - No database migrations were added in this phase.
 
+## 5. Agency property detail review
+
+- Extended the agency review dashboard to filter submitted applications by
+  pending, approved, changes-requested, and rejected status, with paging through
+  older submissions.
+- Added review-decision history with reviewer, timestamp, and feedback, while
+  retaining the current decision and approved-photo publication retry.
+- Kept staged photographs private and served them only through the
+  authenticated agency photo route; unapproved files are not published.
+- Reused the existing property-detail submission migration and review-event
+  table. The migration remains unapplied and requires the documented isolated
+  testing and policy reconciliation before production use.
+
 ## Validation
 
 - `npm run lint`

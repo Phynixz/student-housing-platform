@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   }
 
   const rows = await supabaseSecretRest<Array<{ photo_paths: string[] }>>(
-    `property_detail_submissions?id=eq.${encodeURIComponent(submissionId)}&or=(status.eq.pending_review,and(status.eq.approved,photos_published_at.is.null))&select=photo_paths&limit=1`,
+    `property_detail_submissions?id=eq.${encodeURIComponent(submissionId)}&status=in.(pending_review,changes_requested,approved,rejected)&select=photo_paths&limit=1`,
   );
   if (!rows[0]?.photo_paths.includes(path)) {
     return new Response("Staged photo not found.", { status: 404 });

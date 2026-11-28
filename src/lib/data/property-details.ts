@@ -11,6 +11,25 @@ export type PropertyDetailsStatus =
   | "approved"
   | "rejected";
 
+export type PropertyDetailReviewDecision =
+  | "approved"
+  | "changes_requested"
+  | "rejected";
+
+export type PropertyDetailReviewFilter =
+  | "all"
+  | "pending_review"
+  | PropertyDetailReviewDecision;
+
+export interface PropertyDetailReviewEvent {
+  id: string;
+  submission_id: string;
+  reviewer_email: string;
+  decision: PropertyDetailReviewDecision;
+  notes: string | null;
+  created_at: string;
+}
+
 export interface PropertyDetailSubmission {
   id: string;
   property_id: string;
@@ -40,9 +59,23 @@ export interface PropertyDetailSubmission {
   } | null;
 }
 
+export type AdminPropertyDetailSubmission = PropertyDetailSubmission & {
+  review_events: PropertyDetailReviewEvent[];
+};
+
 export type PropertyDetailsSubmissionsResult =
   | { status: "available"; submissions: PropertyDetailSubmission[] }
   | { status: "unavailable" };
+
+export type AdminPropertyDetailSubmissionsResult =
+  | {
+      status: "available";
+      submissions: AdminPropertyDetailSubmission[];
+      hasMore: boolean;
+    }
+  | { status: "unavailable" };
+
+export const ADMIN_PROPERTY_DETAIL_PAGE_SIZE = 25;
 
 export async function getPropertyDetailsSubmissions(
   propertyId: string,
@@ -90,21 +123,54 @@ export async function getEditablePropertyDetailSubmission(
   return rows[0] ?? null;
 }
 
-export async function getPendingPropertyDetailSubmissions() {
+export async function getAdminPropertyDetailSubmissions(
+  status: PropertyDetailReviewFilter,
+  offset: number,
+): Promise<AdminPropertyDetailSubmissionsResult> {
   await requireAdmin();
 
   try {
-    const submissions = await supabaseSecretRest<PropertyDetailSubmission[]>(
-      "property_detail_submissions?or=(status.eq.pending_review,and(status.eq.approved,photos_published_at.is.null))&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at,properties(id,name,slug,area,providers(display_name,verification_status))&order=submitted_at.asc",
+    const statusFilter =
+      status === "all"
+        ? "status=in.(pending_review,approved,changes_requested,rejected)"
+        : `status=eq.${status}`;
+    const rows = await supabaseSecretRest<PropertyDetailSubmission[]>(
+      `property_detail_submissions?${statusFilter}&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at,properties(id,name,slug,area,providers(display_name,verification_status))&order=submitted_at.desc,id.desc&limit=${ADMIN_PROPERTY_DETAIL_PAGE_SIZE + 1}&offset=${Math.max(0, Math.trunc(offset))}`,
     );
+    const hasMore = rows.length > ADMIN_PROPERTY_DETAIL_PAGE_SIZE;
+    const submissions = rows.slice(0, ADMIN_PROPERTY_DETAIL_PAGE_SIZE);
 
-    return { status: "available" as const, submissions };
+    if (submissions.length === 0) {
+      return { status: "available", submissions: [], hasMore };
+    }
+
+    const events = await supabaseSecretRest<PropertyDetailReviewEvent[]>(
+      `property_detail_review_events?submission_id=in.(${submissions
+        .map((submission) => submission.id)
+        .join(",")})&select=id,submission_id,reviewer_email,decision,notes,created_at&order=created_at.desc`,
+    );
+    const eventsBySubmission = new Map<string, PropertyDetailReviewEvent[]>();
+
+    for (const event of events) {
+      const submissionEvents = eventsBySubmission.get(event.submission_id) ?? [];
+      submissionEvents.push(event);
+      eventsBySubmission.set(event.submission_id, submissionEvents);
+    }
+
+    return {
+      status: "available",
+      submissions: submissions.map((submission) => ({
+        ...submission,
+        review_events: eventsBySubmission.get(submission.id) ?? [],
+      })),
+      hasMore,
+    };
   } catch (error) {
     if (
       error instanceof Error &&
       /"code"\s*:\s*"PGRST205"/.test(error.message)
     ) {
-      return { status: "unavailable" as const };
+      return { status: "unavailable" };
     }
 
     throw error;

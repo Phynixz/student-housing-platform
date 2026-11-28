@@ -7,6 +7,8 @@ interface AdminReviewsPageProps {
   searchParams: Promise<{
     error?: string;
     message?: string;
+    detailStatus?: string | string[];
+    detailOffset?: string | string[];
   }>;
 }
 

@@ -75,6 +75,9 @@ export async function reviewPropertyDetails(formData: FormData) {
   if (["changes_requested", "rejected"].includes(decision) && notes.length < 5) {
     adminError("Add at least five characters of feedback before returning this submission.");
   }
+  if (notes.length > 2000) {
+    adminError("Feedback must be 2,000 characters or fewer.");
+  }
 
   const reviewerEmail = adminSession?.email;
   if (!reviewerEmail) {

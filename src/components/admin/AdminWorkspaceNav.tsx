@@ -11,6 +11,7 @@ interface AdminWorkspaceNavProps {
 const reviewLanes = [
   { href: "/admin/reviews#providers", label: "Providers" },
   { href: "/admin/reviews#properties", label: "Listings" },
+  { href: "/admin/reviews#property-details", label: "Details" },
   { href: "/admin/reviews#reports", label: "Reports" },
   { href: "/admin/reviews#support", label: "Support" },
 ];
