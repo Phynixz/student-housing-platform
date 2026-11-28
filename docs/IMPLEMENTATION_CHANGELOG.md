@@ -94,6 +94,22 @@ updated in the dashboard. That setting cannot be changed from the repository.
   table. The migration remains unapplied and requires the documented isolated
   testing and policy reconciliation before production use.
 
+## 6. Landlord submission form restoration
+
+- Restored the original grouped amenity checklist, individual checkboxes, and
+  select-all/clear-all control without changing amenity catalogue records or
+  IDs.
+- Restored room-type, proposed annual rent, and required-fee inputs as
+  agency-reviewed proposals. Landlords do not enter room counts, availability,
+  or allocation.
+- New property registration now saves its initial details, amenity selection,
+  and pricing proposals atomically into the existing detail-review workflow.
+  Draft editing and resubmission preserve the same selected amenity IDs and
+  proposals.
+- Added an additive migration for proposal fields and secure save functions;
+  it has not been applied. Agency approval continues applying selected
+  amenities to the property catalogue used by public listings.
+
 ## Validation
 
 - `npm run lint`

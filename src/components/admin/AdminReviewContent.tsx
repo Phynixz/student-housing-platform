@@ -169,7 +169,17 @@ export default async function AdminReviewContent({
     supportQueue.status === "available" ? supportQueue.requests : [];
   const propertyDetails =
     detailQueue.status === "available" ? detailQueue.submissions : [];
-  const amenityNames = new Map(amenities.map((amenity) => [amenity.id, amenity.name]));
+  const amenityDetails = new Map(
+    amenities.map((amenity) => [
+      amenity.id,
+      { name: amenity.name, category: amenity.category },
+    ]),
+  );
+  const formatNaira = new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    maximumFractionDigits: 2,
+  });
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-12 lg:px-8 lg:py-16">
@@ -851,6 +861,7 @@ export default async function AdminReviewContent({
                     ["Utilities", submission.utility_details],
                     ["Connectivity", submission.connectivity_details],
                   ];
+                  const requiredFees = submission.proposed_required_fees;
 
                   return (
                     <article
@@ -903,6 +914,59 @@ export default async function AdminReviewContent({
                             ))}
                           </dl>
 
+                          <section className="rounded-2xl border border-[var(--border)] bg-[var(--paper)] p-4">
+                            <h4 className="text-sm font-bold text-[var(--forest)]">
+                              Room and pricing proposal
+                            </h4>
+                            <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+                              <div>
+                                <dt className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                                  Proposed room type
+                                </dt>
+                                <dd className="mt-1 text-sm text-[var(--forest)]">
+                                  {submission.proposed_room_type_name ||
+                                    "No room type proposal"}
+                                </dd>
+                              </div>
+                              <div>
+                                <dt className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                                  Proposed annual rent
+                                </dt>
+                                <dd className="mt-1 text-sm text-[var(--forest)]">
+                                  {submission.proposed_annual_rent === null
+                                    ? "Not provided"
+                                    : formatNaira.format(
+                                        submission.proposed_annual_rent,
+                                      )}
+                                </dd>
+                              </div>
+                            </dl>
+                            <h5 className="mt-4 text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                              Required fee proposals
+                            </h5>
+                            {requiredFees.length > 0 ? (
+                              <ul className="mt-2 space-y-1">
+                                {requiredFees.map((fee, index) => (
+                                  <li
+                                    key={`${fee.label}-${index}`}
+                                    className="flex flex-wrap justify-between gap-2 text-sm text-[var(--forest)]"
+                                  >
+                                    <span>{fee.label}</span>
+                                    <span>{formatNaira.format(fee.amount)}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="mt-2 text-sm text-[var(--muted)]">
+                                No required fees proposed.
+                              </p>
+                            )}
+                            <p className="mt-3 text-xs leading-5 text-[var(--muted)]">
+                              The agency controls final pricing and all physical
+                              room inventory.
+                            </p>
+                          </section>
+
                           <div>
                             <h4 className="text-sm font-bold text-[var(--forest)]">
                               Selected amenities
@@ -914,7 +978,9 @@ export default async function AdminReviewContent({
                                     key={amenityId}
                                     className="rounded-full bg-[var(--cream)] px-3 py-1 text-xs font-semibold text-[var(--forest)]"
                                   >
-                                    {amenityNames.get(amenityId) ?? "Unknown amenity"}
+                                    {amenityDetails.has(amenityId)
+                                      ? `${amenityDetails.get(amenityId)?.name} · ${amenityDetails.get(amenityId)?.category}`
+                                      : "Unknown amenity"}
                                   </span>
                                 ))
                               ) : (

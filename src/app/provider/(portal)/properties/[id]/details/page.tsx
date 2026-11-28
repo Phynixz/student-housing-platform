@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { savePropertyDetails } from "@/app/provider/properties/details-actions";
+import AmenitySelector from "@/components/provider/AmenitySelector";
 import PropertyDetailPhotoManager from "@/components/provider/PropertyDetailPhotoManager";
+import RequiredFeeFields from "@/components/provider/RequiredFeeFields";
 import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
 import PageHeader from "@/components/portal/PageHeader";
 import { requireLandlord } from "@/lib/data/landlord-auth";
@@ -75,6 +77,17 @@ export default async function PropertyDetailsPage({
   const connectivityDetails = source?.connectivity_details ?? "";
   const selectedAmenityIds =
     source?.amenity_ids ?? property.property_amenities.map((item) => item.amenity_id);
+  const primaryRoomType = property.room_types[0];
+  const proposedRoomTypeName =
+    source?.proposed_room_type_name || primaryRoomType?.name || "";
+  const proposedAnnualRent =
+    source?.proposed_annual_rent ?? primaryRoomType?.annual_rent ?? null;
+  const proposedFees =
+    source?.proposed_required_fees ??
+    primaryRoomType?.property_fees
+      .filter((fee) => fee.required)
+      .map((fee) => ({ label: fee.label, amount: Number(fee.amount) })) ??
+    [];
   const initialPhotoPaths = activeDraft?.photo_paths ?? [];
   const existingPhotoCount = property.property_images.length;
   const canEdit = !isPending && !isPublishingPhotos;
@@ -221,6 +234,51 @@ export default async function PropertyDetailsPage({
                 </div>
 
                 <div className="mt-6 grid gap-5">
+                  <section className="rounded-xl border border-[var(--portal-line)] bg-[var(--portal-paper)] p-4 sm:p-5">
+                    <h3 className="text-sm font-semibold text-[var(--portal-ink)]">
+                      Room type and rent proposal
+                    </h3>
+                    <p className="mt-1 text-xs leading-5 text-[var(--portal-muted)]">
+                      De Crown Agency reviews proposed room details and pricing.
+                      Room counts, availability, and allocation remain
+                      agency-managed.
+                    </p>
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                      <label>
+                        <span className="mb-1.5 block text-sm font-semibold text-[var(--portal-ink)]">
+                          Room type
+                        </span>
+                        <input
+                          required
+                          minLength={2}
+                          maxLength={120}
+                          name="roomTypeName"
+                          defaultValue={proposedRoomTypeName}
+                          placeholder="Self-contained room"
+                          className="w-full rounded-xl border border-[var(--portal-line)] bg-white px-3.5 py-3 text-sm text-[var(--portal-ink)] outline-none focus:border-[var(--portal-navy)]"
+                        />
+                      </label>
+                      <label>
+                        <span className="mb-1.5 block text-sm font-semibold text-[var(--portal-ink)]">
+                          Proposed annual rent (₦)
+                        </span>
+                        <input
+                          required
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          name="annualRent"
+                          defaultValue={proposedAnnualRent ?? ""}
+                          placeholder="250000"
+                          className="w-full rounded-xl border border-[var(--portal-line)] bg-white px-3.5 py-3 text-sm text-[var(--portal-ink)] outline-none focus:border-[var(--portal-navy)]"
+                        />
+                      </label>
+                    </div>
+                    <div className="mt-5 border-t border-[var(--portal-line)] pt-4">
+                      <RequiredFeeFields initialFees={proposedFees} />
+                    </div>
+                  </section>
+
                   <label>
                     <span className="mb-1.5 block text-sm font-semibold text-[var(--portal-ink)]">
                       Property description
@@ -237,62 +295,10 @@ export default async function PropertyDetailsPage({
                     </span>
                   </label>
 
-                  <fieldset>
-                    <legend className="text-sm font-semibold text-[var(--portal-ink)]">
-                      Facilities and amenities
-                    </legend>
-                    <p className="mt-1 text-xs leading-5 text-[var(--portal-muted)]">
-                      Select the facilities available at the hostel. De Crown
-                      Agency confirms selections before they appear publicly.
-                    </p>
-                    {amenities.length === 0 ? (
-                      <p className="mt-3 rounded-xl bg-[var(--portal-paper)] p-4 text-sm text-[var(--portal-muted)]">
-                        No amenity options are configured yet. Add facility
-                        notes below for now.
-                      </p>
-                    ) : (
-                      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {Object.entries(
-                          amenities.reduce<Record<string, typeof amenities>>(
-                            (groups, amenity) => {
-                              const category = amenity.category || "General";
-                              (groups[category] ??= []).push(amenity);
-                              return groups;
-                            },
-                            {},
-                          ),
-                        ).map(([category, items]) => (
-                          <fieldset
-                            key={category}
-                            className="rounded-xl border border-[var(--portal-line)] p-4"
-                          >
-                            <legend className="px-1 text-xs font-bold capitalize text-[var(--portal-navy)]">
-                              {category.replaceAll("_", " ")}
-                            </legend>
-                            <div className="mt-1 space-y-2">
-                              {items.map((amenity) => (
-                                <label
-                                  key={amenity.id}
-                                  className="flex items-start gap-2.5 text-sm text-[var(--portal-ink)]"
-                                >
-                                  <input
-                                    type="checkbox"
-                                    name="amenityIds"
-                                    value={amenity.id}
-                                    defaultChecked={selectedAmenityIds.includes(
-                                      amenity.id,
-                                    )}
-                                    className="mt-0.5 h-4 w-4 rounded border-[var(--portal-line)] accent-[var(--portal-navy)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-navy)]"
-                                  />
-                                  {amenity.name}
-                                </label>
-                              ))}
-                            </div>
-                          </fieldset>
-                        ))}
-                      </div>
-                    )}
-                  </fieldset>
+                  <AmenitySelector
+                    amenities={amenities}
+                    selectedIds={selectedAmenityIds}
+                  />
 
                   <label>
                     <span className="mb-1.5 block text-sm font-semibold text-[var(--portal-ink)]">

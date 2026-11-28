@@ -426,6 +426,9 @@ export type Database = {
           id: string
           photo_paths: string[]
           property_id: string
+          proposed_annual_rent: number | null
+          proposed_required_fees: Json
+          proposed_room_type_name: string
           provider_id: string
           reviewed_at: string | null
           security_details: string
@@ -444,6 +447,9 @@ export type Database = {
           id?: string
           photo_paths?: string[]
           property_id: string
+          proposed_annual_rent?: number | null
+          proposed_required_fees?: Json
+          proposed_room_type_name?: string
           provider_id: string
           reviewed_at?: string | null
           security_details?: string
@@ -462,6 +468,9 @@ export type Database = {
           id?: string
           photo_paths?: string[]
           property_id?: string
+          proposed_annual_rent?: number | null
+          proposed_required_fees?: Json
+          proposed_room_type_name?: string
           provider_id?: string
           reviewed_at?: string | null
           security_details?: string
@@ -906,6 +915,38 @@ export type Database = {
           p_security_details: string
           p_submission_id: string | null
           p_utility_details: string
+        }
+        Returns: string
+      }
+      save_property_details_draft_with_proposal: {
+        Args: {
+          p_amenity_ids: string[]
+          p_annual_rent: number
+          p_connectivity_details: string
+          p_description: string
+          p_facility_notes: string
+          p_photo_paths: string[]
+          p_property_id: string
+          p_required_fees: Json
+          p_room_type_name: string
+          p_security_details: string
+          p_submission_id: string | null
+          p_utility_details: string
+        }
+        Returns: string
+      }
+      create_property_application_draft: {
+        Args: {
+          p_amenity_ids: string[]
+          p_annual_rent: number
+          p_area: string
+          p_description: string
+          p_distance_label: string | null
+          p_name: string
+          p_required_fees: Json
+          p_room_type_name: string
+          p_slug: string
+          p_university_id: string
         }
         Returns: string
       }

@@ -30,6 +30,12 @@ export interface PropertyDetailReviewEvent {
   created_at: string;
 }
 
+export interface PropertyDetailFeeProposal {
+  label: string;
+  amount: number;
+  required: true;
+}
+
 export interface PropertyDetailSubmission {
   id: string;
   property_id: string;
@@ -41,6 +47,9 @@ export interface PropertyDetailSubmission {
   connectivity_details: string;
   amenity_ids: string[];
   photo_paths: string[];
+  proposed_room_type_name: string;
+  proposed_annual_rent: number | null;
+  proposed_required_fees: PropertyDetailFeeProposal[];
   status: PropertyDetailsStatus;
   feedback: string | null;
   submitted_at: string | null;
@@ -89,7 +98,7 @@ export async function getPropertyDetailsSubmissions(
         propertyId,
       )}&provider_id=eq.${encodeURIComponent(
         providerId,
-      )}&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at&order=updated_at.desc&limit=20`,
+      )}&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,proposed_room_type_name,proposed_annual_rent,proposed_required_fees,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at&order=updated_at.desc&limit=20`,
     );
 
     return { status: "available", submissions };
@@ -117,7 +126,7 @@ export async function getEditablePropertyDetailSubmission(
       propertyId,
     )}&provider_id=eq.${encodeURIComponent(
       providerId,
-    )}&status=in.(draft,changes_requested)&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at&limit=1`,
+    )}&status=in.(draft,changes_requested)&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,proposed_room_type_name,proposed_annual_rent,proposed_required_fees,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at&limit=1`,
   );
 
   return rows[0] ?? null;
@@ -135,7 +144,7 @@ export async function getAdminPropertyDetailSubmissions(
         ? "status=in.(pending_review,approved,changes_requested,rejected)"
         : `status=eq.${status}`;
     const rows = await supabaseSecretRest<PropertyDetailSubmission[]>(
-      `property_detail_submissions?${statusFilter}&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at,properties(id,name,slug,area,providers(display_name,verification_status))&order=submitted_at.desc,id.desc&limit=${ADMIN_PROPERTY_DETAIL_PAGE_SIZE + 1}&offset=${Math.max(0, Math.trunc(offset))}`,
+      `property_detail_submissions?${statusFilter}&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,proposed_room_type_name,proposed_annual_rent,proposed_required_fees,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at,properties(id,name,slug,area,providers(display_name,verification_status))&order=submitted_at.desc,id.desc&limit=${ADMIN_PROPERTY_DETAIL_PAGE_SIZE + 1}&offset=${Math.max(0, Math.trunc(offset))}`,
     );
     const hasMore = rows.length > ADMIN_PROPERTY_DETAIL_PAGE_SIZE;
     const submissions = rows.slice(0, ADMIN_PROPERTY_DETAIL_PAGE_SIZE);

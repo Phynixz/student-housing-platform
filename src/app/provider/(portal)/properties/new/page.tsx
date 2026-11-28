@@ -6,6 +6,7 @@ import HostelRegistrationForm from "@/components/provider/HostelRegistrationForm
 import PageHeader from "@/components/portal/PageHeader";
 import PortalLoading from "@/components/portal/PortalLoading";
 import { requireLandlord } from "@/lib/data/landlord-auth";
+import { getAmenities } from "@/lib/data/amenities";
 import { getUniversities } from "@/lib/data/universities";
 
 export const metadata: Metadata = {
@@ -20,8 +21,9 @@ async function RegisterHostelContent({
   searchParams,
 }: RegisterHostelPageProps) {
   await requireLandlord();
-  const [universities, query] = await Promise.all([
+  const [universities, amenities, query] = await Promise.all([
     getUniversities(),
+    getAmenities(),
     searchParams,
   ]);
 
@@ -49,7 +51,7 @@ async function RegisterHostelContent({
         </p>
       ) : null}
 
-      <HostelRegistrationForm universities={universities} />
+      <HostelRegistrationForm universities={universities} amenities={amenities} />
     </div>
   );
 }
