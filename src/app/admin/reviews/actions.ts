@@ -3,7 +3,16 @@
 import { redirect } from "next/navigation";
 
 import { requireAdmin } from "@/lib/data/admin";
-import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
+import { getAdminSession } from "@/lib/admin/admin-session";
+import {
+  PROPERTY_DETAIL_STAGING_BUCKET,
+  PROPERTY_IMAGE_BUCKET,
+} from "@/lib/property-images";
+import {
+  copyStorageObject,
+  getPrivateStorageObject,
+  supabaseSecretRest,
+} from "@/lib/supabase/secret-rest";
 
 function adminRedirect(message: string, result: "message" | "error" = "message") {
   redirect(`/admin/reviews?${result}=${encodeURIComponent(message)}`);
@@ -11,6 +20,104 @@ function adminRedirect(message: string, result: "message" | "error" = "message")
 
 function adminError(message: string) {
   adminRedirect(message, "error");
+}
+
+async function publishApprovedPhotos(submissionId: string) {
+  const rows = await supabaseSecretRest<
+    Array<{ property_id: string; photo_paths: string[]; photos_published_at: string | null }>
+  >(
+    `property_detail_submissions?id=eq.${encodeURIComponent(submissionId)}&status=eq.approved&select=property_id,photo_paths,photos_published_at&limit=1`,
+  );
+  const submission = rows[0];
+  if (!submission) {
+    throw new Error("Approved property details submission not found.");
+  }
+  if (submission.photos_published_at) {
+    return;
+  }
+
+  for (const path of submission.photo_paths) {
+    if (
+      !path.startsWith(`${submission.property_id}/${submissionId}/`) ||
+      path.split("/").length !== 3
+    ) {
+      throw new Error("Approved photo path is invalid.");
+    }
+    const existing = await getPrivateStorageObject(PROPERTY_IMAGE_BUCKET, path);
+    if (existing.ok) {
+      await existing.body?.cancel();
+      continue;
+    }
+    if (existing.status !== 404) {
+      throw new Error(`Could not check published photo (${existing.status}).`);
+    }
+    await copyStorageObject(PROPERTY_DETAIL_STAGING_BUCKET, PROPERTY_IMAGE_BUCKET, path);
+  }
+
+  await supabaseSecretRest<string>("rpc/finish_property_detail_photo_publication", {
+    method: "POST",
+    body: JSON.stringify({ p_submission_id: submissionId }),
+  });
+}
+
+export async function reviewPropertyDetails(formData: FormData) {
+  await requireAdmin();
+
+  const submissionId = String(formData.get("submissionId") ?? "").trim();
+  const decision = String(formData.get("decision") ?? "").trim();
+  const notes = String(formData.get("notes") ?? "").trim();
+  const adminSession = await getAdminSession();
+
+  if (!submissionId || !["approved", "changes_requested", "rejected", "retry_photos"].includes(decision)) {
+    adminError("Property details review could not be completed.");
+  }
+
+  if (["changes_requested", "rejected"].includes(decision) && notes.length < 5) {
+    adminError("Add at least five characters of feedback before returning this submission.");
+  }
+
+  const reviewerEmail = adminSession?.email;
+  if (!reviewerEmail) {
+    adminError("Your agency session has expired. Sign in again to review this submission.");
+  }
+
+  if (decision !== "retry_photos") {
+    try {
+      await supabaseSecretRest<string>("rpc/review_property_details", {
+        method: "POST",
+        body: JSON.stringify({
+          p_submission_id: submissionId,
+          p_decision: decision,
+          p_notes: notes,
+          p_reviewer_email: reviewerEmail,
+        }),
+      });
+    } catch (error) {
+      console.error("Property details review failed.", error);
+      adminError(
+        "The property details could not be reviewed. Refresh the queue and try again.",
+      );
+    }
+  }
+
+  if (decision === "approved" || decision === "retry_photos") {
+    try {
+      await publishApprovedPhotos(submissionId);
+    } catch (error) {
+      console.error("Approved property photo publication failed.", error);
+      adminError(
+        "Details are approved, but photo publication is incomplete. Retry publication from the review queue.",
+      );
+    }
+  }
+
+  adminRedirect(
+    decision === "approved" || decision === "retry_photos"
+      ? "Property details approved and photos published."
+      : decision === "changes_requested"
+        ? "Changes requested. The landlord can now revise and resubmit."
+        : "Property details submission rejected.",
+  );
 }
 
 async function recordVerificationEvent(input: {

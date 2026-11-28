@@ -49,6 +49,7 @@ export interface EditableProviderProperty {
   university_id: string;
   publication_status: "draft" | "pending_review" | "published" | "rejected" | "archived";
   verification_status: "unverified" | "pending" | "verified" | "rejected";
+  property_images: Array<{ id: string }>;
   room_types: Array<{
     id: string;
     name: string;
@@ -82,7 +83,7 @@ export async function getEditableProviderProperty(
       propertyId,
     )}&provider_id=eq.${encodeURIComponent(
       providerId,
-    )}&select=id,name,slug,description,area,distance_label,university_id,publication_status,verification_status,room_types(id,name,annual_rent,capacity,total_count,available_count,property_fees(id,label,amount,required)),property_amenities(amenity_id)&limit=1`,
+    )}&select=id,name,slug,description,area,distance_label,university_id,publication_status,verification_status,property_images(id),room_types(id,name,annual_rent,capacity,total_count,available_count,property_fees(id,label,amount,required)),property_amenities(amenity_id)&limit=1`,
   );
 
   return rows[0] ?? null;

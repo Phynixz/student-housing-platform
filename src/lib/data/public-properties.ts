@@ -1,6 +1,7 @@
 import "server-only";
 
 import { supabasePublicRest } from "@/lib/supabase/public-rest";
+import { getApprovedPropertyDetails } from "@/lib/data/public-property-details";
 import { propertyImagePublicUrl } from "@/lib/property-images";
 import type {
   PropertyAvailability,
@@ -164,5 +165,35 @@ export async function getPublishedPropertyBySlug(slug: string) {
     { cache: "no-store" },
   );
 
-  return rows[0] ? mapProperty(rows[0]) : null;
+  if (!rows[0]) {
+    return null;
+  }
+
+  const property = mapProperty(rows[0]);
+  if (!property) {
+    return null;
+  }
+
+  const details = await getApprovedPropertyDetails(property.id);
+  if (!details) {
+    return property;
+  }
+
+  return {
+    ...property,
+    description: details.description || property.description,
+    facilities: [
+      ...new Set([
+        ...property.facilities,
+        ...details.facility_notes.split(/\r?\n/).map((value) => value.trim()).filter(Boolean),
+      ]),
+    ],
+    utilities: [
+      ...new Set([
+        ...details.utility_details.split(/\r?\n/).map((value) => value.trim()).filter(Boolean),
+      ]),
+    ],
+    securityDetails: details.security_details,
+    connectivityDetails: details.connectivity_details,
+  };
 }

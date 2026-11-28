@@ -7,6 +7,7 @@ import EmptyState from "@/components/portal/EmptyState";
 import PageHeader from "@/components/portal/PageHeader";
 import PortalLoading from "@/components/portal/PortalLoading";
 import PropertyCard from "@/components/portal/PropertyCard";
+import ReadOnlyNotice from "@/components/portal/ReadOnlyNotice";
 import { requireLandlord } from "@/lib/data/landlord-auth";
 import {
   buildPortfolioMetrics,
@@ -18,8 +19,15 @@ export const metadata: Metadata = {
   title: "My Properties",
 };
 
-async function PropertiesContent() {
-  const { provider } = await requireLandlord();
+async function PropertiesContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const [query, { provider }] = await Promise.all([
+    searchParams,
+    requireLandlord(),
+  ]);
   const workspace = await getLandlordWorkspace(provider.id);
   const metrics = buildPortfolioMetrics(
     workspace.properties,
@@ -32,29 +40,42 @@ async function PropertiesContent() {
       <PageHeader
         eyebrow="Portfolio"
         title="My Properties"
-        description="Every property De Crown Agency manages for you, with its current listing status and room occupancy."
+        description="Select a hostel to view its information, complete its details and amenities, and follow agency review. De Crown Agency manages room inventory and operations."
         actions={
           <Link
             href="/provider/properties/new"
             className="inline-flex rounded-xl bg-[var(--portal-navy)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--portal-blue)]"
           >
-            Add property
+            Register a hostel
           </Link>
         }
       />
 
+      {query.error ? (
+        <p
+          role="alert"
+          className="rounded-xl border border-[var(--portal-red)]/20 bg-[var(--portal-red-soft)] px-4 py-3 text-sm text-[var(--portal-red)]"
+        >
+          {query.error}
+        </p>
+      ) : null}
+
       <DataWarning warnings={workspace.warnings} />
+      <ReadOnlyNotice>
+        Room and occupancy figures currently reflect legacy room-type aggregates,
+        not agency-verified physical-room records.
+      </ReadOnlyNotice>
 
       {metrics.propertyCount === 0 ? (
         <EmptyState
           title="No properties yet"
-          description="Add a property to start the listing review. Once it is live, occupancy, verified revenue and De Crown's activity will be recorded here."
+          description="Submit your hostel details for agency review. De Crown Agency will manage room registration and operational records."
           action={
             <Link
               href="/provider/properties/new"
               className="inline-flex rounded-xl bg-[var(--portal-navy)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--portal-blue)]"
             >
-              Add your first property
+              Register your hostel
             </Link>
           }
         />
@@ -108,10 +129,14 @@ async function PropertiesContent() {
   );
 }
 
-export default function PropertiesPage() {
+export default function PropertiesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   return (
     <Suspense fallback={<PortalLoading />}>
-      <PropertiesContent />
+      <PropertiesContent searchParams={searchParams} />
     </Suspense>
   );
 }

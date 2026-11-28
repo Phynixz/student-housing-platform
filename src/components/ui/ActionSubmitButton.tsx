@@ -8,6 +8,8 @@ interface ActionSubmitButtonProps {
   pendingText: string;
   className: string;
   disabled?: boolean;
+  name?: string;
+  value?: string;
 }
 
 export default function ActionSubmitButton({
@@ -15,6 +17,8 @@ export default function ActionSubmitButton({
   pendingText,
   className,
   disabled = false,
+  name,
+  value,
 }: ActionSubmitButtonProps) {
   const { pending } = useFormStatus();
 
@@ -22,6 +26,8 @@ export default function ActionSubmitButton({
     <button
       type="submit"
       disabled={pending || disabled}
+      name={name}
+      value={value}
       aria-busy={pending || undefined}
       className={`${className} disabled:cursor-wait disabled:opacity-70`}
     >

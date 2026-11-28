@@ -22,6 +22,43 @@ export function isSupabaseSecretKeyConfigured() {
   return Boolean(process.env.SUPABASE_SECRET_KEY?.trim());
 }
 
+export async function getPrivateStorageObject(bucket: string, path: string) {
+  const secretKey = getSupabaseSecretKey();
+  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+  return fetch(
+    `${supabasePublicConfig.url}/storage/v1/object/authenticated/${encodeURIComponent(bucket)}/${encodedPath}`,
+    {
+      headers: { apikey: secretKey },
+      cache: "no-store",
+    },
+  );
+}
+
+export async function copyStorageObject(
+  sourceBucket: string,
+  destinationBucket: string,
+  path: string,
+) {
+  const secretKey = getSupabaseSecretKey();
+  const response = await fetch(`${supabasePublicConfig.url}/storage/v1/object/copy`, {
+    method: "POST",
+    headers: {
+      apikey: secretKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      bucketId: sourceBucket,
+      sourceKey: path,
+      destinationBucket,
+      destinationKey: path,
+    }),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(`Storage copy failed (${response.status}): ${await response.text()}`);
+  }
+}
+
 export async function supabaseSecretRest<T>(
   path: string,
   options: SecretRestOptions = {},

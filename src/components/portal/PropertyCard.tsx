@@ -121,7 +121,7 @@ export default function PropertyCard({ property, metrics }: PropertyCardProps) {
             </p>
           </div>
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--portal-navy)] transition group-hover:gap-2">
-            {live ? "View live listing" : "View property"}
+            {live ? "View property" : "View & complete details"}
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"

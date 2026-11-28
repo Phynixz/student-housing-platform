@@ -370,6 +370,123 @@ export type Database = {
           },
         ]
       }
+      property_detail_review_events: {
+        Row: {
+          created_at: string
+          decision: string
+          id: string
+          notes: string | null
+          property_id: string
+          reviewer_email: string
+          submission_id: string
+        }
+        Insert: {
+          created_at?: string
+          decision: string
+          id?: string
+          notes?: string | null
+          property_id: string
+          reviewer_email: string
+          submission_id: string
+        }
+        Update: {
+          created_at?: string
+          decision?: string
+          id?: string
+          notes?: string | null
+          property_id?: string
+          reviewer_email?: string
+          submission_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_detail_review_events_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_detail_review_events_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "property_detail_submissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      property_detail_submissions: {
+        Row: {
+          amenity_ids: string[]
+          connectivity_details: string
+          created_at: string
+          description: string
+          facility_notes: string
+          feedback: string | null
+          id: string
+          photo_paths: string[]
+          property_id: string
+          provider_id: string
+          reviewed_at: string | null
+          security_details: string
+          status: string
+          submitted_at: string | null
+          updated_at: string
+          utility_details: string
+        }
+        Insert: {
+          amenity_ids?: string[]
+          connectivity_details?: string
+          created_at?: string
+          description?: string
+          facility_notes?: string
+          feedback?: string | null
+          id?: string
+          photo_paths?: string[]
+          property_id: string
+          provider_id: string
+          reviewed_at?: string | null
+          security_details?: string
+          status?: string
+          submitted_at?: string | null
+          updated_at?: string
+          utility_details?: string
+        }
+        Update: {
+          amenity_ids?: string[]
+          connectivity_details?: string
+          created_at?: string
+          description?: string
+          facility_notes?: string
+          feedback?: string | null
+          id?: string
+          photo_paths?: string[]
+          property_id?: string
+          provider_id?: string
+          reviewed_at?: string | null
+          security_details?: string
+          status?: string
+          submitted_at?: string | null
+          updated_at?: string
+          utility_details?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_detail_submissions_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_detail_submissions_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "providers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       property_fees: {
         Row: {
           amount: number
@@ -755,9 +872,49 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      approved_property_details: {
+        Row: {
+          connectivity_details: string
+          description: string
+          facility_notes: string
+          property_id: string
+          reviewed_at: string | null
+          security_details: string
+          utility_details: string
+        }
+        Relationships: []
+      }
     }
     Functions: {
+      review_property_details: {
+        Args: {
+          p_decision: string
+          p_notes: string
+          p_reviewer_email: string
+          p_submission_id: string
+        }
+        Returns: string
+      }
+      save_property_details_draft: {
+        Args: {
+          p_amenity_ids: string[]
+          p_connectivity_details: string
+          p_description: string
+          p_facility_notes: string
+          p_photo_paths: string[]
+          p_property_id: string
+          p_security_details: string
+          p_submission_id: string | null
+          p_utility_details: string
+        }
+        Returns: string
+      }
+      submit_property_details: {
+        Args: {
+          p_submission_id: string
+        }
+        Returns: string
+      }
       create_property_draft: {
         Args: {
           p_amenity_ids?: string[]

@@ -267,6 +267,26 @@ export default async function PropertyDetailsContent({
                   No facilities have been added to this listing yet.
                 </p>
               )}
+              {property.securityDetails ? (
+                <div className="mt-6 rounded-2xl bg-[var(--cream)] p-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                    Security
+                  </p>
+                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-[var(--forest)]">
+                    {property.securityDetails}
+                  </p>
+                </div>
+              ) : null}
+              {property.connectivityDetails ? (
+                <div className="mt-3 rounded-2xl bg-[var(--cream)] p-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                    Connectivity
+                  </p>
+                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-[var(--forest)]">
+                    {property.connectivityDetails}
+                  </p>
+                </div>
+              ) : null}
             </section>
 
             <section className="rounded-3xl border border-[var(--border)] bg-white p-6">

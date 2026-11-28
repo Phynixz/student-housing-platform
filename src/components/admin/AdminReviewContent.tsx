@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   approveProperty,
   rejectProperty,
+  reviewPropertyDetails,
   updatePropertyReportStatus,
   updateSupportRequestStatus,
   verifyProvider,
@@ -15,6 +16,8 @@ import {
   getPendingProviderVerifications,
   getAdminSupportRequests,
 } from "@/lib/data/admin";
+import { getPendingPropertyDetailSubmissions } from "@/lib/data/property-details";
+import { getAmenities } from "@/lib/data/amenities";
 import { propertyImagePublicUrl } from "@/lib/property-images";
 import { isSupabaseSecretKeyConfigured } from "@/lib/supabase/secret-rest";
 import AdminDataUnavailable from "@/components/admin/AdminDataUnavailable";
@@ -63,13 +66,28 @@ export default async function AdminReviewContent({
     return <AdminDataUnavailable section="Review queues" />;
   }
 
-  const [properties, providersToVerify, reports, supportRequests, params] = await Promise.all([
+  const [
+    properties,
+    providersToVerify,
+    reports,
+    supportQueue,
+    detailQueue,
+    amenities,
+    params,
+  ] = await Promise.all([
     getPendingPropertyReviews(),
     getPendingProviderVerifications(),
     getAdminPropertyReports(),
     getAdminSupportRequests(),
+    getPendingPropertyDetailSubmissions(),
+    getAmenities(),
     searchParams,
   ]);
+  const supportRequests =
+    supportQueue.status === "available" ? supportQueue.requests : [];
+  const propertyDetails =
+    detailQueue.status === "available" ? detailQueue.submissions : [];
+  const amenityNames = new Map(amenities.map((amenity) => [amenity.id, amenity.name]));
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-12 lg:px-8 lg:py-16">
@@ -102,6 +120,18 @@ export default async function AdminReviewContent({
                 detail: "to review",
               },
               {
+                href: "#property-details",
+                label: "Details",
+                count:
+                  detailQueue.status === "available"
+                    ? propertyDetails.length
+                    : "—",
+                detail:
+                  detailQueue.status === "available"
+                    ? "submissions"
+                    : "schema unavailable",
+              },
+              {
                 href: "#reports",
                 label: "Reports",
                 count: reports.length,
@@ -110,8 +140,14 @@ export default async function AdminReviewContent({
               {
                 href: "#support",
                 label: "Support",
-                count: supportRequests.length,
-                detail: "active",
+                count:
+                  supportQueue.status === "available"
+                    ? supportRequests.length
+                    : "—",
+                detail:
+                  supportQueue.status === "available"
+                    ? "active"
+                    : "schema unavailable",
               },
             ].map((queue) => (
               <a
@@ -341,7 +377,20 @@ export default async function AdminReviewContent({
           </p>
         </div>
 
-        {supportRequests.length === 0 ? (
+        {supportQueue.status === "unavailable" ? (
+          <div
+            role="status"
+            className="mt-6 rounded-3xl border border-amber-300 bg-amber-50 px-6 py-5 text-sm leading-6 text-amber-950"
+          >
+            <p className="font-semibold">Support queue unavailable</p>
+            <p className="mt-1">
+              The live Supabase schema does not expose the{" "}
+              <code className="rounded bg-amber-100 px-1">support_requests</code>{" "}
+              table (PGRST205). Other review queues remain available. Reconcile
+              the schema before enabling support-request management.
+            </p>
+          </div>
+        ) : supportRequests.length === 0 ? (
           <div className="mt-6 rounded-3xl border border-dashed border-[var(--border)] bg-white px-6 py-10 text-center">
             <p className="text-sm text-[var(--muted)]">
               There are no active support requests.
@@ -445,7 +494,7 @@ export default async function AdminReviewContent({
             href="/explore"
             className="mt-6 inline-flex rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white"
           >
-            View marketplace
+            View public accommodation listings
           </Link>
         </section>
       ) : (
@@ -638,6 +687,7 @@ export default async function AdminReviewContent({
                       </ActionSubmitButton>
                     </form>
                   </section>
+
                 </div>
               </article>
             );
@@ -645,6 +695,218 @@ export default async function AdminReviewContent({
         </div>
       )}
       </section>
+
+      <section
+                    id="property-details"
+                    aria-labelledby="property-details-title"
+                    className="mt-12 scroll-mt-28"
+                  >
+                    <div>
+                      <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
+                        Property detail review
+                      </p>
+                      <h2
+                        id="property-details-title"
+                        className="mt-2 text-3xl font-bold text-[var(--forest)]"
+                      >
+                        Details awaiting agency approval
+                      </h2>
+                      <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+                        Review proposed descriptions, facilities, security, utilities,
+                        connectivity and photographs. Approved photos are published
+                        separately and can be retried if publication fails.
+                      </p>
+                    </div>
+
+                    {detailQueue.status === "unavailable" ? (
+                      <div
+                        role="status"
+                        className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-950"
+                      >
+                        Property detail submissions are not available yet. Apply the
+                        reviewed property-details migration before enabling this queue.
+                      </div>
+                    ) : propertyDetails.length === 0 ? (
+                      <div className="mt-6 rounded-3xl border border-dashed border-[var(--border)] bg-white px-6 py-10 text-center">
+                        <p className="text-sm text-[var(--muted)]">
+                          No property detail submissions are waiting for review.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="mt-6 space-y-5">
+                        {propertyDetails.map((submission) => {
+                          const property = submission.properties;
+                          const fields = [
+                            ["Description", submission.description],
+                            ["Facilities and access", submission.facility_notes],
+                            ["Security", submission.security_details],
+                            ["Utilities", submission.utility_details],
+                            ["Connectivity", submission.connectivity_details],
+                          ];
+
+                          return (
+                            <article
+                              key={submission.id}
+                              className="overflow-hidden rounded-3xl border border-[var(--border)] bg-white"
+                            >
+                              <header className="flex flex-col gap-3 border-b border-[var(--border)] p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
+                                <div>
+                                  <p className="text-xs font-bold uppercase tracking-wide text-[var(--emerald)]">
+                                    Submitted property details
+                                  </p>
+                                  <h3 className="mt-2 text-2xl font-bold text-[var(--forest)]">
+                                    {property?.name ?? "Property"}
+                                  </h3>
+                                  <p className="mt-1 text-sm text-[var(--muted)]">
+                                    {property?.area ?? "Area unavailable"}
+                                    {" · "}
+                                    {property?.providers?.display_name ?? "Landlord"}
+                                  </p>
+                                </div>
+                                <span className="inline-flex h-fit rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-900">
+                                  {submission.status === "approved"
+                                    ? "Approved · photos awaiting publication"
+                                    : "Pending review"}
+                                </span>
+                              </header>
+
+                              <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[1.2fr_0.8fr]">
+                                <div className="space-y-4">
+                                  <dl className="grid gap-3 sm:grid-cols-2">
+                                    {fields.map(([label, value]) => (
+                                      <div
+                                        key={label}
+                                        className="rounded-2xl bg-[var(--paper)] p-4"
+                                      >
+                                        <dt className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                                          {label}
+                                        </dt>
+                                        <dd className="mt-2 whitespace-pre-line text-sm leading-6 text-[var(--forest)]">
+                                          {value || "Not provided"}
+                                        </dd>
+                                      </div>
+                                    ))}
+                                  </dl>
+
+                                  <div>
+                                    <h4 className="text-sm font-bold text-[var(--forest)]">
+                                      Selected amenities
+                                    </h4>
+                                    <div className="mt-2 flex flex-wrap gap-2">
+                                      {submission.amenity_ids.length > 0 ? (
+                                        submission.amenity_ids.map((amenityId) => (
+                                          <span
+                                            key={amenityId}
+                                            className="rounded-full bg-[var(--cream)] px-3 py-1 text-xs font-semibold text-[var(--forest)]"
+                                          >
+                                            {amenityNames.get(amenityId) ?? "Unknown amenity"}
+                                          </span>
+                                        ))
+                                      ) : (
+                                        <span className="text-sm text-[var(--muted)]">
+                                          No catalogue amenities selected.
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  {submission.photo_paths.length > 0 ? (
+                                    <div>
+                                      <h4 className="text-sm font-bold text-[var(--forest)]">
+                                        Additional photos for approval
+                                      </h4>
+                                      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                        {submission.photo_paths.map((path, index) => (
+                                          <div
+                                            key={path}
+                                            className="relative aspect-[4/3] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--cream)]"
+                                          >
+                                            <Image
+                                              src={`/admin/property-detail-photos?${new URLSearchParams({
+                                                submissionId: submission.id,
+                                                path,
+                                              }).toString()}`}
+                                              alt={`${property?.name ?? "Property"} additional photo ${index + 1}`}
+                                              fill
+                                              unoptimized
+                                              sizes="(min-width: 640px) 25vw, 50vw"
+                                              className="object-cover"
+                                            />
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  ) : null}
+                                </div>
+
+                                <form
+                                  action={reviewPropertyDetails}
+                                  className="h-fit rounded-2xl border border-[var(--border)] bg-[var(--paper)] p-4 sm:p-5"
+                                >
+                                  <input
+                                    type="hidden"
+                                    name="submissionId"
+                                    value={submission.id}
+                                  />
+                                  {submission.status === "pending_review" ? (
+                                  <>
+                                  <label className="block">
+                                    <span className="text-sm font-semibold text-[var(--forest)]">
+                                      Feedback to landlord
+                                    </span>
+                                    <textarea
+                                      name="notes"
+                                      rows={4}
+                                      maxLength={2000}
+                                      placeholder="Required when requesting changes or rejecting."
+                                      className="mt-2 w-full resize-y rounded-xl border border-[var(--border)] bg-white px-3.5 py-3 text-sm leading-6 outline-none focus:border-[var(--emerald)] focus:ring-2 focus:ring-emerald-100"
+                                    />
+                                  </label>
+                                  <div className="mt-4 grid gap-2">
+                                    <ActionSubmitButton
+                                      name="decision"
+                                      value="approved"
+                                      pendingText="Approving…"
+                                      className="w-full rounded-xl bg-[var(--forest)] px-4 py-3 text-sm font-bold text-white"
+                                    >
+                                      Approve details
+                                    </ActionSubmitButton>
+                                    <ActionSubmitButton
+                                      name="decision"
+                                      value="changes_requested"
+                                      pendingText="Returning for changes…"
+                                      className="w-full rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900"
+                                    >
+                                      Request changes
+                                    </ActionSubmitButton>
+                                    <ActionSubmitButton
+                                      name="decision"
+                                      value="rejected"
+                                      pendingText="Rejecting…"
+                                      className="w-full rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-bold text-red-700"
+                                    >
+                                      Reject submission
+                                    </ActionSubmitButton>
+                                  </div>
+                                  </>
+                                  ) : (
+                                    <ActionSubmitButton
+                                      name="decision"
+                                      value="retry_photos"
+                                      pendingText="Publishing photos…"
+                                      className="w-full rounded-xl bg-[var(--forest)] px-4 py-3 text-sm font-bold text-white"
+                                    >
+                                      Retry photo publication
+                                    </ActionSubmitButton>
+                                  )}
+                                </form>
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
     </div>
   );
 }

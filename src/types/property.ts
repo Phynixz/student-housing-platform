@@ -48,6 +48,8 @@ export interface StudentProperty {
   description: string;
   distanceFromCampus: string;
   utilities: string[];
+  securityDetails?: string;
+  connectivityDetails?: string;
   fees: PropertyFee[];
   availabilityUpdatedAt: string;
   verified?: boolean;
