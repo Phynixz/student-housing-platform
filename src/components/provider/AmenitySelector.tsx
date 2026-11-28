@@ -58,10 +58,10 @@ export default function AmenitySelector({
 
   return (
     <fieldset>
-      <legend className="text-sm font-semibold text-[var(--portal-ink)]">
+      <legend className="font-serif text-xl font-semibold text-[var(--portal-navy)]">
         Amenities
       </legend>
-      <div className="mt-3 flex flex-col gap-4 rounded-xl bg-[var(--portal-paper)] p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-3 flex flex-col gap-4 border-b border-[var(--portal-line)] pb-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="max-w-2xl text-sm leading-6 text-[var(--portal-muted)]">
           Select the features available at the hostel. De Crown Agency confirms
           your selections before they appear publicly.
@@ -70,13 +70,13 @@ export default function AmenitySelector({
           type="button"
           onClick={toggleAll}
           disabled={amenities.length === 0}
-          className="shrink-0 rounded-xl border border-[var(--portal-line)] bg-white px-4 py-2.5 text-sm font-bold text-[var(--portal-navy)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="shrink-0 border-b border-[var(--portal-navy)] px-0.5 py-1 text-sm font-semibold text-[var(--portal-navy)] underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
         >
           {allSelected ? "Clear all amenities" : "Select all amenities"}
         </button>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-5 grid gap-x-8 gap-y-6 sm:grid-cols-2">
         {categories.map((category) => {
           const items = groups.get(category) ?? [];
           const label =
@@ -88,13 +88,13 @@ export default function AmenitySelector({
           return (
             <fieldset
               key={category}
-              className="rounded-xl border border-[var(--portal-line)] p-4"
+              className="border-t border-[var(--portal-line)] pt-3"
             >
-              <legend className="px-1 text-xs font-bold text-[var(--portal-navy)]">
+              <legend className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--portal-navy)]">
                 {label}
               </legend>
               {items.length > 0 ? (
-                <div className="mt-1 space-y-2">
+                <div className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-2">
                   {items.map((amenity) => (
                     <label
                       key={amenity.id}
