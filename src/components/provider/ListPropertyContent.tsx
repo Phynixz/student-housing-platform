@@ -1,18 +1,9 @@
 import ProviderEntryContent from "@/components/provider/ProviderEntryContent";
-import ProviderWorkspaceContent from "@/components/provider/ProviderWorkspaceContent";
 import { getCurrentAccount } from "@/lib/data/account";
 import { getCurrentProvider } from "@/lib/data/providers";
+import { redirect } from "next/navigation";
 
-interface ListPropertyContentProps {
-  searchParams: Promise<{
-    message?: string;
-    inspection?: string;
-  }>;
-}
-
-export default async function ListPropertyContent({
-  searchParams,
-}: ListPropertyContentProps) {
+export default async function ListPropertyContent() {
   const [{ user, profile }, { provider }] = await Promise.all([
     getCurrentAccount(),
     getCurrentProvider(),
@@ -30,5 +21,5 @@ export default async function ListPropertyContent({
     return <ProviderEntryContent variant="student" />;
   }
 
-  return <ProviderWorkspaceContent searchParams={searchParams} />;
+  redirect("/provider");
 }

@@ -21,9 +21,9 @@ export default function ProviderEntryContent({
             Put a property in front of students with clearer information.
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-7 text-[var(--muted)]">
-            Create one landlord login, finish its profile, and then add your
-            property details, pricing, room availability and facilities.
-            Listings stay private until approved through platform review.
+            Register your hostel with De Crown Agency. The agency reviews
+            submissions and manages room inventory, availability, pricing
+            approval and accommodation operations.
           </p>
 
           <div className="mt-8 flex flex-wrap gap-3">
@@ -36,14 +36,14 @@ export default function ProviderEntryContent({
               </Link>
             ) : isGuest ? (
               <Link
-                href="/signup?accountType=provider&next=/list-property/start"
+                href="/signup?accountType=provider&next=/provider/properties/new"
                 className="rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white"
               >
                 Create a landlord account
               </Link>
             ) : (
               <Link
-                href="/provider/onboarding?next=/list-property/start"
+                href="/provider/onboarding?next=/provider/properties/new"
                 className="rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white"
               >
                 Set up your landlord profile
@@ -52,7 +52,7 @@ export default function ProviderEntryContent({
 
             {isGuest ? (
               <Link
-                href="/login?next=/list-property/start"
+                href="/login?next=/provider/properties/new"
                 className="rounded-xl border border-[var(--border)] bg-white px-5 py-3 text-sm font-semibold text-[var(--forest)]"
               >
                 Already have an account? Sign in
@@ -91,8 +91,8 @@ export default function ProviderEntryContent({
                   Add property details
                 </p>
                 <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
-                  Add location, rooms, pricing, availability and amenities in
-                  your landlord workspace.
+                  Provide the hostel details. Room inventory and pricing are
+                  managed and approved by De Crown Agency.
                 </p>
               </div>
             </li>
@@ -103,11 +103,11 @@ export default function ProviderEntryContent({
               </span>
               <div>
                 <p className="font-bold text-[var(--forest)]">
-                  Platform review
+                  De Crown Agency review
                 </p>
                 <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
-                  Submitted listings remain private until an admin approves
-                  and publishes them.
+                  Submitted hostels remain private until an authorized agency
+                  administrator approves and publishes them.
                 </p>
               </div>
             </li>

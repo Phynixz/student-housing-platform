@@ -29,6 +29,10 @@ export interface AdminSupportRequest {
   created_at: string;
 }
 
+export type AdminSupportQueue =
+  | { status: "available"; requests: AdminSupportRequest[] }
+  | { status: "unavailable"; reason: "missing_live_table" };
+
 export interface PendingProviderVerification {
   id: string;
   display_name: string | null;
@@ -82,12 +86,25 @@ export async function getAdminPropertyReports() {
   );
 }
 
-export async function getAdminSupportRequests() {
+export async function getAdminSupportRequests(): Promise<AdminSupportQueue> {
   await requireAdmin();
 
-  return supabaseSecretRest<AdminSupportRequest[]>(
-    "support_requests?status=in.(open,in_progress)&select=id,contact_email,category,subject,message,status,created_at&order=created_at.asc",
-  );
+  try {
+    const requests = await supabaseSecretRest<AdminSupportRequest[]>(
+      "support_requests?status=in.(open,in_progress)&select=id,contact_email,category,subject,message,status,created_at&order=created_at.asc",
+    );
+
+    return { status: "available", requests };
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      /"code"\s*:\s*"PGRST205"/.test(error.message)
+    ) {
+      return { status: "unavailable", reason: "missing_live_table" };
+    }
+
+    throw error;
+  }
 }
 
 export async function getPendingProviderVerifications() {

@@ -115,7 +115,7 @@ async function getEditableProperty(propertyId: string, providerId: string) {
 }
 
 export async function POST(request: Request) {
-  const [{ user, provider }, accessToken] = await Promise.all([
+  const [{ user, profile, provider }, accessToken] = await Promise.all([
     getCurrentProvider(),
     getAccessToken(),
   ]);
@@ -127,9 +127,12 @@ export async function POST(request: Request) {
     );
   }
 
-  if (provider.provider_type === "agent") {
+  if (
+    profile?.role !== "provider" ||
+    !["landlord", "property_manager"].includes(provider.provider_type)
+  ) {
     return NextResponse.json(
-      { error: "Assigned agents cannot change property photos." },
+      { error: "Only landlords can manage photos for their own hostels." },
       { status: 403 },
     );
   }
@@ -279,7 +282,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const [{ user, provider }, accessToken] = await Promise.all([
+  const [{ user, profile, provider }, accessToken] = await Promise.all([
     getCurrentProvider(),
     getAccessToken(),
   ]);
@@ -288,9 +291,12 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
 
-  if (provider.provider_type === "agent") {
+  if (
+    profile?.role !== "provider" ||
+    !["landlord", "property_manager"].includes(provider.provider_type)
+  ) {
     return NextResponse.json(
-      { error: "Assigned agents cannot change property photos." },
+      { error: "Only landlords can manage photos for their own hostels." },
       { status: 403 },
     );
   }
@@ -355,15 +361,18 @@ export async function DELETE(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const { user, provider } = await getCurrentProvider();
+  const { user, profile, provider } = await getCurrentProvider();
 
   if (!user || !provider) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
 
-  if (provider.provider_type === "agent") {
+  if (
+    profile?.role !== "provider" ||
+    !["landlord", "property_manager"].includes(provider.provider_type)
+  ) {
     return NextResponse.json(
-      { error: "Assigned agents cannot change property photos." },
+      { error: "Only landlords can manage photos for their own hostels." },
       { status: 403 },
     );
   }
@@ -383,7 +392,7 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const property = await getOwnedProperty(propertyId, provider.id);
+  const property = await getEditableProperty(propertyId, provider.id);
 
   if (!property) {
     return NextResponse.json(

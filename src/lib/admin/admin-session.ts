@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 
 import { normalizeEmail } from "@/lib/auth/email-validation";
 
@@ -97,6 +98,7 @@ export async function getAdminSession() {
     return null;
   }
 
+  await connection();
   const expiresAt = Number(expiresAtText);
   const now = Math.floor(Date.now() / 1000);
 

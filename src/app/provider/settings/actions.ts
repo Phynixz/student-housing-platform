@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { getCurrentProvider } from "@/lib/data/providers";
+import { requireLandlord } from "@/lib/data/landlord-auth";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 
 function settingsMessage(message: string) {
@@ -15,15 +15,7 @@ function settingsError(message: string) {
 }
 
 export async function updateProviderProfile(formData: FormData) {
-  const { user, provider } = await getCurrentProvider();
-
-  if (!user) {
-    redirect("/login?next=/provider/settings");
-  }
-
-  if (!provider) {
-    redirect("/provider/onboarding?next=/provider/settings");
-  }
+  const { user } = await requireLandlord();
 
   const fullName = String(formData.get("fullName") ?? "").trim();
   const phone = String(formData.get("phone") ?? "").trim();

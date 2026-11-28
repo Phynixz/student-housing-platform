@@ -2,148 +2,59 @@
 
 import { redirect } from "next/navigation";
 
-import { getCurrentProvider } from "@/lib/data/providers";
+import { requireLandlord } from "@/lib/data/landlord-auth";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 
-interface SubmittableProperty {
-  id: string;
-  description: string;
-  property_images: Array<{ id: string }>;
-  room_types: Array<{
-    id: string;
-    name: string;
-    annual_rent: number;
-    capacity: number;
-    total_count: number;
-    available_count: number;
-    property_fees: Array<{ id: string; label: string; amount: number }>;
-  }>;
-}
-
-function workspaceMessage(message: string) {
-  return `/list-property?message=${encodeURIComponent(message)}`;
-}
-
-function propertyEditMessage(propertyId: string, message: string) {
-  return `/provider/properties/${encodeURIComponent(
-    propertyId,
-  )}/edit?message=${encodeURIComponent(message)}`;
+function propertyMessage(propertyId: string, message: string) {
+  return `/provider/properties/${encodeURIComponent(propertyId)}?message=${encodeURIComponent(message)}`;
 }
 
 export async function submitPropertyForReview(formData: FormData) {
-  const { user, provider } = await getCurrentProvider();
-
-  if (!user) {
-    redirect("/login?next=/list-property");
-  }
-
-  if (!provider) {
-    redirect("/provider/onboarding");
-  }
-
-  if (provider.provider_type === "agent") {
-    redirect(
-      workspaceMessage("Only the property owner can submit a listing for review."),
-    );
-  }
-
+  const { provider } = await requireLandlord();
   const propertyId = String(formData.get("propertyId") ?? "").trim();
 
   if (!propertyId) {
-    redirect(workspaceMessage("Property could not be submitted."));
+    redirect("/provider/properties?error=Property+could+not+be+submitted.");
   }
 
-  let property: SubmittableProperty | null = null;
+  const submissionFilter =
+    `id=eq.${encodeURIComponent(propertyId)}` +
+    `&provider_id=eq.${encodeURIComponent(provider.id)}` +
+    "&publication_status=in.(draft,rejected)";
+
+  let draft: Array<{ id: string; description: string }> = [];
 
   try {
-    const rows = await supabaseAuthenticatedRest<SubmittableProperty[]>(
-      `properties?id=eq.${encodeURIComponent(
-        propertyId,
-      )}&provider_id=eq.${encodeURIComponent(
-        provider.id,
-      )}&select=id,description,property_images(id),room_types(id,name,annual_rent,capacity,total_count,available_count,property_fees(id,label,amount))&limit=1`,
-    );
-
-    property = rows[0] ?? null;
+    draft = await supabaseAuthenticatedRest<
+      Array<{ id: string; description: string }>
+    >(`properties?${submissionFilter}&select=id,description&limit=1`);
   } catch {
-    redirect(workspaceMessage("Property could not be submitted."));
+    redirect(propertyMessage(propertyId, "The hostel could not be submitted. Please try again."));
   }
 
-  if (!property) {
-    redirect(workspaceMessage("Property could not be submitted."));
-  }
-
-  if (property.description.trim().length < 20) {
+  if (!draft[0]) {
     redirect(
-      propertyEditMessage(
-        property.id,
-        "Write a property description of at least 20 characters before submitting.",
+      propertyMessage(
+        propertyId,
+        "Only a draft or returned hostel you own can be submitted for agency review.",
       ),
     );
   }
 
-  if (property.room_types.length === 0) {
+  if (draft[0].description.trim().length < 20) {
     redirect(
-      propertyEditMessage(
-        property.id,
-        "Add at least one room type before submitting for review.",
+      propertyMessage(
+        propertyId,
+        "Add a property description of at least 20 characters before submitting.",
       ),
     );
   }
 
-  const invalidRoom = property.room_types.find(
-    (room) =>
-      Number(room.annual_rent) <= 0 ||
-      room.capacity < 1 ||
-      room.total_count < 1 ||
-      room.available_count < 0 ||
-      room.available_count > room.total_count,
-  );
-
-  if (invalidRoom) {
-    redirect(
-      propertyEditMessage(
-        property.id,
-        `Fix the rent, capacity or availability for "${invalidRoom.name}" before submitting.`,
-      ),
-    );
-  }
-
-  const invalidFee = property.room_types
-    .flatMap((room) =>
-      room.property_fees.map((fee) => ({ room: room.name, fee })),
-    )
-    .find(
-      ({ fee }) =>
-        !fee.label.trim() || Number(fee.amount) < 0,
-    );
-
-  if (invalidFee) {
-    redirect(
-      propertyEditMessage(
-        property.id,
-        `Fix the "${invalidFee.fee.label || "unnamed"}" fee for "${invalidFee.room}" before submitting.`,
-      ),
-    );
-  }
-
-  if (property.property_images.length === 0) {
-    redirect(
-      `/provider/properties/${encodeURIComponent(
-        property.id,
-      )}/images?message=${encodeURIComponent(
-        "Add at least one real property photo before submitting for review.",
-      )}`,
-    );
-  }
-
-  let destination = "";
+  let updated: Array<{ id: string }> = [];
 
   try {
-    const rows = await supabaseAuthenticatedRest<Array<{ id: string }>>(
-      `properties?id=eq.${encodeURIComponent(
-        propertyId,
-      )}&provider_id=eq.${encodeURIComponent(provider.id)}&select=id`,
+    updated = await supabaseAuthenticatedRest<Array<{ id: string }>>(
+      `properties?${submissionFilter}&select=id`,
       {
         method: "PATCH",
         prefer: "return=representation",
@@ -153,17 +64,28 @@ export async function submitPropertyForReview(formData: FormData) {
         }),
       },
     );
-
-    if (rows.length === 0) {
-      destination = workspaceMessage("Property could not be submitted.");
-    }
   } catch {
-    destination = workspaceMessage("Property could not be submitted.");
+    redirect(
+      propertyMessage(
+        propertyId,
+        "The hostel could not be submitted for review. Please try again.",
+      ),
+    );
   }
 
-  if (destination) {
-    redirect(destination);
+  if (updated.length === 0) {
+    redirect(
+      propertyMessage(
+        propertyId,
+        "The hostel is no longer available for submission.",
+      ),
+    );
   }
 
-  redirect(workspaceMessage("Property submitted for review."));
+  redirect(
+    propertyMessage(
+      propertyId,
+      "Hostel submitted to De Crown Agency for review.",
+    ),
+  );
 }

@@ -4,16 +4,7 @@ import ListPropertyContent from "@/components/provider/ListPropertyContent";
 import SiteFooter from "@/components/layout/SiteFooter";
 import SiteHeader from "@/components/layout/SiteHeader";
 
-interface ListPropertyPageProps {
-  searchParams: Promise<{
-    message?: string;
-    inspection?: string;
-  }>;
-}
-
-export default function ListPropertyPage({
-  searchParams,
-}: ListPropertyPageProps) {
+export default function ListPropertyPage() {
   return (
     <>
       <SiteHeader />
@@ -41,7 +32,7 @@ export default function ListPropertyPage({
             </div>
           }
         >
-          <ListPropertyContent searchParams={searchParams} />
+          <ListPropertyContent />
         </Suspense>
       </main>
       <SiteFooter />

@@ -8,8 +8,8 @@ import EmptyState from "@/components/portal/EmptyState";
 import OccupancyBar from "@/components/portal/OccupancyBar";
 import PageHeader from "@/components/portal/PageHeader";
 import PortalLoading from "@/components/portal/PortalLoading";
-import PropertySwitcher from "@/components/portal/PropertySwitcher";
 import ReadOnlyNotice from "@/components/portal/ReadOnlyNotice";
+import PropertySwitcher from "@/components/portal/PropertySwitcher";
 import SectionCard from "@/components/portal/SectionCard";
 import StatCard from "@/components/portal/StatCard";
 import { requireLandlord } from "@/lib/data/landlord-auth";
@@ -83,20 +83,26 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
 
       <ReadOnlyNotice />
       <DataWarning warnings={workspace.warnings} />
+      {metrics.propertyCount > 0 ? (
+        <ReadOnlyNotice>
+          Occupancy and availability figures are based on legacy room-type
+          aggregates, not agency-verified physical-room records.
+        </ReadOnlyNotice>
+      ) : null}
 
       {metrics.propertyCount === 0 ? (
         <EmptyState
           title="Your portfolio is empty"
-          description="Add your first property so De Crown can review it, publish it to students, and start recording occupancy, revenue and agency activity here."
+          description="Register your hostel for De Crown Agency review. The agency manages room inventory, availability and operations."
           action={
             <Link
               href="/provider/properties/new"
               className="inline-flex rounded-xl bg-[var(--portal-navy)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--portal-blue)]"
             >
-              Add your first property
+              Register a hostel
             </Link>
           }
-          footnote="Listing setup stays with you. Applications, allocation, tenancies, rent collection and maintenance stay with De Crown."
+          footnote="Landlords can monitor their own properties. Room registration, pricing approval, allocation, payments and maintenance operations stay with De Crown Agency."
         />
       ) : (
         <>

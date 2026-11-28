@@ -1,4 +1,10 @@
-export default function ReadOnlyNotice() {
+import type { ReactNode } from "react";
+
+export default function ReadOnlyNotice({
+  children,
+}: {
+  children?: ReactNode;
+}) {
   return (
     <div className="flex items-start gap-3 rounded-2xl border border-[var(--portal-line)] bg-[var(--portal-sand)]/70 px-4 py-3.5">
       <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-[var(--portal-navy)]">
@@ -20,9 +26,8 @@ export default function ReadOnlyNotice() {
         <span className="font-semibold text-[var(--portal-ink)]">
           Read-only monitoring.
         </span>{" "}
-        De Crown Agency manages applications, allocation, tenancies, rent
-        collection, maintenance and inspections. You can review the records on
-        this portal but cannot change them.
+        {children ??
+          "De Crown Agency manages applications, allocation, tenancies, rent collection, maintenance and inspections. You can review the records on this portal but cannot change them."}
       </p>
     </div>
   );

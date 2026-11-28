@@ -78,7 +78,7 @@ async function PerformanceContent({ searchParams }: PerformancePageProps) {
               href="/provider/properties/new"
               className="inline-flex rounded-xl bg-[var(--portal-navy)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--portal-blue)]"
             >
-              Add a property
+              Register a hostel
             </Link>
           }
         />

@@ -7,8 +7,8 @@ import { getCurrentProvider } from "@/lib/data/providers";
 /**
  * Server-side guard for every landlord portal screen.
  *
- * Landlords and property managers monitor their own portfolio. Agents operate
- * assigned listings and are sent back to the listing workspace instead.
+ * Landlords and property managers use the same property-scoped oversight
+ * portal. Marketplace agents are not agency staff and have no landlord access.
  */
 export async function requireLandlord() {
   const { user, profile, provider } = await getCurrentProvider();
@@ -21,9 +21,17 @@ export async function requireLandlord() {
     redirect("/provider/onboarding?next=/provider");
   }
 
-  if (provider.provider_type === "agent") {
-    redirect("/list-property");
+  if (
+    profile?.role !== "provider" ||
+    !["landlord", "property_manager"].includes(provider.provider_type)
+  ) {
+    redirect("/");
   }
 
   return { user, profile, provider };
+}
+
+export async function rejectLandlordOperation(message: string): Promise<never> {
+  await requireLandlord();
+  redirect(`/provider/properties?error=${encodeURIComponent(message)}`);
 }

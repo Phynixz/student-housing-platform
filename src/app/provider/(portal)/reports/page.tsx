@@ -94,13 +94,13 @@ async function ReportsContent({ searchParams }: ReportsPageProps) {
       {metrics.propertyCount === 0 ? (
         <EmptyState
           title="No reports available yet"
-          description="Reports are generated from your properties, room availability and verified payments. Add a property to get started."
+          description="Reports become available as De Crown Agency manages your properties. Register a hostel to begin."
           action={
             <Link
               href="/provider/properties/new"
               className="inline-flex rounded-xl bg-[var(--portal-navy)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--portal-blue)]"
             >
-              Add a property
+              Register a hostel
             </Link>
           }
         />

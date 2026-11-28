@@ -3,9 +3,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { updateProviderProfile } from "@/app/provider/settings/actions";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
 import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
+import PortalLoading from "@/components/portal/PortalLoading";
 import { getProviderSettings } from "@/lib/data/provider-settings";
 
 interface ProviderSettingsPageProps {
@@ -34,7 +33,7 @@ async function ProviderSettingsContent({
   return (
     <div className="mx-auto max-w-4xl px-5 py-12 lg:px-8 lg:py-16">
       <Link
-        href="/list-property"
+        href="/provider"
         className="text-sm font-semibold text-[var(--emerald)]"
       >
         ← Back to provider workspace
@@ -42,7 +41,7 @@ async function ProviderSettingsContent({
 
       <div className="mt-6">
         <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
-          Provider settings
+          Landlord settings
         </p>
         <h1 className="mt-3 text-4xl font-bold tracking-tight text-[var(--forest)]">
           Account and payout details
@@ -195,7 +194,7 @@ async function ProviderSettingsContent({
 
       <div className="mt-8 flex flex-wrap gap-3">
         <Link
-          href="/list-property"
+          href="/provider"
           className="rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white"
         >
           Back to workspace
@@ -207,21 +206,8 @@ async function ProviderSettingsContent({
 
 export default function ProviderSettingsPage(props: ProviderSettingsPageProps) {
   return (
-    <>
-      <SiteHeader />
-      <main className="min-h-[70vh] bg-[var(--paper)]">
-        <Suspense
-          fallback={
-            <div className="mx-auto max-w-4xl px-5 py-16 lg:px-8">
-              <div className="h-12 max-w-xl animate-pulse rounded-2xl bg-[var(--cream)]" />
-              <div className="mt-8 h-72 animate-pulse rounded-3xl bg-white" />
-            </div>
-          }
-        >
-          <ProviderSettingsContent {...props} />
-        </Suspense>
-      </main>
-      <SiteFooter />
-    </>
+    <Suspense fallback={<PortalLoading />}>
+      <ProviderSettingsContent {...props} />
+    </Suspense>
   );
 }
