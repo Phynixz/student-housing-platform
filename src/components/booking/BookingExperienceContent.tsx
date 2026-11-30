@@ -8,7 +8,9 @@ import {
   getOpenAcademicSessionOptions,
   type OpenAcademicSession,
 } from "@/lib/data/academic-session-options";
+import { getCurrentAccount } from "@/lib/data/account";
 import { getPublishedProperties } from "@/lib/data/public-properties";
+import { getAnnualAccommodationCost } from "@/lib/pricing/annual-accommodation-cost";
 import { getUniversities, type University } from "@/lib/data/universities";
 import type { StudentProperty, StudentPropertyRoomType } from "@/types/property";
 
@@ -30,6 +32,12 @@ interface BookingSearchParams {
 
 interface BookingExperienceContentProps {
   searchParams: Promise<BookingSearchParams>;
+}
+
+interface StudentBookingProfile {
+  isStudent: boolean;
+  universityId: string | null;
+  universityName: string | null;
 }
 
 const steps: Array<{ id: BookingStep; label: string }> = [
@@ -76,21 +84,6 @@ function formatSessionDate(value: string) {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${value}T00:00:00Z`));
-}
-
-function requiredAdditionalFees(room: StudentPropertyRoomType) {
-  return room.fees.slice(1).filter((fee) => fee.required);
-}
-
-function optionalAdditionalFees(room: StudentPropertyRoomType) {
-  return room.fees.slice(1).filter((fee) => !fee.required);
-}
-
-function totalAnnualAmount(room: StudentPropertyRoomType) {
-  return (
-    room.annualRent +
-    requiredAdditionalFees(room).reduce((total, fee) => total + fee.amount, 0)
-  );
 }
 
 function ProgressIndicator({
@@ -212,6 +205,46 @@ function Notice({
   );
 }
 
+function InstitutionCompatibilityNotice({
+  property,
+  studentProfile,
+}: {
+  property: StudentProperty;
+  studentProfile: StudentBookingProfile;
+}) {
+  if (!studentProfile.isStudent || !property.universityId) {
+    return null;
+  }
+
+  if (
+    studentProfile.universityId &&
+    studentProfile.universityId === property.universityId
+  ) {
+    return null;
+  }
+
+  return (
+    <div className="mt-4">
+      <Notice tone="warning">
+        <p>
+          {studentProfile.universityId
+            ? `Your student profile lists ${studentProfile.universityName ?? "a different institution"}, but this property is listed under ${property.university}.`
+            : `Your student profile does not have an institution saved. This property is listed under ${property.university}.`}{" "}
+          The booking setup requires your profile institution and the property
+          institution to match. Update your profile or choose a home at your
+          institution. This review does not create a booking or payment.
+        </p>
+        <Link
+          href="/account#profile"
+          className="mt-1 inline-flex font-semibold text-[var(--forest)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+        >
+          Update student profile
+        </Link>
+      </Notice>
+    </div>
+  );
+}
+
 function SelectionContext({
   university,
   session,
@@ -288,12 +321,18 @@ function SelectionContext({
 function UniversityStep({
   universities,
   selectedUniversity,
+  property,
+  selectedRoom,
+  studentProfile,
   propertyId,
   roomTypeId,
   error,
 }: {
   universities: University[];
   selectedUniversity: University | null;
+  property: StudentProperty | null;
+  selectedRoom: StudentPropertyRoomType | null;
+  studentProfile: StudentBookingProfile;
   propertyId: string;
   roomTypeId: string;
   error: string | null;
@@ -306,6 +345,16 @@ function UniversityStep({
     >
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="max-w-2xl">
+          {property ? (
+            <div className="mb-5">
+              <SelectedPropertySummary
+                property={property}
+                room={selectedRoom}
+                studentProfile={studentProfile}
+                eyebrow="From property details"
+              />
+            </div>
+          ) : null}
           {error ? (
             <div className="mb-5">
               <Notice tone="error">{error}</Notice>
@@ -314,8 +363,8 @@ function UniversityStep({
           {propertyId && selectedUniversity ? (
             <div className="mb-5">
               <Notice>
-                This journey started from a home near {selectedUniversity.name}.
-                You can choose a different institution below.
+                This home is listed under {selectedUniversity.name}. Choosing a
+                different institution will clear this home selection.
               </Notice>
             </div>
           ) : null}
@@ -382,6 +431,9 @@ function SessionStep({
   university,
   sessionOptions,
   selectedSession,
+  property,
+  selectedRoom,
+  studentProfile,
   propertyId,
   roomTypeId,
   error,
@@ -389,10 +441,19 @@ function SessionStep({
   university: University;
   sessionOptions: Awaited<ReturnType<typeof getOpenAcademicSessionOptions>>;
   selectedSession: OpenAcademicSession | null;
+  property: StudentProperty | null;
+  selectedRoom: StudentPropertyRoomType | null;
+  studentProfile: StudentBookingProfile;
   propertyId: string;
   roomTypeId: string;
   error: string | null;
 }) {
+  const nextStep: BookingStep =
+    propertyId && roomTypeId
+      ? "review"
+      : propertyId
+        ? "roomType"
+        : "accommodation";
   const accommodationHref = stepHref("accommodation", {
     universityId: university.id,
     propertyId,
@@ -414,6 +475,16 @@ function SessionStep({
     >
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="max-w-2xl">
+          {property ? (
+            <div className="mb-5">
+              <SelectedPropertySummary
+                property={property}
+                room={selectedRoom}
+                studentProfile={studentProfile}
+                eyebrow="Your selected home"
+              />
+            </div>
+          ) : null}
           {error ? (
             <div className="mb-5">
               <Notice tone="error">{error}</Notice>
@@ -422,7 +493,7 @@ function SessionStep({
           {sessionOptions.status === "available" &&
           sessionOptions.sessions.length > 0 ? (
             <form action="/book" method="get">
-              <input type="hidden" name="step" value="accommodation" />
+              <input type="hidden" name="step" value={nextStep} />
               <input
                 type="hidden"
                 name="universityId"
@@ -465,7 +536,11 @@ function SessionStep({
                 type="submit"
                 className="mt-6 inline-flex min-h-12 items-center justify-center rounded-xl bg-[var(--forest)] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[var(--emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
               >
-                Continue to homes
+                {nextStep === "review"
+                  ? "Continue to booking review"
+                  : nextStep === "roomType"
+                    ? "Continue to room types"
+                    : "Continue to homes"}
               </button>
             </form>
           ) : null}
@@ -586,6 +661,7 @@ function AccommodationStep({
   sessionUnavailable,
   selectedProperty,
   selectedRoom,
+  studentProfile,
   invalidSelection,
 }: {
   university: University;
@@ -594,6 +670,7 @@ function AccommodationStep({
   sessionUnavailable: boolean;
   selectedProperty: StudentProperty | null;
   selectedRoom: StudentPropertyRoomType | null;
+  studentProfile: StudentBookingProfile;
   invalidSelection: boolean;
 }) {
   return (
@@ -610,6 +687,16 @@ function AccommodationStep({
         propertyId={selectedProperty?.id}
         roomTypeId={selectedRoom?.id}
       />
+      {selectedProperty ? (
+        <div className="mb-6">
+          <SelectedPropertySummary
+            property={selectedProperty}
+            room={selectedRoom}
+            studentProfile={studentProfile}
+            eyebrow="Your current selection"
+          />
+        </div>
+      ) : null}
       <div className="mb-6">
         <p className="text-sm leading-6 text-[var(--muted)]">
           These homes are approved and published. Availability shown is listing
@@ -687,9 +774,13 @@ function AccommodationStep({
 
 function SelectedPropertySummary({
   property,
+  room,
+  studentProfile,
   eyebrow,
 }: {
   property: StudentProperty;
+  room: StudentPropertyRoomType | null;
+  studentProfile: StudentBookingProfile;
   eyebrow: string;
 }) {
   const coverImage = property.images[0];
@@ -722,12 +813,21 @@ function SelectedPropertySummary({
         <p className="mt-1 text-sm text-[var(--muted)]">
           {property.area} · {property.university}
         </p>
+        <p className="mt-2 text-sm font-medium text-[var(--forest)]">
+          {room
+            ? `Selected room type: ${room.name}`
+            : "Choose a room type to continue."}
+        </p>
         <Link
           href={`/properties/${property.slug}`}
           className="mt-4 inline-flex min-h-10 w-fit items-center text-sm font-semibold text-[var(--emerald)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
         >
           View full property details
         </Link>
+        <InstitutionCompatibilityNotice
+          property={property}
+          studentProfile={studentProfile}
+        />
       </div>
     </div>
   );
@@ -739,12 +839,14 @@ function PropertyStep({
   sessionUnavailable,
   property,
   selectedRoom,
+  studentProfile,
 }: {
   university: University;
   session: OpenAcademicSession | null;
   sessionUnavailable: boolean;
   property: StudentProperty;
   selectedRoom: StudentPropertyRoomType | null;
+  studentProfile: StudentBookingProfile;
 }) {
   const roomTypeCount = property.roomTypes.filter(
     (room) => room.availableRooms > 0,
@@ -776,7 +878,12 @@ function PropertyStep({
         propertyId={property.id}
         roomTypeId={selectedRoom?.id}
       />
-      <SelectedPropertySummary property={property} eyebrow="Selected home" />
+      <SelectedPropertySummary
+        property={property}
+        room={selectedRoom}
+        studentProfile={studentProfile}
+        eyebrow="Selected home"
+      />
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="border-l-2 border-[var(--gold)] pl-4">
@@ -821,6 +928,7 @@ function RoomTypeStep({
   sessionUnavailable,
   property,
   selectedRoom,
+  studentProfile,
   invalidRoomSelection,
 }: {
   university: University;
@@ -828,6 +936,7 @@ function RoomTypeStep({
   sessionUnavailable: boolean;
   property: StudentProperty;
   selectedRoom: StudentPropertyRoomType | null;
+  studentProfile: StudentBookingProfile;
   invalidRoomSelection: boolean;
 }) {
   const availableRoomTypes = property.roomTypes.filter(
@@ -854,7 +963,12 @@ function RoomTypeStep({
         propertyId={property.id}
         roomTypeId={selectedRoom?.id}
       />
-      <SelectedPropertySummary property={property} eyebrow="Your chosen home" />
+      <SelectedPropertySummary
+        property={property}
+        room={selectedRoom}
+        studentProfile={studentProfile}
+        eyebrow="Your chosen home"
+      />
 
       <div className="mb-5 mt-6 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm leading-6 text-[var(--muted)]">
@@ -885,7 +999,11 @@ function RoomTypeStep({
         </Notice>
       ) : (
         <form action="/book" method="get">
-          <input type="hidden" name="step" value="review" />
+          <input
+            type="hidden"
+            name="step"
+            value={session ? "review" : "session"}
+          />
           <input
             type="hidden"
             name="universityId"
@@ -902,12 +1020,8 @@ function RoomTypeStep({
             </legend>
             <div className="grid gap-3 lg:grid-cols-2">
               {availableRoomTypes.map((room) => {
-                const requiredFees = requiredAdditionalFees(room);
-                const optionalFees = optionalAdditionalFees(room);
-                const requiredFeeTotal = requiredFees.reduce(
-                  (total, fee) => total + fee.amount,
-                  0,
-                );
+                const { requiredFees, optionalFees, total } =
+                  getAnnualAccommodationCost(room);
 
                 return (
                   <label
@@ -957,9 +1071,7 @@ function RoomTypeStep({
                         <span className="mt-3 flex justify-between gap-3 border-t border-[var(--border)] pt-3 text-sm font-bold text-[var(--forest)]">
                           <span>Required annual total</span>
                           <span className="tabular-nums">
-                            {currencyFormatter.format(
-                              room.annualRent + requiredFeeTotal,
-                            )}
+                            {currencyFormatter.format(total)}
                           </span>
                         </span>
                       </span>
@@ -979,7 +1091,7 @@ function RoomTypeStep({
             type="submit"
             className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[var(--emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)] sm:w-auto"
           >
-            Review annual cost
+            {session ? "Review annual cost" : "Choose academic session"}
           </button>
         </form>
       )}
@@ -993,6 +1105,7 @@ function ReviewStep({
   sessionUnavailable,
   property,
   room,
+  studentProfile,
   missingSession,
 }: {
   university: University;
@@ -1000,6 +1113,7 @@ function ReviewStep({
   sessionUnavailable: boolean;
   property: StudentProperty;
   room: StudentPropertyRoomType;
+  studentProfile: StudentBookingProfile;
   missingSession: boolean;
 }) {
   const backHref = stepHref("roomType", {
@@ -1013,9 +1127,8 @@ function ReviewStep({
     propertyId: property.id,
     roomTypeId: room.id,
   });
-  const requiredFees = requiredAdditionalFees(room);
-  const optionalFees = optionalAdditionalFees(room);
-  const total = totalAnnualAmount(room);
+  const { requiredFees, optionalFees, total } =
+    getAnnualAccommodationCost(room);
   const coverImage = property.images[0];
 
   return (
@@ -1027,6 +1140,10 @@ function ReviewStep({
     >
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div>
+          <InstitutionCompatibilityNotice
+            property={property}
+            studentProfile={studentProfile}
+          />
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
             <p className="text-sm font-semibold text-[var(--forest)]">
               Booking summary
@@ -1196,7 +1313,7 @@ function ReviewStep({
             href={`/properties/${property.slug}`}
             className="mt-4 inline-flex text-sm font-semibold text-[var(--emerald)] underline-offset-4 hover:underline"
           >
-            View inspection options (optional)
+            Return to property details
           </Link>
         </aside>
       </div>
@@ -1211,15 +1328,25 @@ export default async function BookingExperienceContent({
   const requestedStep = isBookingStep(params.step)
     ? params.step
     : "institution";
-  const [universities, properties] = await Promise.all([
+  const [universities, properties, account] = await Promise.all([
     getUniversities(),
     getPublishedProperties(),
+    getCurrentAccount(),
   ]);
+  const studentProfile: StudentBookingProfile = {
+    isStudent: account.profile?.role === "student",
+    universityId: account.profile?.university_id ?? null,
+    universityName:
+      universities.find(
+        (item) => item.id === account.profile?.university_id,
+      )?.name ?? null,
+  };
   const propertyFromQuery = properties.find(
     (property) => property.id === params.propertyId,
   );
   const universityIdFromQuery =
     params.universityId ??
+    propertyFromQuery?.universityId ??
     universities.find(
       (university) =>
         university.name.toLowerCase() ===
@@ -1231,7 +1358,10 @@ export default async function BookingExperienceContent({
   const propertyMatchesUniversity =
     propertyFromQuery &&
     university &&
-    propertyFromQuery.university.toLowerCase() === university.name.toLowerCase();
+    (propertyFromQuery.universityId
+      ? propertyFromQuery.universityId === university.id
+      : propertyFromQuery.university.toLowerCase() ===
+        university.name.toLowerCase());
   const selectedProperty = propertyMatchesUniversity
     ? propertyFromQuery
     : null;
@@ -1255,6 +1385,9 @@ export default async function BookingExperienceContent({
         <UniversityStep
           universities={universities}
           selectedUniversity={selectedUniversity}
+          property={selectedProperty}
+          selectedRoom={selectedRoom}
+          studentProfile={studentProfile}
           propertyId={propertyId}
           roomTypeId={roomTypeId}
           error={
@@ -1299,6 +1432,9 @@ export default async function BookingExperienceContent({
         university={selectedUniversity}
         sessionOptions={sessionOptions!}
         selectedSession={selectedSession}
+        property={selectedProperty}
+        selectedRoom={selectedRoom}
+        studentProfile={studentProfile}
         propertyId={propertyId}
         roomTypeId={roomTypeId}
         error={
@@ -1312,8 +1448,10 @@ export default async function BookingExperienceContent({
 
   const institutionProperties = properties.filter(
     (property) =>
-      property.university.toLowerCase() ===
-      selectedUniversity.name.toLowerCase(),
+      property.universityId
+        ? property.universityId === selectedUniversity.id
+        : property.university.toLowerCase() ===
+          selectedUniversity.name.toLowerCase(),
   );
 
   if (requestedStep === "accommodation") {
@@ -1325,6 +1463,7 @@ export default async function BookingExperienceContent({
         sessionUnavailable={sessionUnavailable}
         selectedProperty={selectedProperty}
         selectedRoom={selectedRoom}
+        studentProfile={studentProfile}
         invalidSelection={invalidPreselection}
       />
     );
@@ -1340,6 +1479,7 @@ export default async function BookingExperienceContent({
           sessionUnavailable={sessionUnavailable}
           selectedProperty={null}
           selectedRoom={null}
+          studentProfile={studentProfile}
           invalidSelection={Boolean(params.propertyId)}
         />
       );
@@ -1352,6 +1492,7 @@ export default async function BookingExperienceContent({
         sessionUnavailable={sessionUnavailable}
         property={selectedProperty}
         selectedRoom={selectedRoom}
+        studentProfile={studentProfile}
       />
     );
   }
@@ -1366,6 +1507,7 @@ export default async function BookingExperienceContent({
           sessionUnavailable={sessionUnavailable}
           selectedProperty={null}
           selectedRoom={null}
+          studentProfile={studentProfile}
           invalidSelection={Boolean(params.propertyId)}
         />
       );
@@ -1378,6 +1520,7 @@ export default async function BookingExperienceContent({
         sessionUnavailable={sessionUnavailable}
         property={selectedProperty}
         selectedRoom={selectedRoom}
+        studentProfile={studentProfile}
         invalidRoomSelection={Boolean(params.roomTypeId) && !selectedRoom}
       />
     );
@@ -1392,6 +1535,7 @@ export default async function BookingExperienceContent({
         sessionUnavailable={sessionUnavailable}
         selectedProperty={null}
         selectedRoom={null}
+        studentProfile={studentProfile}
         invalidSelection={Boolean(params.propertyId)}
       />
     );
@@ -1405,6 +1549,7 @@ export default async function BookingExperienceContent({
         sessionUnavailable={reviewSessionUnavailable}
         property={selectedProperty}
         selectedRoom={null}
+        studentProfile={studentProfile}
         invalidRoomSelection={Boolean(params.roomTypeId)}
       />
     );
@@ -1417,6 +1562,7 @@ export default async function BookingExperienceContent({
       sessionUnavailable={sessionUnavailable}
       property={selectedProperty}
       room={selectedRoom}
+      studentProfile={studentProfile}
       missingSession={!selectedSession}
     />
   );

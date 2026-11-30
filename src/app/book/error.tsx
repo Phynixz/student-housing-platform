@@ -5,10 +5,10 @@ import Link from "next/link";
 
 interface BookingErrorProps {
   error: Error & { digest?: string };
-  retry: () => void;
+  reset: () => void;
 }
 
-export default function BookingError({ error, retry }: BookingErrorProps) {
+export default function BookingError({ error, reset }: BookingErrorProps) {
   useEffect(() => {
     console.error("Student booking review failed to load.", {
       digest: error.digest,
@@ -40,7 +40,7 @@ export default function BookingError({ error, retry }: BookingErrorProps) {
         <div className="mt-6 flex flex-wrap gap-3">
           <button
             type="button"
-            onClick={retry}
+            onClick={reset}
             className="min-h-11 rounded-xl bg-[var(--forest)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
           >
             Retry

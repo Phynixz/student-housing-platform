@@ -40,7 +40,8 @@ export default function TrustAndSafety() {
           </h2>
           <p className="mt-5 max-w-xl text-base leading-7 text-white/70">
             A listing is a starting point, not a guarantee. Review what is
-            provided, ask questions and visit before making a decision.
+            provided, ask questions, and request a visit if it would help.
+            Inspection is optional.
           </p>
         </div>
 

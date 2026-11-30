@@ -30,6 +30,7 @@ export interface StudentProperty {
   id: string;
   slug: string;
   name: string;
+  universityId?: string | null;
   university: string;
   area: string;
   /**

@@ -122,9 +122,10 @@ export default function InspectionRequestForm({
       </h2>
 
       <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
-        Choose a preferred date and provide the phone number the provider should
-        use to coordinate the inspection. You will be asked to sign in if you
-        are not already using a student account.
+        An inspection is optional and separate from booking. Choose a preferred
+        date and provide the phone number the provider should use to coordinate
+        a visit. You will be asked to sign in if you are not already using a
+        student account.
       </p>
 
       {state.status === "error" ? (
@@ -154,8 +155,8 @@ export default function InspectionRequestForm({
             ))}
           </select>
           <span className="mt-1.5 block text-xs text-[var(--muted)]">
-            Availability is updated by the provider. Confirm the room type is
-            still available before paying.
+            Availability is listing information and may change. An inspection
+            request does not reserve a room.
           </span>
         </label>
 

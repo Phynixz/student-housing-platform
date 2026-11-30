@@ -9,6 +9,7 @@ import SavePropertyButton from "@/components/property/SavePropertyButton";
 import { getAvailabilityFreshness } from "@/lib/availability";
 import { getCurrentAccount } from "@/lib/data/account";
 import { getPublishedPropertyBySlug } from "@/lib/data/public-properties";
+import { getAnnualAccommodationCost } from "@/lib/pricing/annual-accommodation-cost";
 import { isPropertySaved } from "@/lib/data/student-saved-properties";
 
 const currencyFormatter = new Intl.NumberFormat("en-NG", {
@@ -99,14 +100,13 @@ export default async function PropertyDetailsContent({
 
             <div className="rounded-3xl bg-[var(--forest)] p-6 text-white">
               <p className="text-sm font-semibold text-white/70">
-                {property.roomTypes.length > 1 ? "Room types from" : "Annual rent"}
+                Starting annual rent
               </p>
               <p className="mt-2 text-4xl font-bold">
                 {currencyFormatter.format(property.annualRent)}
               </p>
               <p className="mt-3 text-sm text-white/65">
-                Review the full required-fee breakdown below before making any
-                payment decision.
+                Review each room type’s fees and required annual total below.
               </p>
 
               <div className="mt-6">
@@ -190,41 +190,109 @@ export default async function PropertyDetailsContent({
                     Room types
                   </p>
                   <ul className="mt-3 grid gap-2">
-                    {property.roomTypes.map((room) => (
-                      <li
-                        key={room.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--cream)] px-4 py-3"
-                      >
-                        <div>
-                          <p className="font-semibold capitalize text-[var(--forest)]">
-                            {room.name}
-                          </p>
-                          <p className="mt-0.5 text-xs text-[var(--muted)]">
-                            Sleeps {room.capacity} · {room.availableRooms} of{" "}
-                            {room.totalRooms} available
-                          </p>
-                        </div>
-                        <p className="font-bold text-[var(--forest)]">
-                          {currencyFormatter.format(room.annualRent)}
-                          <span className="text-xs font-medium text-[var(--muted)]">
-                            {" "}
-                            / year
-                          </span>
-                        </p>
-                        {room.availableRooms > 0 ? (
-                          <Link
-                            href={`/book?propertyId=${encodeURIComponent(property.id)}&roomTypeId=${encodeURIComponent(room.id)}`}
-                            className="w-full text-sm font-semibold text-[var(--emerald)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
-                          >
-                            Review this room type
-                          </Link>
-                        ) : (
-                          <p className="w-full text-xs text-[var(--muted)]">
-                            Not listed as available for selection
-                          </p>
-                        )}
-                      </li>
-                    ))}
+                    {property.roomTypes.map((room) => {
+                      const cost = getAnnualAccommodationCost(room);
+                      const bookingParams = new URLSearchParams({
+                        step: "roomType",
+                        propertyId: property.id,
+                        roomTypeId: room.id,
+                      });
+
+                      if (property.universityId) {
+                        bookingParams.set("universityId", property.universityId);
+                      }
+
+                      return (
+                        <li
+                          key={room.id}
+                          className="rounded-2xl bg-[var(--cream)] px-4 py-4"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <p className="font-semibold capitalize text-[var(--forest)]">
+                                {room.name}
+                              </p>
+                              <p className="mt-0.5 text-xs text-[var(--muted)]">
+                                Sleeps {room.capacity} · {room.availableRooms} of{" "}
+                                {room.totalRooms} listed available
+                              </p>
+                            </div>
+                            <p className="font-bold text-[var(--forest)]">
+                              {currencyFormatter.format(room.annualRent)}
+                              <span className="text-xs font-medium text-[var(--muted)]">
+                                {" "}
+                                annual rent
+                              </span>
+                            </p>
+                          </div>
+
+                          <div className="mt-4 border-t border-[var(--border)] pt-3">
+                            <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--muted)]">
+                              Annual cost breakdown
+                            </p>
+                            <dl className="mt-2 space-y-2 text-sm">
+                              <div className="flex justify-between gap-3">
+                                <dt className="text-[var(--muted)]">Annual rent</dt>
+                                <dd className="font-medium tabular-nums text-[var(--forest)]">
+                                  {currencyFormatter.format(room.annualRent)}
+                                </dd>
+                              </div>
+                              {cost.requiredFees.map((fee, index) => (
+                                <div
+                                  key={`${fee.label}-${fee.amount}-${index}`}
+                                  className="flex justify-between gap-3"
+                                >
+                                  <dt className="text-[var(--muted)]">
+                                    {fee.label} · required
+                                  </dt>
+                                  <dd className="font-medium tabular-nums text-[var(--forest)]">
+                                    {currencyFormatter.format(fee.amount)}
+                                  </dd>
+                                </div>
+                              ))}
+                              {cost.optionalFees.map((fee, index) => (
+                                <div
+                                  key={`${fee.label}-${fee.amount}-${index}`}
+                                  className="flex justify-between gap-3"
+                                >
+                                  <dt className="text-[var(--muted)]">
+                                    {fee.label} · optional
+                                  </dt>
+                                  <dd className="font-medium tabular-nums text-[var(--forest)]">
+                                    {currencyFormatter.format(fee.amount)}
+                                  </dd>
+                                </div>
+                              ))}
+                              <div className="flex justify-between gap-3 border-t border-[var(--border)] pt-2 font-bold text-[var(--forest)]">
+                                <dt>Required annual total</dt>
+                                <dd className="tabular-nums">
+                                  {currencyFormatter.format(cost.total)}
+                                </dd>
+                              </div>
+                            </dl>
+                            {cost.optionalFees.length > 0 ? (
+                              <p className="mt-2 text-xs leading-5 text-[var(--muted)]">
+                                Optional fees are shown separately and are not
+                                included in the required total.
+                              </p>
+                            ) : null}
+                          </div>
+
+                          {room.availableRooms > 0 ? (
+                            <Link
+                              href={`/book?${bookingParams.toString()}`}
+                              className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--forest)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
+                            >
+                              Review this room type
+                            </Link>
+                          ) : (
+                            <p className="mt-4 text-xs text-[var(--muted)]">
+                              Not listed as available for selection
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                   <p className="mt-3 text-xs leading-5 text-[var(--muted)]">
                     Reviewing a room type does not reserve a room. Inspection
@@ -368,8 +436,8 @@ export default async function PropertyDetailsContent({
               </div>
 
               <p className="mt-5 rounded-2xl bg-[var(--cream)] px-4 py-3 text-xs leading-5 text-[var(--muted)]">
-                Choose a room type when requesting an inspection. The final
-                amount depends on the room type you select.
+                Review a room type’s annual cost before continuing. Inspection
+                is optional and does not reserve accommodation.
               </p>
             </section>
 
@@ -385,9 +453,8 @@ export default async function PropertyDetailsContent({
               </h2>
 
               <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
-                Verification reflects the platform review status. Students
-                should still inspect accommodation and confirm payment details
-                before making a final decision.
+                Verification reflects the platform review status. Review the
+                property details and annual cost; an inspection is optional.
               </p>
             </section>
 

@@ -6,9 +6,12 @@ import SiteHeader from "@/components/layout/SiteHeader";
 
 interface ExplorePageProps {
   searchParams: Promise<{
+    university?: string;
+    area?: string;
     location?: string;
     budget?: string;
     roomType?: string;
+    sort?: string;
   }>;
 }
 

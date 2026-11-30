@@ -13,9 +13,9 @@ const steps = [
   },
   {
     number: "03",
-    title: "Request an inspection",
+    title: "Plan your academic year",
     description:
-      "When a place looks right, request a viewing and visit before making a decision.",
+      "Review a room type’s annual cost and session. An inspection is optional if you would like to visit.",
   },
 ];
 
@@ -34,7 +34,7 @@ export default function HowItWorks() {
             <h2 className="mt-4 max-w-xl font-serif text-4xl leading-[1.05] tracking-[-0.03em] text-[var(--forest)] sm:text-5xl">
               From first search
               <br />
-              to in-person visit.
+              to a clear choice.
             </h2>
           </div>
           <p className="max-w-xl leading-7 text-[var(--muted)] lg:justify-self-end">

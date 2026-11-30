@@ -7,7 +7,34 @@ import { getPublishedProperties } from "@/lib/data/public-properties";
 export default async function FeaturedProperties() {
   await connection();
 
-  const properties = (await getPublishedProperties()).slice(0, 3);
+  let properties;
+
+  try {
+    properties = (await getPublishedProperties()).slice(0, 3);
+  } catch (error) {
+    console.error("Homepage published properties could not load.", error);
+
+    return (
+      <section className="bg-[var(--paper)] py-20 sm:py-28">
+        <div className="mx-auto max-w-7xl px-5 lg:px-8">
+          <div role="alert" className="border-y border-[var(--border)] px-6 py-12">
+            <h2 className="font-serif text-2xl text-[var(--forest)] sm:text-3xl">
+              Published homes could not load.
+            </h2>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-[var(--muted)]">
+              Refresh the page to try again. No sample availability is shown.
+            </p>
+            <Link
+              href="/"
+              className="mt-5 inline-flex font-semibold text-[var(--emerald)] underline underline-offset-4"
+            >
+              Refresh homes
+            </Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="bg-[var(--paper)] py-20 sm:py-28">
@@ -43,11 +70,11 @@ export default async function FeaturedProperties() {
         ) : (
           <div className="mt-10 border-y border-[var(--border)] px-6 py-12 text-center">
             <h3 className="font-serif text-2xl text-[var(--forest)] sm:text-3xl">
-              No verified properties have been published yet.
+              No published homes are available right now.
             </h3>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-[var(--muted)]">
-              Approved listings will appear here as soon as they pass review.
-              In the meantime, browse the full marketplace or check back soon.
+              This section uses current published listings. Check back when
+              more homes are available.
             </p>
             <Link
               href="/explore"

@@ -18,6 +18,7 @@ interface PublicPropertyRow {
   distance_label: string | null;
   verification_status: "verified";
   universities: {
+    id: string;
     name: string;
   } | null;
   room_types: Array<{
@@ -119,6 +120,7 @@ function mapProperty(row: PublicPropertyRow): StudentProperty | null {
     id: row.id,
     slug: row.slug,
     name: row.name,
+    universityId: row.universities?.id ?? null,
     university: row.universities?.name ?? "University not specified",
     area: row.area,
     roomType:
@@ -148,7 +150,7 @@ function mapProperty(row: PublicPropertyRow): StudentProperty | null {
 }
 
 const PUBLIC_PROPERTY_SELECT =
-  "id,slug,name,area,description,distance_label,verification_status,universities(name),room_types(id,name,annual_rent,capacity,total_count,available_count,availability_updated_at,property_fees(label,amount,required)),property_images(id,storage_path,alt_text,sort_order),property_amenities(amenities(name))";
+  "id,slug,name,area,description,distance_label,verification_status,universities(id,name),room_types(id,name,annual_rent,capacity,total_count,available_count,availability_updated_at,property_fees(label,amount,required)),property_images(id,storage_path,alt_text,sort_order),property_amenities(amenities(name))";
 
 export async function getPublishedProperties() {
   const rows = await supabasePublicRest<PublicPropertyRow[]>(

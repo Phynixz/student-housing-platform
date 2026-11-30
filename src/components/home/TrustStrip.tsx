@@ -12,8 +12,8 @@ const trustItems = [
     detail: "A verified label follows a defined review process",
   },
   {
-    title: "Inspection first",
-    detail: "Visit the room before you make a decision",
+    title: "Optional inspection",
+    detail: "Request a visit if seeing the home would help you decide",
   },
 ];
 
