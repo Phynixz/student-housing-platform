@@ -30,6 +30,18 @@ export interface PropertyDetailReviewEvent {
   created_at: string;
 }
 
+export interface LandlordPropertyDetailReviewEvent {
+  id: string;
+  submission_id: string;
+  decision: PropertyDetailReviewDecision;
+  notes: string | null;
+  created_at: string;
+}
+
+export type LandlordPropertyDetailReviewHistoryResult =
+  | { status: "available"; events: LandlordPropertyDetailReviewEvent[] }
+  | { status: "unavailable" };
+
 export interface PropertyDetailFeeProposal {
   label: string;
   amount: number;
@@ -76,6 +88,18 @@ export type PropertyDetailsSubmissionsResult =
   | { status: "available"; submissions: PropertyDetailSubmission[] }
   | { status: "unavailable" };
 
+export interface LatestPropertyDetailsStatus {
+  property_id: string;
+  status: PropertyDetailsStatus;
+  feedback: string | null;
+  submitted_at: string | null;
+  updated_at: string;
+}
+
+export type LatestPropertyDetailsStatusResult =
+  | { status: "available"; submissions: LatestPropertyDetailsStatus[] }
+  | { status: "unavailable" };
+
 export type AdminPropertyDetailSubmissionsResult =
   | {
       status: "available";
@@ -102,6 +126,89 @@ export async function getPropertyDetailsSubmissions(
     );
 
     return { status: "available", submissions };
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      /"code"\s*:\s*"PGRST205"/.test(error.message)
+    ) {
+      return { status: "unavailable" };
+    }
+
+    throw error;
+  }
+}
+
+export async function getLandlordPropertyDetailReviewHistory(
+  propertyId: string,
+): Promise<LandlordPropertyDetailReviewHistoryResult> {
+  try {
+    const events =
+      await supabaseAuthenticatedRest<LandlordPropertyDetailReviewEvent[]>(
+        "rpc/get_landlord_property_detail_review_history",
+        {
+          method: "POST",
+          body: JSON.stringify({ p_property_id: propertyId }),
+        },
+      );
+
+    return { status: "available", events };
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      /"code"\s*:\s*"PGRST20[23]"/.test(error.message)
+    ) {
+      return { status: "unavailable" };
+    }
+
+    throw error;
+  }
+}
+
+export async function getOwnedPropertyDetailSubmission(
+  propertyId: string,
+  providerId: string,
+  submissionId: string,
+) {
+  const rows = await supabaseAuthenticatedRest<PropertyDetailSubmission[]>(
+    `property_detail_submissions?id=eq.${encodeURIComponent(
+      submissionId,
+    )}&property_id=eq.${encodeURIComponent(
+      propertyId,
+    )}&provider_id=eq.${encodeURIComponent(
+      providerId,
+    )}&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,proposed_room_type_name,proposed_annual_rent,proposed_required_fees,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at&limit=1`,
+  );
+
+  return rows[0] ?? null;
+}
+
+export async function getLatestPropertyDetailsStatuses(
+  propertyIds: string[],
+  providerId: string,
+): Promise<LatestPropertyDetailsStatusResult> {
+  if (propertyIds.length === 0) {
+    return { status: "available", submissions: [] };
+  }
+
+  try {
+    const submissions = await supabaseAuthenticatedRest<
+      LatestPropertyDetailsStatus[]
+    >(
+      `property_detail_submissions?provider_id=eq.${encodeURIComponent(
+        providerId,
+      )}&property_id=in.(${propertyIds
+        .map((propertyId) => encodeURIComponent(propertyId))
+        .join(",")})&select=property_id,status,feedback,submitted_at,updated_at&order=updated_at.desc`,
+    );
+    const latestByProperty = new Map<string, LatestPropertyDetailsStatus>();
+
+    for (const submission of submissions) {
+      if (!latestByProperty.has(submission.property_id)) {
+        latestByProperty.set(submission.property_id, submission);
+      }
+    }
+
+    return { status: "available", submissions: [...latestByProperty.values()] };
   } catch (error) {
     if (
       error instanceof Error &&

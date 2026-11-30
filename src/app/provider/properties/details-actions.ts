@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import type { FormActionState } from "@/components/provider/ActionStateForm";
 import { requireLandlord } from "@/lib/data/landlord-auth";
 import { getEditablePropertyDetailSubmission } from "@/lib/data/property-details";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
@@ -34,18 +35,21 @@ function valuesFrom(formData: FormData) {
   };
 }
 
-export async function savePropertyDetails(formData: FormData) {
+export async function savePropertyDetails(
+  _previousState: FormActionState,
+  formData: FormData,
+): Promise<FormActionState> {
   const { provider } = await requireLandlord();
   const propertyId = String(formData.get("propertyId") ?? "").trim();
   const submissionId = String(formData.get("submissionId") ?? "").trim();
   const intent = String(formData.get("intent") ?? "save");
 
   if (!uuidPattern.test(propertyId)) {
-    redirect("/provider/properties?error=Property+could+not+be+found.");
+    return { error: "Property could not be found. Refresh and try again." };
   }
 
   if (submissionId && !uuidPattern.test(submissionId)) {
-    redirect(detailsUrl(propertyId, "error", "This property details draft is invalid."));
+    return { error: "This property details draft is invalid." };
   }
 
   const values = valuesFrom(formData);
@@ -101,13 +105,10 @@ export async function savePropertyDetails(formData: FormData) {
         path.split("/").length !== 3,
     )
   ) {
-    redirect(
-      detailsUrl(
-        propertyId,
-        "error",
+    return {
+      error:
         "Check the field lengths, room proposal, required fees, and selected amenities before saving.",
-      ),
-    );
+    };
   }
 
   let photoPaths = submittedPhotoPaths;
@@ -123,36 +124,24 @@ export async function savePropertyDetails(formData: FormData) {
         submissionId,
       );
     } catch {
-      redirect(
-        detailsUrl(
-          propertyId,
-          "error",
-          "The saved property photos could not be loaded. Please try again.",
-        ),
-      );
+      return {
+        error: "The saved property photos could not be loaded. Please try again.",
+      };
     }
 
     if (!currentSubmission) {
-      redirect(
-        detailsUrl(
-          propertyId,
-          "error",
-          "This draft is no longer editable. Refresh the page and try again.",
-        ),
-      );
+      return {
+        error: "This draft is no longer editable. Refresh the page and try again.",
+      };
     }
 
     if (
       submittedPhotoPaths.length !== currentSubmission.photo_paths.length ||
       submittedPhotoPaths.some((path) => !currentSubmission?.photo_paths.includes(path))
     ) {
-      redirect(
-        detailsUrl(
-          propertyId,
-          "error",
-          "Refresh the page to include the latest photos before saving.",
-        ),
-      );
+      return {
+        error: "Refresh the page to include the latest photos before saving.",
+      };
     }
 
     photoPaths = currentSubmission.photo_paths;
@@ -182,13 +171,9 @@ export async function savePropertyDetails(formData: FormData) {
       },
     );
   } catch {
-    redirect(
-      detailsUrl(
-        propertyId,
-        "error",
-        "Property details could not be saved. Check your entries and try again.",
-      ),
-    );
+    return {
+      error: "Property details could not be saved. Check your entries and try again.",
+    };
   }
 
   if (intent === "submit") {
@@ -198,13 +183,9 @@ export async function savePropertyDetails(formData: FormData) {
         body: JSON.stringify({ p_submission_id: savedSubmissionId }),
       });
     } catch {
-      redirect(
-        detailsUrl(
-          propertyId,
-          "error",
-          "Your draft was saved, but it could not be submitted. Try again.",
-        ),
-      );
+      return {
+        error: "Your draft was saved, but it could not be submitted. Try again.",
+      };
     }
 
     redirect(

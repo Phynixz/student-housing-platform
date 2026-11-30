@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { savePropertyDetails } from "@/app/provider/properties/details-actions";
+import ActionStateForm from "@/components/provider/ActionStateForm";
 import AmenitySelector from "@/components/provider/AmenitySelector";
 import PropertyDetailPhotoManager from "@/components/provider/PropertyDetailPhotoManager";
 import RequiredFeeFields from "@/components/provider/RequiredFeeFields";
@@ -9,7 +10,10 @@ import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
 import PageHeader from "@/components/portal/PageHeader";
 import { requireLandlord } from "@/lib/data/landlord-auth";
 import { getEditableProviderProperty } from "@/lib/data/provider-properties";
-import { getPropertyDetailsSubmissions } from "@/lib/data/property-details";
+import {
+  getLandlordPropertyDetailReviewHistory,
+  getPropertyDetailsSubmissions,
+} from "@/lib/data/property-details";
 import { getAmenities } from "@/lib/data/amenities";
 
 interface PropertyDetailsPageProps {
@@ -54,6 +58,8 @@ export default async function PropertyDetailsPage({
     notFound();
   }
 
+  const reviewHistoryResult =
+    await getLandlordPropertyDetailReviewHistory(property.id);
   const submissions =
     submissionsResult.status === "available"
       ? submissionsResult.submissions
@@ -77,6 +83,9 @@ export default async function PropertyDetailsPage({
   const connectivityDetails = source?.connectivity_details ?? "";
   const selectedAmenityIds =
     source?.amenity_ids ?? property.property_amenities.map((item) => item.amenity_id);
+  const latestAmenityNames = amenities
+    .filter((amenity) => latest?.amenity_ids.includes(amenity.id))
+    .map((amenity) => amenity.name);
   const primaryRoomType = property.room_types[0];
   const proposedRoomTypeName =
     source?.proposed_room_type_name || primaryRoomType?.name || "";
@@ -141,13 +150,13 @@ export default async function PropertyDetailsPage({
           {latest ? (
             <section
               aria-label="Latest agency review"
-              className="grid gap-4 rounded-2xl border border-[var(--portal-line)] bg-white p-5 sm:grid-cols-[1fr_auto]"
+              className="grid gap-4 border-l-4 border-[var(--portal-orange)] bg-white py-4 pl-5 pr-4 sm:grid-cols-[1fr_auto] sm:items-start"
             >
               <div>
                 <p className="text-[0.65rem] font-bold uppercase tracking-[0.14em] text-[var(--portal-orange)]">
                   Latest submission
                 </p>
-                <h2 className="mt-1 font-serif text-xl font-semibold text-[var(--portal-navy)]">
+                <h2 className="mt-1 font-serif text-2xl font-semibold text-[var(--portal-navy)]">
                   {statusLabels[latest.status] ?? latest.status}
                 </h2>
                 {latest.feedback ? (
@@ -176,27 +185,64 @@ export default async function PropertyDetailsPage({
             </section>
           ) : null}
 
+          {latest && !activeDraft && latest.photo_paths.length > 0 ? (
+            <PropertyDetailPhotoManager
+              propertyId={property.id}
+              submissionId={latest.id}
+              initialPaths={latest.photo_paths}
+              existingPhotoCount={property.property_images.length}
+              readOnly
+            />
+          ) : null}
+
           {isPublishingPhotos ? (
             <section role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950">
               Your details are approved, but the photos are still being published.
               De Crown Agency must complete publication before you can start another submission.
             </section>
           ) : isPending ? (
-            <section className="rounded-2xl border border-[var(--portal-line)] bg-white p-5">
+            <section className="border-y border-[var(--portal-line)] py-5">
+              <h2 className="font-serif text-xl font-semibold text-[var(--portal-navy)]">
+                Submitted for review
+              </h2>
               <p className="text-sm leading-6 text-[var(--portal-muted)]">
                 You can make corrections after the agency requests changes.
                 Approved property details remain the public version while this
                 submission is under review.
               </p>
-              <dl className="mt-5 grid gap-4 sm:grid-cols-2">
+              <dl className="mt-5 grid gap-x-8 sm:grid-cols-2">
                 {[
                   ["Description", latest.description],
+                  [
+                    "Room type proposal",
+                    latest.proposed_room_type_name || "Not provided",
+                  ],
+                  [
+                    "Proposed annual rent",
+                    latest.proposed_annual_rent === null
+                      ? "Not provided"
+                      : `₦${Number(latest.proposed_annual_rent).toLocaleString("en-NG")}`,
+                  ],
+                  [
+                    "Required fees",
+                    latest.proposed_required_fees.length
+                      ? latest.proposed_required_fees
+                          .map((fee) => `${fee.label}: ₦${Number(fee.amount).toLocaleString("en-NG")}`)
+                          .join(" · ")
+                      : "None provided",
+                  ],
+                  [
+                    "Amenities",
+                    latestAmenityNames.length
+                      ? latestAmenityNames.join(", ")
+                      : "None selected",
+                  ],
                   ["Facilities", latest.facility_notes],
                   ["Security", latest.security_details],
                   ["Utilities", latest.utility_details],
                   ["Connectivity", latest.connectivity_details],
                 ].map(([label, value]) => (
-                  <div key={label} className="rounded-xl bg-[var(--portal-paper)] p-4">
+                  <div key={label} className="border-b border-[var(--portal-line)] py-3.5">
                     <dt className="text-xs font-bold uppercase tracking-wide text-[var(--portal-muted)]">
                       {label}
                     </dt>
@@ -208,7 +254,10 @@ export default async function PropertyDetailsPage({
               </dl>
             </section>
           ) : (
-            <form action={savePropertyDetails} className="space-y-5">
+            <ActionStateForm
+              action={savePropertyDetails}
+              className="space-y-8"
+            >
               <input type="hidden" name="propertyId" value={property.id} />
               {activeDraft ? (
                 <input
@@ -218,7 +267,7 @@ export default async function PropertyDetailsPage({
                 />
               ) : null}
 
-              <section className="rounded-2xl border border-[var(--portal-line)] bg-white p-5 sm:p-7">
+              <section className="border-y border-[var(--portal-line)] py-6">
                 <div className="flex flex-col gap-2 border-b border-[var(--portal-line)] pb-5 sm:flex-row sm:items-end sm:justify-between">
                   <div>
                     <p className="text-[0.65rem] font-bold uppercase tracking-[0.14em] text-[var(--portal-orange)]">
@@ -234,8 +283,8 @@ export default async function PropertyDetailsPage({
                 </div>
 
                 <div className="mt-6 grid gap-5">
-                  <section className="rounded-xl border border-[var(--portal-line)] bg-[var(--portal-paper)] p-4 sm:p-5">
-                    <h3 className="text-sm font-semibold text-[var(--portal-ink)]">
+                  <section className="border-y border-[var(--portal-line)] py-5">
+                    <h3 className="font-serif text-lg font-semibold text-[var(--portal-navy)]">
                       Room type and rent proposal
                     </h3>
                     <p className="mt-1 text-xs leading-5 text-[var(--portal-muted)]">
@@ -396,11 +445,52 @@ export default async function PropertyDetailsPage({
                   </ActionSubmitButton>
                 </div>
               </div>
-            </form>
+            </ActionStateForm>
           )}
 
+          {reviewHistoryResult.status === "unavailable" ? (
+            <p
+              role="status"
+              className="border-t border-[var(--portal-line)] pt-4 text-sm leading-6 text-[var(--portal-muted)]"
+            >
+              Detailed review history is not available until the landlord review
+              history database function is configured.
+            </p>
+          ) : reviewHistoryResult.events.length > 0 ? (
+            <section className="border-t border-[var(--portal-line)] pt-5">
+              <h2 className="font-serif text-xl font-semibold text-[var(--portal-navy)]">
+                Review decisions and feedback
+              </h2>
+              <ol className="mt-4 divide-y divide-[var(--portal-line)]">
+                {reviewHistoryResult.events.map((event) => (
+                  <li
+                    key={event.id}
+                    className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-[var(--portal-ink)]">
+                        {statusLabels[event.decision] ?? event.decision}
+                      </p>
+                      {event.notes ? (
+                        <p className="mt-1 whitespace-pre-line text-sm leading-6 text-[var(--portal-muted)]">
+                          {event.notes}
+                        </p>
+                      ) : null}
+                    </div>
+                    <time
+                      dateTime={event.created_at}
+                      className="shrink-0 text-xs text-[var(--portal-muted)]"
+                    >
+                      {new Date(event.created_at).toLocaleString("en-NG")}
+                    </time>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
           {submissions.length > 1 ? (
-            <section className="rounded-2xl border border-[var(--portal-line)] bg-white p-5">
+            <section className="border-t border-[var(--portal-line)] pt-5">
               <h2 className="font-serif text-xl font-semibold text-[var(--portal-navy)]">
                 Previous submissions
               </h2>
@@ -412,6 +502,11 @@ export default async function PropertyDetailsPage({
                   >
                     <span className="text-sm font-medium text-[var(--portal-ink)]">
                       {statusLabels[submission.status] ?? submission.status}
+                      {submission.feedback ? (
+                        <span className="mt-1 block whitespace-pre-line text-sm font-normal leading-5 text-[var(--portal-muted)]">
+                          Agency feedback: {submission.feedback}
+                        </span>
+                      ) : null}
                     </span>
                     <span className="text-xs text-[var(--portal-muted)]">
                       Updated {new Date(submission.updated_at).toLocaleDateString("en-NG")}

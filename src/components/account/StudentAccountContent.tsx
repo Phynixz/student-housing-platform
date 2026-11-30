@@ -334,6 +334,7 @@ export default async function StudentAccountContent({
                             fill
                             sizes="150px"
                             className="object-cover"
+                            unoptimized
                           />
                         ) : (
                           <div className="flex h-full min-h-36 items-center justify-center px-4 text-center text-xs font-semibold text-white/70">

@@ -75,6 +75,7 @@ Current examples:
 - login
 - signup
 - provider creation
+- landlord property submission and resubmission
 - sign out
 
 The browser submits a normal form, but sensitive Supabase calls and cookie writes happen on the server.
@@ -130,20 +131,18 @@ This means TypeScript can understand actual table shapes such as:
 
 This is stronger than manually guessing what the database looks like.
 
-## Temporary property data vs real backend data
+## Landlord property submissions
 
-Property cards/details still use the temporary demo array.
+The landlord workspace loads properties through the authenticated Supabase
+client and filters them by the current provider. Property-detail submissions
+store proposed room pricing, fees, amenities and review photos separately from
+the public property record.
 
-The backend is real, but the first real property has not been created yet.
-
-The next milestone replaces this gap through the provider workflow:
-
-provider account
-→ property draft
-→ room/pricing data
-→ review
-→ published property
-→ Explore
+Landlords can update property basics only while a listing is a draft or has
+been returned. Room inventory, availability, allocation, approval and photo
+publication remain controlled by De Crown Agency. Review photos stay in
+private storage and are served to the public only after the authorized review
+flow publishes the listing.
 
 ## Current mental model
 

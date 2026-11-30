@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import type { ReactNode } from "react";
 
 import ActivityFeed from "@/components/portal/ActivityFeed";
+import ActionStateForm from "@/components/provider/ActionStateForm";
 import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
 import DataWarning from "@/components/portal/DataWarning";
 import OccupancyBar from "@/components/portal/OccupancyBar";
@@ -13,7 +14,6 @@ import PageHeader from "@/components/portal/PageHeader";
 import PortalLoading from "@/components/portal/PortalLoading";
 import ReadOnlyNotice from "@/components/portal/ReadOnlyNotice";
 import SectionCard from "@/components/portal/SectionCard";
-import StatCard from "@/components/portal/StatCard";
 import StatusPill from "@/components/portal/StatusPill";
 import { submitPropertyForReview } from "@/app/provider/properties/actions";
 import { requireLandlord } from "@/lib/data/landlord-auth";
@@ -46,6 +46,7 @@ interface PropertyDetailPageProps {
     id: string;
   }>;
   searchParams: Promise<{
+    error?: string;
     message?: string;
   }>;
 }
@@ -86,6 +87,11 @@ async function PropertyDetailContent({
     workspace.inspections,
   );
   const activity = buildActivityEvents(workspace, property.id).slice(0, 8);
+  const propertyReviewFeedback = workspace.events.find(
+    (event) =>
+      event.property_id === property.id &&
+      event.action === "property_rejected",
+  );
   const publication = publicationStatusMeta(property.publication_status);
   const verification = verificationStatusMeta(property.verification_status);
   const live = isPubliclyLive(property);
@@ -138,7 +144,7 @@ async function PropertyDetailContent({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <Link
         href="/provider/properties"
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--portal-muted)] transition hover:text-[var(--portal-navy)]"
@@ -174,8 +180,8 @@ async function PropertyDetailContent({
               {latestDetails?.status === "pending_review"
                 ? "View submission status"
                 : latestDetails
-                  ? "Edit property information"
-                  : "Complete property details"}
+                  ? "Edit details & amenities"
+                  : "Add details & amenities"}
             </Link>
             <StatusPill label={publication.label} tone={publication.tone} />
             <StatusPill label={verification.label} tone={verification.tone} />
@@ -214,6 +220,14 @@ async function PropertyDetailContent({
           {query.message}
         </p>
       ) : null}
+      {query.error ? (
+        <p
+          role="alert"
+          className="border-l-4 border-[var(--portal-red)] bg-[var(--portal-red-soft)] px-4 py-3 text-sm leading-6 text-[var(--portal-red)]"
+        >
+          {query.error}
+        </p>
+      ) : null}
 
       <ReadOnlyNotice>
         Legacy room-type counts are informational and may not represent
@@ -222,13 +236,24 @@ async function PropertyDetailContent({
       </ReadOnlyNotice>
 
       {["draft", "rejected"].includes(property.publication_status) ? (
-        <SectionCard
-          title="Agency review"
-          description="Submit this hostel registration to De Crown Agency. It will remain unpublished until an authorized agency administrator approves it. Property information submissions are reviewed separately."
-          bodyClassName="p-5"
-        >
+        <section className="border-l-4 border-[var(--portal-orange)] bg-white py-4 pl-5 pr-4">
+          <h2 className="font-serif text-xl font-semibold text-[var(--portal-navy)]">
+            Agency review
+          </h2>
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-[var(--portal-muted)]">
+            Submit this hostel registration to De Crown Agency. It remains
+            unpublished until an authorized agency administrator approves it.
+            Property information submissions are reviewed separately.
+          </p>
+          {property.publication_status === "rejected" &&
+          propertyReviewFeedback?.notes ? (
+            <p className="mt-3 whitespace-pre-line text-sm leading-6 text-[var(--portal-ink)]">
+              <span className="font-semibold">Agency feedback: </span>
+              {propertyReviewFeedback.notes}
+            </p>
+          ) : null}
           <div className="mt-4 flex flex-wrap gap-3">
-            <form action={submitPropertyForReview}>
+            <ActionStateForm action={submitPropertyForReview}>
               <input type="hidden" name="propertyId" value={property.id} />
               <ActionSubmitButton
                 pendingText="Submitting…"
@@ -236,7 +261,13 @@ async function PropertyDetailContent({
               >
                 Submit for agency review
               </ActionSubmitButton>
-            </form>
+            </ActionStateForm>
+            <Link
+              href={`/provider/properties/${encodeURIComponent(property.id)}/edit`}
+              className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[var(--portal-line)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--portal-navy)] transition hover:bg-[var(--portal-paper)]"
+            >
+              Edit property information
+            </Link>
             <Link
               href={`/provider/properties/${property.id}/images`}
               className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[var(--portal-line)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--portal-navy)] transition hover:bg-[var(--portal-paper)]"
@@ -244,13 +275,22 @@ async function PropertyDetailContent({
               Manage hostel photos
             </Link>
           </div>
-        </SectionCard>
+        </section>
       ) : null}
 
-      <SectionCard
-        title="Property details & amenities"
-        description="Share information about the hostel with De Crown Agency. Changes require agency review."
-        action={
+      <section className="border-y border-[var(--portal-line)] py-5">
+        <div className="flex flex-col gap-3 border-b border-[var(--portal-line)] pb-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--portal-orange)]">
+              For agency review
+            </p>
+            <h2 className="mt-1 font-serif text-xl font-semibold text-[var(--portal-navy)]">
+              Property details & amenities
+            </h2>
+            <p className="mt-1 text-sm leading-6 text-[var(--portal-muted)]">
+              Changes to property information require agency approval.
+            </p>
+          </div>
           <Link
             href={`/provider/properties/${encodeURIComponent(property.id)}/details`}
             className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[var(--portal-navy)] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[var(--portal-blue)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-navy)]"
@@ -258,11 +298,11 @@ async function PropertyDetailContent({
             {latestDetails?.status === "pending_review"
               ? "View submission status"
               : latestDetails
-                ? "Edit property information"
-                : "Complete property details"}
+                ? "Edit details & amenities"
+                : "Add details & amenities"}
           </Link>
-        }
-      >
+        </div>
+        <div className="pt-4">
         {detailsResult.status === "unavailable" ? (
           <p role="status" className="text-sm leading-6 text-[var(--portal-amber)]">
             Property detail submissions are not available: the required
@@ -320,10 +360,11 @@ async function PropertyDetailContent({
             </p>
           </div>
         </div>
-      </SectionCard>
+        </div>
+      </section>
 
-      <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-        <div className="relative aspect-[16/9] overflow-hidden rounded-2xl border border-[var(--portal-line)] bg-[var(--portal-sand)]">
+      <div className="grid items-start gap-6 md:grid-cols-[minmax(150px,0.42fr)_minmax(0,1fr)]">
+        <div className="relative aspect-[4/3] overflow-hidden bg-[var(--portal-sand)]">
           {cover ? (
             <Image
               src={propertyImagePublicUrl(cover.storage_path)}
@@ -331,19 +372,26 @@ async function PropertyDetailContent({
               fill
               sizes="(max-width: 1024px) 100vw, 60vw"
               className="object-cover"
+              unoptimized
               priority
             />
           ) : (
-            <div className="flex h-full items-center justify-center bg-[linear-gradient(135deg,#e9e1d2,#f7f4ec)]">
-              <span className="font-serif text-5xl font-semibold text-[var(--portal-navy)]/30">
+            <div className="flex h-full items-center justify-center">
+              <span className="font-serif text-4xl font-semibold text-[var(--portal-navy)]/40">
                 {property.name.slice(0, 1).toUpperCase()}
               </span>
             </div>
           )}
         </div>
 
-        <SectionCard title="Property facts" bodyClassName="p-5">
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-4 text-sm">
+        <section aria-labelledby="property-facts-title">
+          <h2
+            id="property-facts-title"
+            className="font-serif text-xl font-semibold text-[var(--portal-navy)]"
+          >
+            Property facts
+          </h2>
+          <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-4 border-y border-[var(--portal-line)] py-4 text-sm">
             {facts.map((fact) => (
               <div key={fact.label}>
                 <dt className="text-[0.62rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
@@ -356,40 +404,79 @@ async function PropertyDetailContent({
             ))}
           </dl>
 
-          <p className="mt-5 border-t border-[var(--portal-line)] pt-4 text-[0.68rem] leading-5 text-[var(--portal-muted)]">
+          <p className="mt-3 text-xs leading-5 text-[var(--portal-muted)]">
             Operational information is read-only. Property details and
             amenities can be submitted to De Crown Agency for review.
           </p>
-        </SectionCard>
+        </section>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Occupancy"
-          value={formatPercent(metrics.occupancyRate)}
-          detail={`${formatNumber(metrics.occupiedRooms)} of ${formatNumber(
-            metrics.totalRooms,
-          )} rooms occupied`}
-          emphasis="positive"
-        />
-        <StatCard
-          label="Total rooms"
-          value={formatNumber(metrics.totalRooms)}
-          detail={`${formatNumber(metrics.roomTypeCount)} room types`}
-        />
-        <StatCard
-          label="Available rooms"
-          value={formatNumber(metrics.availableRooms)}
-          detail="Ready for new tenants"
-        />
-        <StatCard
-          label="Verified revenue"
-          value={formatCurrency(metrics.verifiedRevenue)}
-          detail={`${formatNumber(
-            metrics.verifiedPaymentCount,
-          )} verified ${metrics.verifiedPaymentCount === 1 ? "payment" : "payments"}`}
-        />
-      </div>
+      {property.property_images.length > 1 ? (
+        <section aria-labelledby="property-gallery-title">
+          <div className="border-b border-[var(--portal-line)] pb-3">
+            <h2
+              id="property-gallery-title"
+              className="font-serif text-xl font-semibold text-[var(--portal-navy)]"
+            >
+              Property photographs
+            </h2>
+          </div>
+          <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {property.property_images.slice(1).map((image, index) => (
+              <li
+                key={image.id}
+                className="relative aspect-[4/3] bg-[var(--portal-sand)]"
+              >
+                <Image
+                  src={propertyImagePublicUrl(image.storage_path)}
+                  alt={image.alt_text || `${property.name} photo ${index + 2}`}
+                  fill
+                  sizes="(min-width: 1024px) 25vw, 50vw"
+                  className="object-cover"
+                  unoptimized
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <dl className="grid grid-cols-2 divide-x divide-y divide-[var(--portal-line)] border-y border-[var(--portal-line)] sm:grid-cols-4 sm:divide-y-0">
+        {[
+          {
+            label: "Occupancy",
+            value: formatPercent(metrics.occupancyRate),
+            detail: `${formatNumber(metrics.occupiedRooms)} of ${formatNumber(metrics.totalRooms)} rooms`,
+          },
+          {
+            label: "Room types",
+            value: formatNumber(metrics.roomTypeCount),
+            detail: "Read-only aggregate",
+          },
+          {
+            label: "Available rooms",
+            value: formatNumber(metrics.availableRooms),
+            detail: "Legacy room-type data",
+          },
+          {
+            label: "Verified revenue",
+            value: formatCurrency(metrics.verifiedRevenue),
+            detail: `${formatNumber(metrics.verifiedPaymentCount)} payments`,
+          },
+        ].map((item) => (
+          <div key={item.label} className="px-4 py-4 first:pl-0 sm:py-3">
+            <dt className="text-[0.65rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
+              {item.label}
+            </dt>
+            <dd className="portal-tabular mt-1 text-lg font-semibold text-[var(--portal-navy)]">
+              {item.value}
+            </dd>
+            <p className="mt-0.5 text-xs text-[var(--portal-muted)]">
+              {item.detail}
+            </p>
+          </div>
+        ))}
+      </dl>
 
       <SectionCard
         title="Room types"

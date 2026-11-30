@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 
 import { NextResponse } from "next/server";
 
-import { getEditablePropertyDetailSubmission } from "@/lib/data/property-details";
+import {
+  getEditablePropertyDetailSubmission,
+  getOwnedPropertyDetailSubmission,
+} from "@/lib/data/property-details";
 import { getCurrentProvider } from "@/lib/data/providers";
 import { getAccessToken } from "@/lib/supabase/auth-server";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
@@ -117,12 +120,64 @@ async function getAuthorizedUploadContext(propertyId: string, submissionId: stri
   return { accessToken, submission };
 }
 
+async function getAuthorizedPhotoReadContext(
+  propertyId: string,
+  submissionId: string,
+) {
+  const [{ user, profile, provider }, accessToken] = await Promise.all([
+    getCurrentProvider(),
+    getAccessToken(),
+  ]);
+
+  if (!user || !provider || !accessToken) {
+    return {
+      error: "Sign in with the landlord account that owns these photos.",
+      status: 401 as const,
+    };
+  }
+
+  if (
+    profile?.role !== "provider" ||
+    !["landlord", "property_manager"].includes(provider.provider_type)
+  ) {
+    return {
+      error: "Only the owning landlord can view these submitted photos.",
+      status: 403 as const,
+    };
+  }
+
+  if (!uuidPattern.test(propertyId) || !uuidPattern.test(submissionId)) {
+    return { error: "The photo submission could not be identified.", status: 400 as const };
+  }
+
+  const submission = await getOwnedPropertyDetailSubmission(
+    propertyId,
+    provider.id,
+    submissionId,
+  );
+
+  if (!submission) {
+    return { error: "This photo submission was not found.", status: 404 as const };
+  }
+
+  return { accessToken, submission };
+}
+
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const propertyId = url.searchParams.get("propertyId") ?? "";
   const submissionId = url.searchParams.get("submissionId") ?? "";
   const storagePath = url.searchParams.get("path") ?? "";
-  const context = await getAuthorizedUploadContext(propertyId, submissionId);
+  let context: Awaited<ReturnType<typeof getAuthorizedPhotoReadContext>>;
+
+  try {
+    context = await getAuthorizedPhotoReadContext(propertyId, submissionId);
+  } catch {
+    return NextResponse.json(
+      { error: "The photo submission could not be verified. Try again." },
+      { status: 500 },
+    );
+  }
 
   if ("error" in context) {
     return NextResponse.json({ error: context.error }, { status: context.status });

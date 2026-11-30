@@ -373,6 +373,7 @@ export default function PropertyImageManager({
                   fill
                   sizes="(min-width: 1024px) 55vw, 100vw"
                   className="object-cover"
+                  unoptimized
                 />
                 <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-[var(--forest)]">
                   Cover photo
@@ -393,6 +394,7 @@ export default function PropertyImageManager({
                       fill
                       sizes="(min-width: 1024px) 27vw, (min-width: 640px) 50vw, 100vw"
                       className="object-cover"
+                      unoptimized
                     />
                   </div>
                   <div className="p-4">

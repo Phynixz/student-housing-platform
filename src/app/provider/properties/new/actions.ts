@@ -4,16 +4,13 @@ import { randomUUID } from "node:crypto";
 
 import { redirect } from "next/navigation";
 
+import type { FormActionState } from "@/components/provider/ActionStateForm";
 import { requireLandlord } from "@/lib/data/landlord-auth";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_REQUIRED_FEES = 20;
-
-function registrationError(message: string): never {
-  redirect(`/provider/properties/new?error=${encodeURIComponent(message)}`);
-}
 
 function slugify(value: string) {
   return value
@@ -24,7 +21,10 @@ function slugify(value: string) {
     .slice(0, 60);
 }
 
-export async function createPropertyDraft(formData: FormData) {
+export async function createPropertyDraft(
+  _previousState: FormActionState,
+  formData: FormData,
+): Promise<FormActionState> {
   await requireLandlord();
   const name = String(formData.get("name") ?? "").trim();
   const universityId = String(formData.get("universityId") ?? "").trim();
@@ -46,31 +46,33 @@ export async function createPropertyDraft(formData: FormData) {
   });
 
   if (name.length < 3 || name.length > 120) {
-    registrationError("Enter a hostel name between 3 and 120 characters.");
+    return { error: "Enter a hostel name between 3 and 120 characters." };
   }
 
   if (!uuidPattern.test(universityId)) {
-    registrationError("Choose the university this hostel serves.");
+    return { error: "Choose the university this hostel serves." };
   }
 
   if (area.length < 2 || area.length > 160) {
-    registrationError("Enter an area or neighbourhood between 2 and 160 characters.");
+    return {
+      error: "Enter an area or neighbourhood between 2 and 160 characters.",
+    };
   }
 
   if (description.length > 4000) {
-    registrationError("Keep the property description under 4,000 characters.");
+    return { error: "Keep the property description under 4,000 characters." };
   }
 
   if (distanceLabel.length > 160) {
-    registrationError("Keep the location note under 160 characters.");
+    return { error: "Keep the location note under 160 characters." };
   }
 
   if (roomTypeName.length < 2 || roomTypeName.length > 120) {
-    registrationError("Enter a room type name between 2 and 120 characters.");
+    return { error: "Enter a room type name between 2 and 120 characters." };
   }
 
   if (!annualRentText || !Number.isFinite(annualRent) || annualRent <= 0) {
-    registrationError("Enter a proposed annual rent greater than zero.");
+    return { error: "Enter a proposed annual rent greater than zero." };
   }
 
   if (
@@ -86,9 +88,10 @@ export async function createPropertyDraft(formData: FormData) {
     }) ||
     requiredFees.length > MAX_REQUIRED_FEES
   ) {
-    registrationError(
-      "Check each required fee name and nonnegative amount. You can add up to 20 fees.",
-    );
+    return {
+      error:
+        "Check each required fee name and nonnegative amount. You can add up to 20 fees.",
+    };
   }
 
   if (
@@ -96,7 +99,7 @@ export async function createPropertyDraft(formData: FormData) {
     amenityIds.some((id) => !uuidPattern.test(id)) ||
     new Set(amenityIds).size !== amenityIds.length
   ) {
-    registrationError("Refresh the page and check the selected amenities.");
+    return { error: "Refresh the page and check the selected amenities." };
   }
 
   const slug = `${slugify(name) || "hostel"}-${randomUUID().slice(0, 8)}`;
@@ -123,13 +126,14 @@ export async function createPropertyDraft(formData: FormData) {
     );
   } catch (error) {
     console.error("Property application draft could not be saved.", error);
-    registrationError(
-      "The hostel and its review proposals could not be saved. Check the details and try again.",
-    );
+    return {
+      error:
+        "The hostel and its review proposals could not be saved. Check the details and try again.",
+    };
   }
 
   if (!uuidPattern.test(propertyId)) {
-    registrationError("The hostel was not saved. Please try again.");
+    return { error: "The hostel was not saved. Please try again." };
   }
 
   redirect(

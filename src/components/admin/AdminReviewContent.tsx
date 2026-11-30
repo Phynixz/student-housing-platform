@@ -22,7 +22,7 @@ import {
   type PropertyDetailReviewFilter,
 } from "@/lib/data/property-details";
 import { getAmenities } from "@/lib/data/amenities";
-import { propertyImagePublicUrl } from "@/lib/property-images";
+import { adminPropertyImageUrl } from "@/lib/property-images";
 import { isSupabaseSecretKeyConfigured } from "@/lib/supabase/secret-rest";
 import AdminDataUnavailable from "@/components/admin/AdminDataUnavailable";
 
@@ -665,11 +665,12 @@ export default async function AdminReviewContent({
                             >
                               <div className="relative aspect-[4/3]">
                                 <Image
-                                  src={propertyImagePublicUrl(image.storage_path)}
+                                  src={adminPropertyImageUrl(image.storage_path)}
                                   alt={image.alt_text || `${property.name} photo ${index + 1}`}
                                   fill
                                   sizes="(min-width: 1024px) 22vw, (min-width: 640px) 50vw, 100vw"
                                   className="object-cover"
+                                  unoptimized
                                 />
                               </div>
                               <p className="px-3 py-2 text-xs text-[var(--muted)]">

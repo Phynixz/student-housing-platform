@@ -13,6 +13,7 @@ interface PropertyDetailPhotoManagerProps {
   submissionId: string;
   initialPaths: string[];
   existingPhotoCount: number;
+  readOnly?: boolean;
 }
 
 export default function PropertyDetailPhotoManager({
@@ -20,6 +21,7 @@ export default function PropertyDetailPhotoManager({
   submissionId,
   initialPaths,
   existingPhotoCount,
+  readOnly = false,
 }: PropertyDetailPhotoManagerProps) {
   const [paths, setPaths] = useState(initialPaths);
   const [busy, setBusy] = useState(false);
@@ -129,23 +131,27 @@ export default function PropertyDetailPhotoManager({
             Property photographs
           </p>
           <h2 className="mt-1 font-serif text-xl font-semibold text-[var(--portal-navy)]">
-            Add images to this review
+            {readOnly ? "Submitted photographs" : "Add images to this review"}
           </h2>
         </div>
         <p className="text-xs text-[var(--portal-muted)]">
-          {remainingSlots} of {MAX_PROPERTY_IMAGES} photo slots remaining
+          {readOnly
+            ? `${paths.length} submitted ${paths.length === 1 ? "photo" : "photos"}`
+            : `${remainingSlots} of ${MAX_PROPERTY_IMAGES} photo slots remaining`}
         </p>
       </div>
 
       <p className="mt-2 text-sm leading-6 text-[var(--portal-muted)]">
-        New photos stay out of the public listing until De Crown Agency approves
-        this submission. JPEG, PNG or WebP; up to 4 MB each.
+        {readOnly
+          ? "These submitted photos remain private and are visible only to you and authorized agency personnel."
+          : "New photos stay out of the public listing until De Crown Agency approves this submission. JPEG, PNG or WebP; up to 4 MB each."}
       </p>
 
       {paths.map((path) => (
         <input key={path} type="hidden" name="photoPaths" value={path} />
       ))}
-      <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+      {!readOnly ? (
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row">
         <input
           ref={inputRef}
           type="file"
@@ -163,7 +169,8 @@ export default function PropertyDetailPhotoManager({
         >
           {busy ? "Saving photos…" : "Add photos"}
         </button>
-      </div>
+        </div>
+      ) : null}
 
       {error ? (
         <p role="alert" className="mt-3 text-sm font-medium text-red-700">
@@ -199,17 +206,19 @@ export default function PropertyDetailPhotoManager({
               </div>
               <div className="flex items-center justify-between gap-2 px-3 py-2">
                 <span className="text-xs font-medium text-[var(--portal-muted)]">
-                  Awaiting review
+                  {readOnly ? "Submitted photo" : "Awaiting review"}
                 </span>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void removePhoto(path)}
-                  className="text-xs font-semibold text-red-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-50"
-                >
-                  Remove
-                  <span className="sr-only"> photo {index + 1}</span>
-                </button>
+                {!readOnly ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void removePhoto(path)}
+                    className="text-xs font-semibold text-red-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-50"
+                  >
+                    Remove
+                    <span className="sr-only"> photo {index + 1}</span>
+                  </button>
+                ) : null}
               </div>
             </li>
           ))}

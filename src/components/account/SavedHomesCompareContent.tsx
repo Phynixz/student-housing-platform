@@ -98,6 +98,7 @@ export default async function SavedHomesCompareContent() {
                         fill
                         sizes="320px"
                         className="object-cover"
+                        unoptimized
                       />
                     ) : (
                       <div className="flex h-full items-center justify-center px-4 text-center text-sm font-semibold text-white/70">
