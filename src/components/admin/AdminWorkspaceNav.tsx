@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { adminSignOut } from "@/app/admin/sign-in/actions";
 
-type AdminWorkspaceSection = "reviews" | "payments";
+type AdminWorkspaceSection = "reviews" | "payments" | "inventory";
 
 interface AdminWorkspaceNavProps {
   current: AdminWorkspaceSection;
@@ -75,6 +75,17 @@ export default function AdminWorkspaceNav({
               {lane.label}
             </Link>
           ))}
+          <Link
+            href="/admin/inventory"
+            aria-current={current === "inventory" ? "page" : undefined}
+            className={`shrink-0 border-b-2 px-3 py-3 text-sm font-bold transition sm:px-4 ${
+              current === "inventory"
+                ? "border-[var(--gold)] text-[var(--forest)]"
+                : "border-transparent text-[var(--muted)] hover:text-[var(--forest)]"
+            }`}
+          >
+            Sessions &amp; rooms
+          </Link>
           <Link
             href="/admin/payments"
             aria-current={current === "payments" ? "page" : undefined}
