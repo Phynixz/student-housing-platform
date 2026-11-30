@@ -6,15 +6,39 @@ import { redirect } from "next/navigation";
 import { getCurrentAccount } from "@/lib/data/account";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 
-export interface InspectionActionState {
-  status: "idle" | "success" | "error";
-  message: string;
+export interface InspectionBookingContext {
+  propertyId: string;
+  roomTypeId: string;
+  universityId?: string;
+  sessionId?: string;
 }
 
-function safePropertyPath(slug: string) {
-  return /^[a-z0-9-]+$/i.test(slug)
-    ? `/properties/${slug}`
-    : "/explore";
+export type InspectionActionState =
+  | { status: "idle"; message: "" }
+  | { status: "success"; message: string; bookingContext: InspectionBookingContext }
+  | { status: "error"; message: string };
+
+function safePropertyPath(
+  slug: string,
+  context: {
+    roomTypeId: string;
+    universityId: string;
+    sessionId: string;
+  },
+) {
+  if (!/^[a-z0-9-]+$/i.test(slug)) {
+    return "/explore";
+  }
+
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(context)) {
+    if (value) {
+      query.set(key, value);
+    }
+  }
+
+  const search = query.toString();
+  return `/properties/${slug}${search ? `?${search}` : ""}#inspection-request`;
 }
 
 function lagosToday() {
@@ -50,8 +74,14 @@ export async function requestInspection(
   const preferredDate = String(formData.get("preferredDate") ?? "").trim();
   const occupantGroupSize = String(formData.get("occupantGroupSize") ?? "").trim();
   const note = String(formData.get("note") ?? "").trim();
+  const universityId = String(formData.get("universityId") ?? "").trim();
+  const sessionId = String(formData.get("sessionId") ?? "").trim();
 
-  const propertyPath = safePropertyPath(propertySlug);
+  const propertyPath = safePropertyPath(propertySlug, {
+    roomTypeId,
+    universityId,
+    sessionId,
+  });
   const { user, profile } = await getCurrentAccount();
 
   if (!user) {
@@ -202,5 +232,11 @@ export async function requestInspection(
     status: "success",
     message:
       "Inspection request sent. You can track its status from My Account.",
+    bookingContext: {
+      propertyId,
+      roomTypeId,
+      universityId: universityId || undefined,
+      sessionId: sessionId || undefined,
+    },
   };
 }

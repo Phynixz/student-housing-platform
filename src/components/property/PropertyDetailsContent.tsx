@@ -22,12 +22,18 @@ interface PropertyDetailsContentProps {
   params: Promise<{
     slug: string;
   }>;
+  searchParams: Promise<{
+    roomTypeId?: string;
+    universityId?: string;
+    sessionId?: string;
+  }>;
 }
 
 export default async function PropertyDetailsContent({
   params,
+  searchParams,
 }: PropertyDetailsContentProps) {
-  const { slug } = await params;
+  const [{ slug }, journeyContext] = await Promise.all([params, searchParams]);
   const [property, account] = await Promise.all([
     getPublishedPropertyBySlug(slug),
     getCurrentAccount(),
@@ -48,6 +54,8 @@ export default async function PropertyDetailsContent({
       : property.availability === "limited"
         ? `${property.availableRooms} rooms left`
         : `${property.availableRooms} rooms available`;
+  const bookingUniversityId =
+    property.universityId ?? journeyContext.universityId;
 
   await io();
   const availabilityFreshness = getAvailabilityFreshness(
@@ -198,8 +206,12 @@ export default async function PropertyDetailsContent({
                         roomTypeId: room.id,
                       });
 
-                      if (property.universityId) {
-                        bookingParams.set("universityId", property.universityId);
+                      if (bookingUniversityId) {
+                        bookingParams.set("universityId", bookingUniversityId);
+                      }
+
+                      if (journeyContext.sessionId) {
+                        bookingParams.set("sessionId", journeyContext.sessionId);
                       }
 
                       return (
@@ -283,7 +295,7 @@ export default async function PropertyDetailsContent({
                               href={`/book?${bookingParams.toString()}`}
                               className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--forest)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
                             >
-                              Review this room type
+                              Continue to booking review
                             </Link>
                           ) : (
                             <p className="mt-4 text-xs text-[var(--muted)]">
@@ -470,6 +482,9 @@ export default async function PropertyDetailsContent({
                 propertyId={property.id}
                 propertySlug={property.slug}
                 propertyName={property.name}
+                initialRoomTypeId={journeyContext.roomTypeId}
+                universityId={bookingUniversityId}
+                sessionId={journeyContext.sessionId}
                 roomTypes={property.roomTypes.map((room) => ({
                   id: room.id,
                   name: room.name,

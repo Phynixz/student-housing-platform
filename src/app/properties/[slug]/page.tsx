@@ -8,6 +8,11 @@ interface PropertyDetailsPageProps {
   params: Promise<{
     slug: string;
   }>;
+  searchParams: Promise<{
+    roomTypeId?: string;
+    universityId?: string;
+    sessionId?: string;
+  }>;
 }
 
 function PropertyDetailsFallback() {
@@ -25,6 +30,7 @@ function PropertyDetailsFallback() {
 
 export default function PropertyDetailsPage({
   params,
+  searchParams,
 }: PropertyDetailsPageProps) {
   return (
     <>
@@ -32,7 +38,7 @@ export default function PropertyDetailsPage({
 
       <main>
         <Suspense fallback={<PropertyDetailsFallback />}>
-          <PropertyDetailsContent params={params} />
+          <PropertyDetailsContent params={params} searchParams={searchParams} />
         </Suspense>
       </main>
 

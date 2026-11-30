@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import {
   requestInspection,
+  type InspectionBookingContext,
   type InspectionActionState,
 } from "@/app/properties/inspection-actions";
 
@@ -30,7 +31,28 @@ interface InspectionRequestFormProps {
   propertyId: string;
   propertySlug: string;
   propertyName: string;
+  initialRoomTypeId?: string;
+  universityId?: string | null;
+  sessionId?: string;
   roomTypes: InspectionRoomTypeOption[];
+}
+
+function bookingReviewHref(context: InspectionBookingContext) {
+  const query = new URLSearchParams({
+    step: "roomType",
+    propertyId: context.propertyId,
+    roomTypeId: context.roomTypeId,
+  });
+
+  if (context.universityId) {
+    query.set("universityId", context.universityId);
+  }
+
+  if (context.sessionId) {
+    query.set("sessionId", context.sessionId);
+  }
+
+  return `/book?${query.toString()}`;
 }
 
 function localDateString() {
@@ -47,6 +69,9 @@ export default function InspectionRequestForm({
   propertyId,
   propertySlug,
   propertyName,
+  initialRoomTypeId,
+  universityId,
+  sessionId,
   roomTypes,
 }: InspectionRequestFormProps) {
   const [state, formAction, isPending] = useActionState(
@@ -56,13 +81,72 @@ export default function InspectionRequestForm({
   const availableRoomTypes = roomTypes.filter(
     (room) => room.availableRooms > 0,
   );
+  const initialSelectedRoomTypeId =
+    availableRoomTypes.find((room) => room.id === initialRoomTypeId)?.id ??
+    availableRoomTypes[0]?.id ??
+    "";
+  const [selectedRoomTypeId, setSelectedRoomTypeId] = useState(
+    initialSelectedRoomTypeId,
+  );
+
+  if (state.status === "success") {
+    const selectedRoomType = roomTypes.find(
+      (room) => room.id === state.bookingContext.roomTypeId,
+    );
+
+    return (
+      <div
+        id="inspection-request"
+        role="status"
+        className="rounded-3xl border border-emerald-200 bg-white p-6"
+      >
+        <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
+          Inspection requested
+        </p>
+        <h2 className="mt-3 text-2xl font-bold text-[var(--forest)]">
+          Your request for {propertyName} has been sent.
+        </h2>
+        <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
+          {selectedRoomType
+            ? `You selected ${selectedRoomType.name}. `
+            : ""}
+          The request does not reserve a room. Continue to the booking review
+          whenever you are ready; no booking or payment is created here.
+        </p>
+
+        <Link
+          href={bookingReviewHref(state.bookingContext)}
+          className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[var(--emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
+        >
+          Continue to booking review
+        </Link>
+        <Link
+          href="/account"
+          className="mt-4 inline-flex text-sm font-semibold text-[var(--emerald)] underline-offset-4 hover:underline"
+        >
+          View My Account
+        </Link>
+      </div>
+    );
+  }
 
   if (availableRoomTypes.length === 0) {
     return (
-      <div className="rounded-3xl border border-[var(--border)] bg-white p-6">
+      <div
+        id="inspection-request"
+        className="rounded-3xl border border-[var(--border)] bg-white p-6"
+      >
         <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
           Request an inspection
         </p>
+        {state.status === "error" ? (
+          <p
+            role="alert"
+            className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+          >
+            {state.message}
+          </p>
+        ) : null}
         <h2 className="mt-3 text-2xl font-bold text-[var(--forest)]">
           This property is fully occupied.
         </h2>
@@ -80,38 +164,16 @@ export default function InspectionRequestForm({
     );
   }
 
-  if (state.status === "success") {
-    return (
-      <div className="rounded-3xl border border-emerald-200 bg-white p-6">
-        <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
-          Inspection requested
-        </p>
-        <h2 className="mt-3 text-2xl font-bold text-[var(--forest)]">
-          Your request for {propertyName} has been sent.
-        </h2>
-        <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
-          The provider can now see this request in their workspace. You can
-          track whether it is requested, confirmed, declined, or completed from
-          your student account.
-        </p>
-
-        <Link
-          href="/account"
-          className="mt-6 inline-flex rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white"
-        >
-          View My Account
-        </Link>
-      </div>
-    );
-  }
-
   return (
     <form
+      id="inspection-request"
       action={formAction}
       className="rounded-3xl border border-[var(--border)] bg-white p-6"
     >
       <input type="hidden" name="propertyId" value={propertyId} />
       <input type="hidden" name="propertySlug" value={propertySlug} />
+      <input type="hidden" name="universityId" value={universityId ?? ""} />
+      <input type="hidden" name="sessionId" value={sessionId ?? ""} />
 
       <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
         Request an inspection
@@ -145,7 +207,8 @@ export default function InspectionRequestForm({
           <select
             required
             name="roomTypeId"
-            defaultValue={availableRoomTypes[0]?.id ?? ""}
+            value={selectedRoomTypeId}
+            onChange={(event) => setSelectedRoomTypeId(event.target.value)}
             className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--emerald)]"
           >
             {availableRoomTypes.map((room) => (

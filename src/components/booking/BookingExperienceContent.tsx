@@ -1130,6 +1130,16 @@ function ReviewStep({
   const { requiredFees, optionalFees, total } =
     getAnnualAccommodationCost(room);
   const coverImage = property.images[0];
+  const propertyDetailsParams = new URLSearchParams({
+    roomTypeId: room.id,
+    universityId: university.id,
+  });
+
+  if (session) {
+    propertyDetailsParams.set("sessionId", session.id);
+  }
+
+  const propertyDetailsHref = `/properties/${property.slug}?${propertyDetailsParams.toString()}`;
 
   return (
     <BookingFrame
@@ -1310,7 +1320,7 @@ function ReviewStep({
             No booking record or payment will be created from this review.
           </p>
           <Link
-            href={`/properties/${property.slug}`}
+            href={propertyDetailsHref}
             className="mt-4 inline-flex text-sm font-semibold text-[var(--emerald)] underline-offset-4 hover:underline"
           >
             Return to property details
