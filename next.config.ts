@@ -5,6 +5,23 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   images: {
+    localPatterns: [
+      {
+        pathname: "/images/**",
+      },
+      {
+        pathname: "/api/property-images",
+      },
+      {
+        pathname: "/admin/api/property-images",
+      },
+      {
+        pathname: "/api/provider/property-detail-photos",
+      },
+      {
+        pathname: "/admin/property-detail-photos",
+      },
+    ],
     remotePatterns: [
       {
         protocol: "https",
