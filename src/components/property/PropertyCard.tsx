@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { io } from "next/cache";
+import type { ReactNode } from "react";
 
 import SavePropertyButton from "@/components/property/SavePropertyButton";
 import { getAvailabilityFreshness } from "@/lib/availability";
@@ -11,6 +12,8 @@ interface PropertyCardProps {
   compact?: boolean;
   showSaveButton?: boolean;
   initiallySaved?: boolean;
+  primaryAction?: ReactNode;
+  imagePriority?: boolean;
 }
 
 const currencyFormatter = new Intl.NumberFormat("en-NG", {
@@ -24,6 +27,8 @@ export default async function PropertyCard({
   compact = false,
   showSaveButton = false,
   initiallySaved = false,
+  primaryAction,
+  imagePriority = false,
 }: PropertyCardProps) {
   await io();
 
@@ -48,6 +53,7 @@ export default async function PropertyCard({
             src={coverImage.url}
             alt={coverImage.altText || `${property.name} accommodation`}
             fill
+            loading={imagePriority ? "eager" : undefined}
             sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
             className="object-cover"
           />
@@ -167,22 +173,47 @@ export default async function PropertyCard({
         ) : null}
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
-          <Link
-            href={`/properties/${property.slug}`}
-            className="inline-flex rounded-xl bg-[var(--forest)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--emerald)]"
-          >
-            View details
-          </Link>
+          {primaryAction ? (
+            <>
+              <Link
+                href={`/properties/${property.slug}`}
+                className="inline-flex min-h-11 items-center rounded-xl px-2 py-2 text-sm font-semibold text-[var(--emerald)] underline-offset-4 transition hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
+              >
+                View property
+              </Link>
+              <div className="flex flex-wrap items-center gap-3">
+                {primaryAction}
+                {showSaveButton ? (
+                  <SavePropertyButton
+                    propertyId={property.id}
+                    propertySlug={property.slug}
+                    propertyName={property.name}
+                    initiallySaved={initiallySaved}
+                    variant="light"
+                  />
+                ) : null}
+              </div>
+            </>
+          ) : (
+            <>
+              <Link
+                href={`/properties/${property.slug}`}
+                className="inline-flex rounded-xl bg-[var(--forest)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--emerald)]"
+              >
+                View details
+              </Link>
 
-          {showSaveButton ? (
-            <SavePropertyButton
-              propertyId={property.id}
-              propertySlug={property.slug}
-              propertyName={property.name}
-              initiallySaved={initiallySaved}
-              variant="light"
-            />
-          ) : null}
+              {showSaveButton ? (
+                <SavePropertyButton
+                  propertyId={property.id}
+                  propertySlug={property.slug}
+                  propertyName={property.name}
+                  initiallySaved={initiallySaved}
+                  variant="light"
+                />
+              ) : null}
+            </>
+          )}
         </div>
 
         {!compact ? (

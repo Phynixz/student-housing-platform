@@ -211,9 +211,25 @@ export default async function PropertyDetailsContent({
                             / year
                           </span>
                         </p>
+                        {room.availableRooms > 0 ? (
+                          <Link
+                            href={`/book?propertyId=${encodeURIComponent(property.id)}&roomTypeId=${encodeURIComponent(room.id)}`}
+                            className="w-full text-sm font-semibold text-[var(--emerald)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
+                          >
+                            Review this room type
+                          </Link>
+                        ) : (
+                          <p className="w-full text-xs text-[var(--muted)]">
+                            Not listed as available for selection
+                          </p>
+                        )}
                       </li>
                     ))}
                   </ul>
+                  <p className="mt-3 text-xs leading-5 text-[var(--muted)]">
+                    Reviewing a room type does not reserve a room. Inspection
+                    is optional.
+                  </p>
                 </div>
 
                 <div>
