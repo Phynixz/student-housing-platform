@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import BookingExperienceContent from "@/components/booking/BookingExperienceContent";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
+import StudentSiteFooter from "@/components/layout/StudentSiteFooter";
+import StudentSiteHeader from "@/components/layout/StudentSiteHeader";
 
 export const metadata: Metadata = {
   title: "Plan your accommodation",
   description:
-    "Compare approved student homes and review an annual accommodation cost before booking is connected.",
+    "Compare approved student homes and temporarily hold a verified physical room.",
 };
 
 interface BookingPageProps {
@@ -18,6 +18,7 @@ interface BookingPageProps {
     sessionId?: string;
     propertyId?: string;
     roomTypeId?: string;
+    physicalRoomId?: string;
   }>;
 }
 
@@ -57,12 +58,12 @@ function BookingLoading() {
 
 export default function BookingPage({ searchParams }: BookingPageProps) {
   return (
-    <>
-      <SiteHeader />
+    <div className="student-experience flex min-h-full flex-1 flex-col">
+      <StudentSiteHeader />
       <Suspense fallback={<BookingLoading />}>
         <BookingExperienceContent searchParams={searchParams} />
       </Suspense>
-      <SiteFooter />
-    </>
+      <StudentSiteFooter />
+    </div>
   );
 }

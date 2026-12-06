@@ -3,13 +3,22 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import PropertyCard from "@/components/property/PropertyCard";
+import InventoryUnavailable from "@/components/property/InventoryUnavailable";
+import ConfirmRoomHold from "@/components/booking/ConfirmRoomHold";
+import RecoverRoomHold from "@/components/booking/RecoverRoomHold";
+import PhysicalRoomSelection from "@/components/property/PhysicalRoomSelection";
 import UniversitySearchSelect from "@/components/forms/UniversitySearchSelect";
 import {
   getOpenAcademicSessionOptions,
   type OpenAcademicSession,
 } from "@/lib/data/academic-session-options";
 import { getCurrentAccount } from "@/lib/data/account";
-import { getPublishedProperties } from "@/lib/data/public-properties";
+import {
+  getAvailablePhysicalRooms,
+  getPublishedProperties,
+  RoomInventoryUnavailableError,
+  type AvailablePhysicalRoom,
+} from "@/lib/data/public-properties";
 import { getAnnualAccommodationCost } from "@/lib/pricing/annual-accommodation-cost";
 import { getUniversities, type University } from "@/lib/data/universities";
 import type { StudentProperty, StudentPropertyRoomType } from "@/types/property";
@@ -28,6 +37,7 @@ interface BookingSearchParams {
   sessionId?: string;
   propertyId?: string;
   roomTypeId?: string;
+  physicalRoomId?: string;
 }
 
 interface BookingExperienceContentProps {
@@ -35,6 +45,7 @@ interface BookingExperienceContentProps {
 }
 
 interface StudentBookingProfile {
+  isAuthenticated: boolean;
   isStudent: boolean;
   universityId: string | null;
   universityName: string | null;
@@ -45,7 +56,7 @@ const steps: Array<{ id: BookingStep; label: string }> = [
   { id: "session", label: "Academic session" },
   { id: "accommodation", label: "Browse homes" },
   { id: "property", label: "Choose home" },
-  { id: "roomType", label: "Room type" },
+  { id: "roomType", label: "Physical room" },
   { id: "review", label: "Review" },
 ];
 
@@ -66,6 +77,7 @@ function stepHref(
     sessionId?: string;
     propertyId?: string;
     roomTypeId?: string;
+    physicalRoomId?: string;
   },
 ) {
   const query = new URLSearchParams({ step });
@@ -96,8 +108,8 @@ function ProgressIndicator({
   const currentIndex = steps.findIndex((step) => step.id === current);
 
   return (
-    <nav aria-label="Booking steps" className="mb-8">
-      <ol className="grid grid-cols-3 border-y border-[var(--border)] sm:grid-cols-6">
+    <nav aria-label="Booking steps" className="mb-8 border-b border-[var(--border)] pb-4">
+      <ol className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
         {steps.map((step, index) => {
           const isCurrent = step.id === current;
           const isComplete =
@@ -108,19 +120,29 @@ function ProgressIndicator({
             <li
               key={step.id}
               aria-current={isCurrent ? "step" : undefined}
-              className={[
-                "flex min-h-12 items-center justify-center border-b-2 px-1 py-2 text-center text-[10px] font-semibold leading-tight sm:min-h-14 sm:px-2 sm:text-xs lg:text-sm",
-                isCurrent
-                  ? "border-[var(--gold)] text-[var(--forest)]"
-                  : isComplete
-                    ? "border-[var(--emerald)] text-[var(--emerald)]"
-                    : "border-transparent text-[var(--muted)]",
-              ].join(" ")}
+              className="flex items-center gap-2.5"
             >
-              <span className="mr-1 hidden tabular-nums lg:inline">
-                {String(index + 1).padStart(2, "0")}
+              <span
+                className={[
+                  "flex size-7 shrink-0 items-center justify-center border text-[10px] font-bold tabular-nums",
+                  isCurrent
+                    ? "border-[#102a56] bg-[#102a56] text-white"
+                    : isComplete
+                      ? "border-[#e8622c] bg-[#f1e9dc] text-[#102a56]"
+                      : "border-slate-300 bg-white text-slate-500",
+                ].join(" ")}
+                aria-hidden="true"
+              >
+                {isComplete ? "✓" : String(index + 1).padStart(2, "0")}
               </span>
-              {step.label}
+              <span
+                className={[
+                  "text-xs font-semibold leading-tight",
+                  isCurrent || isComplete ? "text-[#102a56]" : "text-slate-500",
+                ].join(" ")}
+              >
+                {step.label}
+              </span>
               {isComplete ? <span className="sr-only">, complete</span> : null}
             </li>
           );
@@ -145,35 +167,35 @@ function BookingFrame({
 }) {
   return (
     <main className="flex-1 bg-[var(--paper)]">
-      <section className="border-b border-[var(--border)] bg-[var(--cream)]">
-        <div className="mx-auto max-w-7xl px-5 pb-8 pt-8 lg:px-8 lg:pb-10">
+      <section className="bg-[#102a56] text-white">
+        <div className="mx-auto max-w-7xl px-5 py-7 sm:py-9 lg:px-8">
           <Link
             href="/explore"
-            className="text-sm font-semibold text-[var(--emerald)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--emerald)]"
+            className="text-sm font-semibold text-white/75 underline decoration-[#e8622c] underline-offset-4 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
           >
             ← Explore homes
           </Link>
-          <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-end">
+          <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-end">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--emerald)]">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#f2a17d]">
                 Plan your stay
               </p>
-              <h1 className="mt-2 font-serif text-4xl font-semibold tracking-tight text-[var(--forest)] sm:text-5xl">
+              <h1 className="mt-2 font-serif text-3xl font-medium tracking-tight text-white sm:text-4xl">
                 {title}
               </h1>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--muted)] sm:text-base">
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-white/75 sm:text-base">
                 {description}
               </p>
             </div>
-            <p className="border-l-2 border-[var(--gold)] pl-4 text-sm leading-6 text-[var(--muted)]">
-              Choose a room type, not a physical room. De Crown Agency handles
-              all final room allocation.
+            <p className="border-l-2 border-[#e8622c] pl-4 text-sm leading-6 text-white/75">
+              Select a verified physical room. Availability is checked against
+              its occupancy units for your academic session.
             </p>
           </div>
         </div>
       </section>
 
-      <div className="mx-auto max-w-7xl px-5 py-8 lg:px-8 lg:py-10">
+      <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
         <ProgressIndicator current={step} sessionSelected={sessionSelected} />
         {children}
       </div>
@@ -448,12 +470,7 @@ function SessionStep({
   roomTypeId: string;
   error: string | null;
 }) {
-  const nextStep: BookingStep =
-    propertyId && roomTypeId
-      ? "review"
-      : propertyId
-        ? "roomType"
-        : "accommodation";
+  const nextStep: BookingStep = propertyId ? "roomType" : "accommodation";
   const accommodationHref = stepHref("accommodation", {
     universityId: university.id,
     propertyId,
@@ -536,11 +553,9 @@ function SessionStep({
                 type="submit"
                 className="mt-6 inline-flex min-h-12 items-center justify-center rounded-xl bg-[var(--forest)] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[var(--emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
               >
-                {nextStep === "review"
-                  ? "Continue to booking review"
-                  : nextStep === "roomType"
-                    ? "Continue to room types"
-                    : "Continue to homes"}
+                {nextStep === "roomType"
+                  ? "Continue to physical rooms"
+                  : "Continue to homes"}
               </button>
             </form>
           ) : null}
@@ -645,8 +660,8 @@ function SessionStep({
             instalment plans are not offered.
           </p>
           <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
-            Agreement signing is not a prerequisite. Agency staff assign a
-            physical room only after payment verification.
+            Agreement signing is not a prerequisite. Students select the
+            physical room they intend to book.
           </p>
         </aside>
       </div>
@@ -816,7 +831,7 @@ function SelectedPropertySummary({
         <p className="mt-2 text-sm font-medium text-[var(--forest)]">
           {room
             ? `Selected room type: ${room.name}`
-            : "Choose a room type to continue."}
+            : "Choose a physical room to continue."}
         </p>
         <Link
           href={`/properties/${property.slug}`}
@@ -848,9 +863,6 @@ function PropertyStep({
   selectedRoom: StudentPropertyRoomType | null;
   studentProfile: StudentBookingProfile;
 }) {
-  const roomTypeCount = property.roomTypes.filter(
-    (room) => room.availableRooms > 0,
-  ).length;
   const browseHref = stepHref("accommodation", {
     universityId: university.id,
     sessionId: session?.id,
@@ -863,13 +875,20 @@ function PropertyStep({
     propertyId: property.id,
     roomTypeId: selectedRoom?.id,
   });
+  const nextHref = session
+    ? roomTypeHref
+    : stepHref("session", {
+        universityId: university.id,
+        propertyId: property.id,
+        roomTypeId: selectedRoom?.id,
+      });
 
   return (
     <BookingFrame
       step="property"
       sessionSelected={Boolean(session)}
       title="Choose your home"
-      description="Confirm the published property you want to compare. You will choose a room type separately; no physical room is selected here."
+      description="Confirm the published property you want to compare. You will choose a verified physical room for your academic session next."
     >
       <SelectionContext
         university={university}
@@ -885,31 +904,23 @@ function PropertyStep({
         eyebrow="Selected home"
       />
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        <div className="border-l-2 border-[var(--gold)] pl-4">
+      <div className="mt-6 grid gap-5 border-t border-[var(--border)] pt-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <div className="border-l-2 border-[#e8622c] pl-4">
           <p className="text-sm font-semibold text-[var(--forest)]">
-            Choose a room type next
+            Choose a physical room next
           </p>
           <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
-            Room types and prices are taken from this published listing.
-            Availability shown is not a reservation or confirmed capacity.
+            Physical room availability is checked for your selected session.
+            No room-type summary is used to infer availability. Choosing a room
+            does not create a hold or booking.
           </p>
         </div>
-        {roomTypeCount > 0 ? (
-          <Link
-            href={roomTypeHref}
-            className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[var(--emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
-          >
-            {roomTypeCount === 1
-              ? "Choose a room type"
-              : `Choose from ${roomTypeCount} room types`}
-          </Link>
-        ) : (
-          <Notice tone="warning">
-            No room type is currently listed as available for this home. You
-            can view its details or choose another home.
-          </Notice>
-        )}
+        <Link
+          href={nextHref}
+          className="inline-flex min-h-12 items-center justify-center bg-[#102a56] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1a3a70] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8622c]"
+        >
+          {session ? "Choose a physical room" : "Choose an academic session"}
+        </Link>
       </div>
 
       <Link
@@ -927,45 +938,96 @@ function RoomTypeStep({
   session,
   sessionUnavailable,
   property,
-  selectedRoom,
+  physicalRooms,
+  selectedPhysicalRoom,
   studentProfile,
   invalidRoomSelection,
+  requestedPhysicalRoomId,
 }: {
   university: University;
   session: OpenAcademicSession | null;
   sessionUnavailable: boolean;
   property: StudentProperty;
-  selectedRoom: StudentPropertyRoomType | null;
+  physicalRooms: AvailablePhysicalRoom[];
+  selectedPhysicalRoom: AvailablePhysicalRoom | null;
   studentProfile: StudentBookingProfile;
   invalidRoomSelection: boolean;
+  requestedPhysicalRoomId?: string;
 }) {
-  const availableRoomTypes = property.roomTypes.filter(
-    (room) => room.availableRooms > 0,
-  );
   const propertyHref = stepHref("property", {
     universityId: university.id,
     sessionId: session?.id,
     propertyId: property.id,
-    roomTypeId: selectedRoom?.id,
+    roomTypeId: selectedPhysicalRoom?.room_type_id,
+    physicalRoomId: selectedPhysicalRoom?.room_id,
   });
+  const sessionHref = stepHref("session", {
+    universityId: university.id,
+    sessionId: session?.id,
+    propertyId: property.id,
+  });
+
+  if (!session) {
+    return (
+      <BookingFrame
+        step="roomType"
+        sessionSelected={false}
+        title="Choose an academic session first"
+        description="Room availability depends on the exact dates of your institution's academic session."
+      >
+        <SelectionContext
+          university={university}
+          session={null}
+          sessionUnavailable={sessionUnavailable}
+          propertyId={property.id}
+        />
+        <SelectedPropertySummary
+          property={property}
+          room={null}
+          studentProfile={studentProfile}
+          eyebrow="Your chosen home"
+        />
+        <div className="mt-6">
+          <Notice tone="warning">
+            Select an open academic session before viewing physical rooms.
+            No room is held or booked during this step.
+          </Notice>
+          <Link
+            href={sessionHref}
+            className="mt-5 inline-flex min-h-12 items-center justify-center rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[var(--emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
+          >
+            Choose an academic session
+          </Link>
+        </div>
+      </BookingFrame>
+    );
+  }
+
+  const availablePhysicalRooms = physicalRooms.filter(
+    (room) => room.property_id === property.id,
+  );
 
   return (
     <BookingFrame
       step="roomType"
       sessionSelected={Boolean(session)}
-      title="Choose a room type"
-      description="Compare the listed occupancy and full annual price. Students choose a room type—not an individual physical room."
+      title="Choose a physical room"
+      description="Choose the exact room you want. Shared-room bookings use one occupancy unit; private rooms have one unit."
     >
       <SelectionContext
         university={university}
         session={session}
         sessionUnavailable={sessionUnavailable}
         propertyId={property.id}
-        roomTypeId={selectedRoom?.id}
+        roomTypeId={selectedPhysicalRoom?.room_type_id}
       />
       <SelectedPropertySummary
         property={property}
-        room={selectedRoom}
+        room={
+          property.roomTypes.find(
+            (room) => room.id === selectedPhysicalRoom?.room_type_id,
+          ) ?? null
+        }
         studentProfile={studentProfile}
         eyebrow="Your chosen home"
       />
@@ -973,7 +1035,8 @@ function RoomTypeStep({
       <div className="mb-5 mt-6 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm leading-6 text-[var(--muted)]">
           All prices are for one full academic year. Required fees are included
-          in the total; optional fees are shown separately.
+          in the total; optional fees are shown separately. Room availability is
+          specific to this academic session.
         </p>
         <Link
           href={propertyHref}
@@ -986,115 +1049,25 @@ function RoomTypeStep({
       {invalidRoomSelection ? (
         <div className="mb-5">
           <Notice tone="error">
-            That room type is no longer listed as available. Choose a current
-            room type below.
+            That physical room is no longer available for this session. Choose
+            another verified room below.
           </Notice>
         </div>
       ) : null}
+      {invalidRoomSelection && requestedPhysicalRoomId ? (
+        <RecoverRoomHold roomId={requestedPhysicalRoomId} sessionId={session.id} />
+      ) : null}
 
-      {availableRoomTypes.length === 0 ? (
-        <Notice tone="warning">
-          No room type is currently listed as available for this home. Return
-          to the home list to compare other published options.
-        </Notice>
-      ) : (
-        <form action="/book" method="get">
-          <input
-            type="hidden"
-            name="step"
-            value={session ? "review" : "session"}
-          />
-          <input
-            type="hidden"
-            name="universityId"
-            value={university.id}
-          />
-          <input type="hidden" name="propertyId" value={property.id} />
-          {session ? (
-            <input type="hidden" name="sessionId" value={session.id} />
-          ) : null}
-
-          <fieldset>
-            <legend className="mb-3 text-sm font-bold text-[var(--forest)]">
-              Available room types
-            </legend>
-            <div className="grid gap-3 lg:grid-cols-2">
-              {availableRoomTypes.map((room) => {
-                const { requiredFees, optionalFees, total } =
-                  getAnnualAccommodationCost(room);
-
-                return (
-                  <label
-                    key={room.id}
-                    className="group flex cursor-pointer gap-3 border border-[var(--border)] bg-white p-4 transition hover:border-[var(--emerald)] has-[:checked]:border-[var(--emerald)] has-[:checked]:bg-[var(--cream)]/50 sm:p-5"
-                  >
-                    <input
-                      type="radio"
-                      name="roomTypeId"
-                      value={room.id}
-                      required
-                      defaultChecked={selectedRoom?.id === room.id}
-                      className="mt-1 h-4 w-4 shrink-0 accent-[var(--emerald)]"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-start justify-between gap-2">
-                        <span className="font-semibold capitalize text-[var(--forest)]">
-                          {room.name}
-                        </span>
-                        <span className="text-xs font-medium text-[var(--muted)]">
-                          {room.availableRooms} listed{" "}
-                          {room.availableRooms === 1 ? "room" : "rooms"}
-                        </span>
-                      </span>
-                      <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">
-                        {room.capacity} occupant
-                        {room.capacity === 1 ? "" : "s"} per room
-                      </span>
-                      <span className="mt-4 block border-t border-[var(--border)] pt-3">
-                        <span className="flex justify-between gap-3 text-xs text-[var(--muted)]">
-                          <span>Annual rent</span>
-                          <span className="tabular-nums text-[var(--forest)]">
-                            {currencyFormatter.format(room.annualRent)}
-                          </span>
-                        </span>
-                        {requiredFees.map((fee, index) => (
-                          <span
-                            key={`${fee.label}-${fee.amount}-${index}`}
-                            className="mt-2 flex justify-between gap-3 text-xs text-[var(--muted)]"
-                          >
-                            <span>{fee.label} · required</span>
-                            <span className="tabular-nums text-[var(--forest)]">
-                              {currencyFormatter.format(fee.amount)}
-                            </span>
-                          </span>
-                        ))}
-                        <span className="mt-3 flex justify-between gap-3 border-t border-[var(--border)] pt-3 text-sm font-bold text-[var(--forest)]">
-                          <span>Required annual total</span>
-                          <span className="tabular-nums">
-                            {currencyFormatter.format(total)}
-                          </span>
-                        </span>
-                      </span>
-                      {optionalFees.length > 0 ? (
-                        <span className="mt-2 block text-xs leading-5 text-[var(--muted)]">
-                          Optional fees are excluded; see the full breakdown in
-                          the review.
-                        </span>
-                      ) : null}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-          <button
-            type="submit"
-            className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[var(--emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)] sm:w-auto"
-          >
-            {session ? "Review annual cost" : "Choose academic session"}
-          </button>
-        </form>
-      )}
+      <PhysicalRoomSelection
+        propertyId={property.id}
+        propertyName={property.name}
+        propertySlug={property.slug}
+        universityId={university.id}
+        sessionId={session.id}
+        rooms={availablePhysicalRooms}
+        roomTypes={property.roomTypes}
+        selectedRoomId={selectedPhysicalRoom?.room_id}
+      />
     </BookingFrame>
   );
 }
@@ -1105,6 +1078,7 @@ function ReviewStep({
   sessionUnavailable,
   property,
   room,
+  physicalRoom,
   studentProfile,
   missingSession,
 }: {
@@ -1113,6 +1087,7 @@ function ReviewStep({
   sessionUnavailable: boolean;
   property: StudentProperty;
   room: StudentPropertyRoomType;
+  physicalRoom: AvailablePhysicalRoom;
   studentProfile: StudentBookingProfile;
   missingSession: boolean;
 }) {
@@ -1121,6 +1096,7 @@ function ReviewStep({
     sessionId: session?.id,
     propertyId: property.id,
     roomTypeId: room.id,
+    physicalRoomId: physicalRoom.room_id,
   });
   const sessionHref = stepHref("session", {
     universityId: university.id,
@@ -1133,6 +1109,7 @@ function ReviewStep({
   const propertyDetailsParams = new URLSearchParams({
     roomTypeId: room.id,
     universityId: university.id,
+    physicalRoomId: physicalRoom.room_id,
   });
 
   if (session) {
@@ -1140,13 +1117,25 @@ function ReviewStep({
   }
 
   const propertyDetailsHref = `/properties/${property.slug}?${propertyDetailsParams.toString()}`;
+  const reviewHref = stepHref("review", {
+    universityId: university.id,
+    sessionId: session?.id,
+    propertyId: property.id,
+    physicalRoomId: physicalRoom.room_id,
+  });
+  const signInHref = `/login?next=${encodeURIComponent(reviewHref)}`;
+  const signUpParams = new URLSearchParams({
+    accountType: "student",
+    next: reviewHref,
+  });
+  const signUpHref = `/signup?${signUpParams.toString()}`;
 
   return (
     <BookingFrame
       step="review"
       sessionSelected={Boolean(session)}
-      title="Review your intended booking"
-      description="Check the institution, session, home, room type and annual amount. Nothing is reserved or charged on this page."
+      title="Review your exact room selection"
+      description="Check the institution, session, home, physical room and annual amount. Nothing is reserved or charged on this page."
     >
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div>
@@ -1162,7 +1151,7 @@ function ReviewStep({
               href={backHref}
               className="text-sm font-semibold text-[var(--emerald)] underline-offset-4 hover:underline"
             >
-              ← Change room type
+              ← Change physical room
             </Link>
           </div>
 
@@ -1203,9 +1192,19 @@ function ReviewStep({
               <dd className="text-sm font-semibold text-[var(--forest)]">
                 {room.name}
                 <span className="mt-1 block font-normal text-[var(--muted)]">
-                  Physical room assignment is handled by De Crown Agency after
-                  payment verification.
+                  Room {physicalRoom.room_code} ·{" "}
+                  {physicalRoom.occupancy_arrangement === "private"
+                    ? "private, one occupant"
+                    : `shared, up to ${physicalRoom.max_occupancy} occupants`}
                 </span>
+                {physicalRoom.feature_keys.length > 0 ? (
+                  <span className="mt-1 block font-normal capitalize text-[var(--muted)]">
+                    Features:{" "}
+                    {physicalRoom.feature_keys
+                      .map((key) => key.replaceAll("_", " "))
+                      .join(", ")}
+                  </span>
+                ) : null}
               </dd>
             </div>
           </dl>
@@ -1241,24 +1240,26 @@ function ReviewStep({
             </div>
           ) : null}
 
-          <div className="mt-6 border-l-2 border-[var(--gold)] pl-4">
+          <div className="mt-6 border-l-2 border-[#e8622c] pl-4">
             <p className="text-sm font-semibold text-[var(--forest)]">
               Annual payment, one transaction
             </p>
             <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
-              The full annual amount is payable in one transaction. Monthly
-              payments and instalments are not offered. Inspection is optional;
+              When checkout becomes available, the full annual amount is paid
+              in one transaction; monthly instalments are not offered. Payment
+              checkout is not available yet. Inspection is optional, and
               agreement signing is not a prerequisite.
             </p>
           </div>
 
           <p className="mt-5 text-xs leading-5 text-[var(--muted)]">
-            Listing availability is not a room hold. This review does not
-            create a booking, accept payment, or confirm accommodation.
+            This exact-room selection is not a hold. Availability may change
+            before checkout. This review does not create a booking or accept
+            payment.
           </p>
         </div>
 
-        <aside className="border border-[var(--border)] border-t-4 border-t-[var(--gold)] bg-white p-5 sm:p-6 lg:sticky lg:top-6">
+        <aside className="border-t-2 border-[#102a56] bg-white p-5 sm:p-6 lg:sticky lg:top-24">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
             Annual cost breakdown
           </p>
@@ -1309,16 +1310,38 @@ function ReviewStep({
               </p>
             ) : null}
           </div>
-          <button
-            type="button"
-            disabled
-            className="mt-5 min-h-12 w-full cursor-not-allowed rounded-xl bg-[var(--forest)] px-4 py-3 text-sm font-semibold text-white opacity-55"
-          >
-            Payment is not connected yet
-          </button>
-          <p className="mt-3 text-xs leading-5 text-[var(--muted)]">
-            No booking record or payment will be created from this review.
-          </p>
+          {session && studentProfile.isStudent && studentProfile.universityId === university.id ? (
+            <ConfirmRoomHold roomId={physicalRoom.room_id} sessionId={session.id} />
+          ) : !studentProfile.isStudent && !studentProfile.isAuthenticated ? (
+            <div className="mt-5 space-y-3">
+              <p className="text-sm leading-5 text-[var(--muted)]">
+                Sign in or create a student account to continue. Your exact
+                room and session will be kept for review.
+              </p>
+              <Link
+                href={signInHref}
+                className="inline-flex min-h-12 w-full items-center justify-center bg-[#102a56] px-4 py-3 text-sm font-semibold text-white hover:bg-[#1a3a70]"
+              >
+                Sign in to continue
+              </Link>
+              <Link
+                href={signUpHref}
+                className="inline-flex min-h-11 w-full items-center justify-center border border-[#102a56] px-4 py-2.5 text-sm font-semibold text-[#102a56] hover:bg-[#f1e9dc]"
+              >
+                Create a student account
+              </Link>
+            </div>
+          ) : !studentProfile.isStudent ? (
+            <p role="alert" className="mt-5 text-sm leading-6 text-[var(--muted)]">
+              This reservation requires a student account. Sign out and
+              continue with a student account; the selected room will remain
+              identified in this review link.
+            </p>
+          ) : (
+            <p className="mt-5 text-sm text-[var(--muted)]">
+              Update your student profile to this institution before holding this room.
+            </p>
+          )}
           <Link
             href={propertyDetailsHref}
             className="mt-4 inline-flex text-sm font-semibold text-[var(--emerald)] underline-offset-4 hover:underline"
@@ -1338,12 +1361,17 @@ export default async function BookingExperienceContent({
   const requestedStep = isBookingStep(params.step)
     ? params.step
     : "institution";
-  const [universities, properties, account] = await Promise.all([
+  const [universities, propertyResult, account] = await Promise.all([
     getUniversities(),
-    getPublishedProperties(),
+    getPublishedProperties(params.sessionId),
     getCurrentAccount(),
   ]);
+  if (propertyResult.status === "inventory_unavailable") {
+    return <main className="flex-1"><InventoryUnavailable retryHref="/book" /></main>;
+  }
+  const properties = propertyResult.properties;
   const studentProfile: StudentBookingProfile = {
+    isAuthenticated: Boolean(account.user),
     isStudent: account.profile?.role === "student",
     universityId: account.profile?.university_id ?? null,
     universityName:
@@ -1375,19 +1403,20 @@ export default async function BookingExperienceContent({
   const selectedProperty = propertyMatchesUniversity
     ? propertyFromQuery
     : null;
-  const selectedRoom = selectedProperty?.roomTypes.find(
+  const initialSelectedRoom = selectedProperty?.roomTypes.find(
     (room) => room.id === params.roomTypeId && room.availableRooms > 0,
   ) ?? null;
   const selectedUniversity = university ?? null;
   const propertyId = selectedProperty?.id ?? "";
-  const roomTypeId = selectedRoom?.id ?? "";
+  const roomTypeId = initialSelectedRoom?.id ?? "";
   const universityError =
     params.universityId && !university
       ? "Choose an institution from the directory."
       : null;
   const invalidPreselection =
     Boolean(params.propertyId) &&
-    (!selectedProperty || (Boolean(params.roomTypeId) && !selectedRoom));
+    (!selectedProperty ||
+      (Boolean(params.roomTypeId) && !initialSelectedRoom));
 
   if (requestedStep === "institution" || !selectedUniversity) {
     return (
@@ -1396,7 +1425,7 @@ export default async function BookingExperienceContent({
           universities={universities}
           selectedUniversity={selectedUniversity}
           property={selectedProperty}
-          selectedRoom={selectedRoom}
+          selectedRoom={initialSelectedRoom}
           studentProfile={studentProfile}
           propertyId={propertyId}
           roomTypeId={roomTypeId}
@@ -1436,6 +1465,36 @@ export default async function BookingExperienceContent({
     (sessionOptions.status === "available" &&
       sessionOptions.sessions.length === 0);
 
+  const needsPhysicalRoomInventory =
+    requestedStep === "roomType" || requestedStep === "review";
+  let physicalRooms: AvailablePhysicalRoom[] = [];
+  if (selectedSession && selectedProperty && needsPhysicalRoomInventory) {
+    try {
+      physicalRooms = await getAvailablePhysicalRooms(
+        selectedSession.id,
+        selectedProperty.id,
+        studentProfile.isStudent,
+      );
+    } catch (error) {
+      if (error instanceof RoomInventoryUnavailableError) {
+        return <main className="flex-1"><InventoryUnavailable retryHref="/book" /></main>;
+      }
+      throw error;
+    }
+  }
+  const selectedPhysicalRoom = physicalRooms.find(
+    (room) =>
+      room.room_id === params.physicalRoomId &&
+      room.property_id === selectedProperty?.id,
+  ) ?? null;
+  const selectedRoom = selectedPhysicalRoom
+    ? selectedProperty?.roomTypes.find(
+        (room) => room.id === selectedPhysicalRoom.room_type_id,
+      ) ?? null
+    : initialSelectedRoom;
+  const invalidPhysicalRoom =
+    Boolean(params.physicalRoomId) && !selectedPhysicalRoom;
+
   if (requestedStep === "session") {
     return (
       <SessionStep
@@ -1443,7 +1502,7 @@ export default async function BookingExperienceContent({
         sessionOptions={sessionOptions!}
         selectedSession={selectedSession}
         property={selectedProperty}
-        selectedRoom={selectedRoom}
+        selectedRoom={initialSelectedRoom}
         studentProfile={studentProfile}
         propertyId={propertyId}
         roomTypeId={roomTypeId}
@@ -1529,9 +1588,11 @@ export default async function BookingExperienceContent({
         session={selectedSession}
         sessionUnavailable={sessionUnavailable}
         property={selectedProperty}
-        selectedRoom={selectedRoom}
+        physicalRooms={physicalRooms}
+        selectedPhysicalRoom={selectedPhysicalRoom}
         studentProfile={studentProfile}
-        invalidRoomSelection={Boolean(params.roomTypeId) && !selectedRoom}
+        invalidRoomSelection={invalidPhysicalRoom}
+        requestedPhysicalRoomId={params.physicalRoomId}
       />
     );
   }
@@ -1551,16 +1612,18 @@ export default async function BookingExperienceContent({
     );
   }
 
-  if (!selectedRoom) {
+  if (!selectedRoom || !selectedPhysicalRoom) {
     return (
       <RoomTypeStep
         university={selectedUniversity}
         session={selectedSession}
         sessionUnavailable={reviewSessionUnavailable}
         property={selectedProperty}
-        selectedRoom={null}
+        physicalRooms={physicalRooms}
+        selectedPhysicalRoom={null}
         studentProfile={studentProfile}
-        invalidRoomSelection={Boolean(params.roomTypeId)}
+        invalidRoomSelection={invalidPhysicalRoom}
+        requestedPhysicalRoomId={params.physicalRoomId}
       />
     );
   }
@@ -1572,6 +1635,7 @@ export default async function BookingExperienceContent({
       sessionUnavailable={sessionUnavailable}
       property={selectedProperty}
       room={selectedRoom}
+      physicalRoom={selectedPhysicalRoom}
       studentProfile={studentProfile}
       missingSession={!selectedSession}
     />
