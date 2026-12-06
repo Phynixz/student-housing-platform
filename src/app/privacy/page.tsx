@@ -1,11 +1,11 @@
 import LegalPageLayout from "@/components/legal/LegalPageLayout";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
+import StudentSiteFooter from "@/components/layout/StudentSiteFooter";
+import StudentSiteHeader from "@/components/layout/StudentSiteHeader";
 
 export default function PrivacyPage() {
   return (
-    <>
-      <SiteHeader />
+    <div className="student-experience flex min-h-full flex-1 flex-col">
+      <StudentSiteHeader />
       <main className="flex-1 bg-[var(--paper)]">
         <LegalPageLayout
           eyebrow="Privacy"
@@ -105,7 +105,7 @@ export default function PrivacyPage() {
           ]}
         />
       </main>
-      <SiteFooter />
-    </>
+      <StudentSiteFooter />
+    </div>
   );
 }

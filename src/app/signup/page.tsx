@@ -2,8 +2,8 @@ import { Suspense } from "react";
 
 import AuthLoadingSkeleton from "@/components/auth/AuthLoadingSkeleton";
 import SignupContent from "@/components/auth/SignupContent";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
+import StudentSiteFooter from "@/components/layout/StudentSiteFooter";
+import StudentSiteHeader from "@/components/layout/StudentSiteHeader";
 
 interface SignupPageProps {
   searchParams: Promise<{
@@ -14,15 +14,15 @@ interface SignupPageProps {
 }
 
 export const metadata = {
-  title: "Create an account",
+  title: "Create your account",
   description:
-    "Choose Tenant or Landlord, then create the Student Housing account and workspace that fit.",
+    "Create a De Crown Cottage account to continue your accommodation journey.",
 };
 
 export default function SignupPage({ searchParams }: SignupPageProps) {
   return (
-    <>
-      <SiteHeader />
+    <div className="student-experience flex min-h-full flex-1 flex-col">
+      <StudentSiteHeader />
       <main className="auth-page flex-1">
         <Suspense
           fallback={
@@ -34,7 +34,7 @@ export default function SignupPage({ searchParams }: SignupPageProps) {
           <SignupContent searchParams={searchParams} />
         </Suspense>
       </main>
-      <SiteFooter />
-    </>
+      <StudentSiteFooter />
+    </div>
   );
 }

@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 
 import { resetPassword } from "@/app/login/actions";
 import PasswordField from "@/components/auth/PasswordField";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
+import StudentSiteFooter from "@/components/layout/StudentSiteFooter";
+import StudentSiteHeader from "@/components/layout/StudentSiteHeader";
 import { getCurrentUser } from "@/lib/supabase/auth-server";
 
 interface ResetPasswordPageProps {
@@ -86,8 +86,8 @@ export default function ResetPasswordPage({
   searchParams,
 }: ResetPasswordPageProps) {
   return (
-    <>
-      <SiteHeader />
+    <div className="student-experience flex min-h-full flex-1 flex-col">
+      <StudentSiteHeader />
       <main className="flex-1 bg-[var(--paper)]">
         <Suspense
           fallback={
@@ -100,7 +100,7 @@ export default function ResetPasswordPage({
           <ResetPasswordContent searchParams={searchParams} />
         </Suspense>
       </main>
-      <SiteFooter />
-    </>
+      <StudentSiteFooter />
+    </div>
   );
 }

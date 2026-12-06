@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 
 import CheckEmailContent from "@/components/auth/CheckEmailContent";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
+import StudentSiteFooter from "@/components/layout/StudentSiteFooter";
+import StudentSiteHeader from "@/components/layout/StudentSiteHeader";
 
 interface CheckEmailPageProps {
   searchParams: Promise<{
@@ -18,8 +18,8 @@ export default function CheckEmailPage({
   searchParams,
 }: CheckEmailPageProps) {
   return (
-    <>
-      <SiteHeader />
+    <div className="student-experience flex min-h-full flex-1 flex-col">
+      <StudentSiteHeader />
       <main className="flex min-h-[70vh] items-center bg-[var(--paper)] px-5 py-16">
         <Suspense
           fallback={
@@ -33,7 +33,7 @@ export default function CheckEmailPage({
           <CheckEmailContent searchParams={searchParams} />
         </Suspense>
       </main>
-      <SiteFooter />
-    </>
+      <StudentSiteFooter />
+    </div>
   );
 }

@@ -2,8 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { submitSupportRequest } from "@/app/support/actions";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
+import StudentSiteFooter from "@/components/layout/StudentSiteFooter";
+import StudentSiteHeader from "@/components/layout/StudentSiteHeader";
 import { getCurrentAccount } from "@/lib/data/account";
 import { SUPPORT_EMAIL } from "@/lib/support";
 
@@ -163,8 +163,8 @@ async function SupportContent({ searchParams }: SupportPageProps) {
 
 export default function SupportPage({ searchParams }: SupportPageProps) {
   return (
-    <>
-      <SiteHeader />
+    <div className="student-experience flex min-h-full flex-1 flex-col">
+      <StudentSiteHeader />
       <main className="flex-1 bg-[var(--paper)]">
         <Suspense
           fallback={
@@ -177,7 +177,7 @@ export default function SupportPage({ searchParams }: SupportPageProps) {
           <SupportContent searchParams={searchParams} />
         </Suspense>
       </main>
-      <SiteFooter />
-    </>
+      <StudentSiteFooter />
+    </div>
   );
 }

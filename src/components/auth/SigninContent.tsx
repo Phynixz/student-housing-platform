@@ -19,15 +19,24 @@ export default async function SigninContent({
 }: SigninContentProps) {
   const params = await searchParams;
   const nextPath = safeNextPath(params.next);
+  const isStudentJourney = /^\/(?:book|account|properties)(?:\/|\?|$)/.test(
+    nextPath,
+  );
+  const signupParams = new URLSearchParams({ next: nextPath });
+  if (isStudentJourney) signupParams.set("accountType", "student");
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 lg:py-16">
       <AuthShell
         eyebrow="Welcome back"
         title="Pick up where your search left off."
-        description="Sign in to revisit saved homes, manage inspection requests, or continue with your property workspace."
-        secondaryText="New to Student Housing?"
-        secondaryHref={`/signup?next=${encodeURIComponent(nextPath)}`}
+        description={
+          isStudentJourney
+            ? "Sign in to continue with your selected residence and exact physical room."
+            : "Sign in to revisit saved homes, manage inspection requests, or continue to your workspace."
+        }
+        secondaryText={isStudentJourney ? "New to De Crown Cottage?" : "New to Student Housing?"}
+        secondaryHref={`/signup?${signupParams.toString()}`}
         secondaryLinkLabel="Create an account"
       >
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--auth-green)]">

@@ -2,8 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { requestPasswordReset } from "@/app/login/actions";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
+import StudentSiteFooter from "@/components/layout/StudentSiteFooter";
+import StudentSiteHeader from "@/components/layout/StudentSiteHeader";
 
 interface ForgotPasswordPageProps {
   searchParams: Promise<{
@@ -91,8 +91,8 @@ export default function ForgotPasswordPage({
   searchParams,
 }: ForgotPasswordPageProps) {
   return (
-    <>
-      <SiteHeader />
+    <div className="student-experience flex min-h-full flex-1 flex-col">
+      <StudentSiteHeader />
       <main className="flex-1 bg-[var(--paper)]">
         <Suspense
           fallback={
@@ -105,7 +105,7 @@ export default function ForgotPasswordPage({
           <ForgotPasswordContent searchParams={searchParams} />
         </Suspense>
       </main>
-      <SiteFooter />
-    </>
+      <StudentSiteFooter />
+    </div>
   );
 }

@@ -2,8 +2,8 @@ import { Suspense } from "react";
 
 import AuthLoadingSkeleton from "@/components/auth/AuthLoadingSkeleton";
 import SigninContent from "@/components/auth/SigninContent";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
+import StudentSiteFooter from "@/components/layout/StudentSiteFooter";
+import StudentSiteHeader from "@/components/layout/StudentSiteHeader";
 
 interface LoginPageProps {
   searchParams: Promise<{
@@ -16,13 +16,13 @@ interface LoginPageProps {
 export const metadata = {
   title: "Sign in",
   description:
-    "Sign in to your Student Housing account to manage saved homes, inspection requests, or property listings.",
+    "Sign in to De Crown Cottage to continue with your student accommodation journey.",
 };
 
 export default function LoginPage({ searchParams }: LoginPageProps) {
   return (
-    <>
-      <SiteHeader />
+    <div className="student-experience flex min-h-full flex-1 flex-col">
+      <StudentSiteHeader />
       <main className="auth-page flex-1">
         <Suspense
           fallback={
@@ -34,7 +34,7 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
           <SigninContent searchParams={searchParams} />
         </Suspense>
       </main>
-      <SiteFooter />
-    </>
+      <StudentSiteFooter />
+    </div>
   );
 }

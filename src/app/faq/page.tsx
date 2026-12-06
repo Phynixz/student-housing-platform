@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
+import StudentSiteFooter from "@/components/layout/StudentSiteFooter";
+import StudentSiteHeader from "@/components/layout/StudentSiteHeader";
 
 export const metadata: Metadata = {
   title: "Frequently Asked Questions",
@@ -18,7 +18,7 @@ const faqSections = [
       {
         question: "How do I find accommodation?",
         answer:
-          "Explore published homes to compare their location, rent, room availability, and facilities. Open a listing for its details, and contact the provider to confirm anything important before making a decision.",
+          "Explore published homes to compare their location, annual rent, and facilities. Open a residence, choose an academic session, and review its verified physical rooms and remaining capacity before you decide.",
       },
       {
         question: "What does a verified listing mean?",
@@ -28,7 +28,7 @@ const faqSections = [
       {
         question: "How current is the availability information?",
         answer:
-          "Listings show when availability was last updated. Availability can change, so contact the provider to confirm that a room is still available before making plans.",
+          "Room availability is specific to the academic session you choose and is checked again before a hold. Availability can change; a room is not reserved until the server confirms your hold.",
       },
       {
         question: "Can I save a property?",
@@ -54,7 +54,7 @@ const faqSections = [
       {
         question: "What should I know before making a payment?",
         answer:
-          "Only continue through the platform's payment checkout when it is offered. Before authorizing, carefully check the amount, currency, recipient, and payment details shown at checkout. Never share your card number, security code, password, or sign-in code in a message.",
+          "Payment checkout for exact-room bookings is not available yet. Do not send payment details by message. When checkout becomes available, review the amount, currency, recipient, and details shown before authorizing a transaction.",
       },
       {
         question: "What if I have a question about a payment or refund?",
@@ -83,8 +83,8 @@ const faqSections = [
 
 export default function FAQPage() {
   return (
-    <>
-      <SiteHeader />
+    <div className="student-experience flex min-h-full flex-1 flex-col">
+      <StudentSiteHeader />
       <main className="flex-1 bg-[var(--paper)]">
         <div className="mx-auto max-w-4xl px-5 py-14 lg:px-8 lg:py-20">
           <header className="border-b border-[var(--border)] pb-8">
@@ -147,7 +147,7 @@ export default function FAQPage() {
           </aside>
         </div>
       </main>
-      <SiteFooter />
-    </>
+      <StudentSiteFooter />
+    </div>
   );
 }

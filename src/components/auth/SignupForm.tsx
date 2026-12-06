@@ -25,9 +25,9 @@ const accountTypes: {
 }[] = [
   {
     value: "student",
-    title: "Tenant",
+    title: "Student",
     description: "Find a student home that fits your next chapter.",
-    detail: "Save homes · request inspections · track your search",
+    detail: "Save homes · reserve a room · track your booking",
   },
   {
     value: "provider",
@@ -96,7 +96,7 @@ export default function SignupForm({
           ) : null}
 
           <fieldset className="mt-6">
-            <legend className="sr-only">Choose Tenant or Landlord</legend>
+            <legend className="sr-only">Choose Student or Landlord</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               {accountTypes.map((option) => {
                 const isSelected = accountType === option.value;
