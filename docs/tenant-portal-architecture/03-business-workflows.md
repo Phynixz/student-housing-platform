@@ -4,9 +4,9 @@ These target workflows implement the founder-confirmed decisions. The live marke
 
 ## A. Guest discovery and progressive onboarding
 
-1. Anyone can browse listings, approved prices, physical-room availability summaries, and property information without registering.
+1. Anyone can browse listings, approved prices, and property information without registering. Show physical-room availability only when calculated for an identified session at the property's institution; it is advisory until a database hold succeeds.
 2. Account registration collects only full name, email, phone, and password.
-3. At booking, collect the university/session and basic accommodation information necessary for that booking.
+3. At booking, derive the university from the selected property, validate/select an eligible academic session, and collect only the basic accommodation information necessary for that booking.
 4. Collect student ID, matriculation number, photo, government ID, guardian details, or other documents only after booking or when a defined operational need exists. Explain purpose and stage; do not make the entire document set a registration gate.
 
 ## B. Applications and multiple choices
@@ -26,13 +26,13 @@ These target workflows implement the founder-confirmed decisions. The live marke
 
 ## D. Room reservation and payment
 
-1. Tenant chooses an individual available physical room—not a bedspace. Room capacity is descriptive, not independently bookable inventory. Group bookings, co-applicants, invitations, and split payments are deferred.
-2. The backend atomically reserves that specific room for the tenant/session before presenting payment. Concurrent requests cannot hold or confirm the same room.
+1. Tenant chooses an individual available physical room—not a separately managed bedspace. The room has a private/shared arrangement and maximum occupancy; each booking consumes one student slot in that exact room. Group bookings, co-applicants, invitations, and split payments are deferred.
+2. The backend atomically reserves one slot in that specific room for the tenant/session before presenting payment. It serializes competing room holds, checks all overlapping session allocations and active reservations, and enforces the room's effective capacity.
 3. The tenant has **five minutes** from reservation to initiate payment. If no payment is initiated in that window, the system may expire the hold and release the room.
 4. Once payment is initiated, the initial five-minute timer no longer controls release. While payment is processing or uncertain, retain the reservation and reconcile through provider verification/webhooks. Do not create another charge while an earlier attempt is uncertain.
 5. The tenant pays the entire session obligation in one transaction. Retry only after a prior failure is conclusive and retry rules permit; a retry is not an instalment and does not create a new obligation.
 6. A browser redirect or client success state is not proof. Verify amount, currency, unique server-generated reference, reservation, and provider state server-side; process webhook/reconciliation idempotently.
-7. On successful verified payment for a valid reservation, automatically confirm the reserved room and activate the tenant’s stay for that session. No additional routine agency approval is required after payment. The tenant gets the active accommodation dashboard and payment receipt.
+7. On successful independently verified payment for a valid reservation, automatically allocate the exact held room/slot and activate the tenant’s stay for that session. Booking, allocation, and audit state commit consistently. No room substitution or additional routine agency allocation is required. The tenant sees confirmation only when an allocation exists.
 8. Conclusive failure or confirmed abandonment may permit reservation release through an explicit transition. Uncertain cases must be reconciled and escalated to agency operations rather than held indefinitely. Detailed timeouts/retry handling must not conflict with deferred cancellation/refund policies.
 
 The ordinary “paid but no room” case is prevented by reservation before checkout. Exceptional inability to honour a confirmed booking still needs a remedy; do not leave a tenant without an outcome or invent a refund policy.
@@ -68,4 +68,4 @@ F-08 merchant of record, split settlement, commission calculation/settlement tim
 
 ## State and audit guardrails
 
-Represent at minimum the application/eligibility state (if applicable), room hold, payment attempt, confirmed booking/stay, renewal, support, maintenance, and agency actions as distinct, auditable transitions. A hold expires only before payment initiation; payment uncertainty retains the hold. Verified payment confirms the held room automatically. Every transaction and activity initiated by tenants, landlords, staff, or trusted integrations is attributed and timestamped; sensitive document access is logged. Detailed audit event taxonomy and retention are deferred.
+Represent at minimum the application/eligibility state (if applicable), exact-room slot hold, payment attempt, allocation/confirmed stay, renewal, support, maintenance, and agency actions as distinct, auditable transitions. A hold expires only before payment initiation; payment uncertainty retains the exact slot. Verified payment automatically allocates the held room. Allocation failure remains an explicit recovery state with durable retry/escalation; it is never presented as successful accommodation. Every transaction and activity initiated by tenants, landlords, staff, or trusted integrations is attributed and timestamped; sensitive document access is logged. Detailed audit event taxonomy and retention are deferred.

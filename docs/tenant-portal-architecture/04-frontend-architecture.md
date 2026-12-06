@@ -27,11 +27,11 @@ Keep `/account` compatible until links and behavior are deliberately migrated. R
 
 ## Tenant experience
 
-Public browse shows verified property, approved annual/session pricing, and genuine room availability without account creation.
+Public browse shows verified property and approved annual/session pricing without account creation. Show session-specific physical-room availability only when the session is known and validated for the property's institution; the displayed count is advisory, never a guarantee before a database hold.
 
-Registration asks only full name, email, phone, and password. Booking collects university/session and basic accommodation information. Documents such as student ID, matriculation, photo ID, or guardian details are requested only after booking or when operationally necessary, with purpose explained.
+Registration asks only full name, email, phone, and password. Booking derives the university from the selected property, validates/selects an eligible academic session, and collects only basic accommodation information. Documents such as student ID, matriculation, photo ID, or guardian details are requested only after booking or when operationally necessary, with purpose explained.
 
-The booking UI lets the tenant choose an **individual physical room**. Capacity describes occupancy of that room; the UI must not present bedspaces or group bookings as separate inventory. On reservation, show the selected room and a clear five-minute deadline to initiate full-session payment. If payment starts, explain that the room remains reserved while provider status is reconciled. A return from payment shows verified, failed, or pending state from the server. On verified success, automatically show the confirmed room, active session accommodation, and receipt.
+The booking UI lets the tenant choose an **individual physical room** and occupancy arrangement. A room's maximum occupancy is not a separately bookable bedspace catalogue: each single-student booking consumes one slot, up to effective capacity one for private occupancy or `max_occupancy` for shared occupancy. On reservation, show the selected room and a clear five-minute deadline to initiate full-session payment. If payment starts, explain that the exact room/slot remains reserved while provider status is reconciled. A return from payment shows verified, failed, or pending state from the server. Show confirmed accommodation only after verified payment and allocation of that exact room; a recovery-pending state is not success.
 
 Payment views show university/session label and exact configured dates, approved annual rent plus all applicable listed property fee lines, one full amount, transaction history, and verified receipt. Do not present instalments, monthly amounts, settlement allocations, provisional refund promises, or final cancellation terms.
 
@@ -45,7 +45,7 @@ Do not expose private documents, credentials, internal agency discussions, payme
 
 ## Agency operations
 
-Provide interfaces for session-date setup, landlord pricing proposal review/effective dates, room registration/availability, exceptional reservation/payment reconciliation, support assignment, and maintenance coordination. Routine successful payment must automatically confirm the reserved room and activate the tenant; do not add a routine post-payment approval screen. Access/audit is required for sensitive reads and actions.
+Provide interfaces for session-date setup, landlord pricing proposal review/effective dates, room registration/features/occupancy arrangement/capacity/operational availability, exceptional reservation/payment reconciliation, allocation-recovery monitoring, support assignment, and maintenance coordination. Routine successful payment must automatically allocate the exact reserved room and activate the tenant; do not add a routine post-payment allocation or approval screen. Agency staff may not substitute another room through an exception interface. Access/audit is required for sensitive reads and actions.
 
 ## Shared design and accessibility
 
@@ -56,8 +56,8 @@ Required state coverage: no applications; no available rooms; hold expired; paym
 ## Frontend acceptance checks
 
 - Guest can browse without registering.
-- A selected physical room is reserved before payment; client countdown cannot determine expiry.
-- Payment pending/uncertain retains the room; verified success auto-activates the reserved room.
+- The selected physical room and one occupancy slot are reserved before payment; client countdown cannot determine expiry.
+- Payment pending/uncertain retains the exact slot; verified success auto-allocates that room. Shared capacity is never exceeded.
 - No tenant/landlord manual allocation or routine post-payment agency approval control.
 - Landlord sees founder-approved property oversight/basic occupant fields but cannot perform excluded operational controls.
 - No bedspace/group booking, monthly billing, instalments, agreement upload/signing, or unapproved refund promises.

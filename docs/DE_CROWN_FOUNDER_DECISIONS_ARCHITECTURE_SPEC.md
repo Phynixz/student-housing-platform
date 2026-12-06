@@ -130,12 +130,18 @@ The agreed direction is to avoid taking an accommodation payment for a
 room that is no longer available.
 
 -   A tenant selects an individual available physical room.
--   The platform atomically reserves that room before enabling payment.
--   The reservation must prevent another applicant from holding or
-    confirming the same room concurrently.
+-   The platform atomically reserves that exact room or one student
+    occupancy slot before enabling payment.
+-   Availability is enforced across overlapping session dates. A private
+    room permits one student; a shared room permits separate student
+    bookings only up to its defined maximum occupancy. Concurrent holds
+    must not exceed the applicable capacity.
 -   Payment is initiated only against the room reservation.
 -   Successful server-side payment verification confirms the reserved
     room and activates the tenant automatically.
+-   Payment success must allocate the exact physical room/slot selected
+    and held before checkout. The system must not silently substitute
+    another room or require routine agency allocation.
 -   If payment has not been initiated before the initial hold expires,
     release the room.
 -   If payment is processing or its result is uncertain, do not release
@@ -398,9 +404,19 @@ expiring documents.**
 -   A room's capacity describes how many occupants the room can
     accommodate; it does not create multiple separately bookable
     inventory units.
+-   Record physical-room features separately from occupancy arrangement.
+    Features include self-contained, furnished, private bathroom, and
+    other room attributes. Occupancy arrangement is either private or
+    shared; a self-contained room may use either arrangement.
+-   Every physical room has a defined maximum occupancy. Private
+    occupancy permits one student for an overlapping session. Shared
+    occupancy permits separate student bookings up to the room's
+    maximum occupancy.
 -   De Crown Agency is responsible for registering rooms, maintaining
-    room information, controlling availability, managing allocations and
-    coordinating inventory operations.
+    room information, controlling availability, and coordinating
+    inventory operations. Successful payment automatically allocates the
+    exact held room/slot; agency staff oversee exceptions rather than
+    routinely assigning rooms after payment.
 -   Landlords may provide information or report corrections/issues, but
     do not independently create rooms, change availability or allocate
     tenants.
@@ -445,9 +461,14 @@ discussions but do not map neatly to one original F-01 to F-14 question.
     a receipt/transaction record.
 -   No additional routine agency approval is required after successful
     payment.
--   Agency personnel retain authority over exceptional/manual inventory
-    operations. Automatic confirmation of a valid held room does not
-    grant tenants or landlords general allocation authority.
+-   The allocation is of the exact held physical room/slot. A verified
+    payment that cannot be allocated is an explicit recovery exception;
+    it must not be shown as successful accommodation, silently assigned
+    another room, or lost. Retry and escalation are idempotent.
+-   Agency personnel retain operational oversight and authority over
+    exceptional inventory operations. Automatic allocation of a valid
+    held room does not grant tenants or landlords general allocation
+    authority.
 
 ### 3.2 Renewal and next-session accommodation
 

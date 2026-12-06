@@ -23,6 +23,7 @@ and any automatic financial processing remain blocked by the gate above.
 | Method / path | Contract |
 |---|---|
 | `GET /api/properties` / property detail | Public listing and approved prices; no registration required |
+| `GET /api/properties/:propertyId/rooms?sessionId=:sessionId` | Public-safe physical-room attributes and advisory remaining slots for a valid session at the property's institution; no student or payment data |
 | `GET /api/tenant/dashboard` | Own applications, reservations, sessions, active stay, payments, support and notifications |
 | `GET/POST /api/tenant/applications` | Own application list/create; multiple active options allowed; do not require unapproved document set |
 | `GET /api/tenant/applications/:id` | Own details/status and authorized document metadata |
@@ -44,7 +45,7 @@ and any automatic financial processing remain blocked by the gate above.
 | `POST /api/agency/rooms` / `PATCH /api/agency/rooms/:id` | Register/maintain actual room inventory and availability |
 | `GET /api/agency/reservations` | Operational view of holds and payment states |
 | `POST /api/agency/reservations/:id/reconcile` | Restricted, audited reconciliation for uncertain provider state; does not finalize refund policy |
-| `POST /api/agency/reservations/:id/exception` | Exceptional/manual room operation only, with reason and comprehensive audit |
+| `POST /api/agency/reservations/:id/exception` | Exceptional reconciliation/escalation only, with reason and comprehensive audit; must not substitute a room or bypass exact-room allocation |
 | `GET/POST /api/agency/support` | Assign, respond to, and resolve authorized support requests |
 | `GET/POST /api/agency/maintenance` | Assess, assign, coordinate and track work; spending authorization rules remain open |
 | `GET /api/landlord/properties/:id/oversight` | Property-scoped approved inventory, basic occupants, revenue/payment, settlement and maintenance reports; read-only operationally |
@@ -61,11 +62,11 @@ and financial-processing steps in this section must not be implemented or
 enabled until F-08/F-09 resolution and separate approval. Non-financial room
 reservation design does not itself authorize a payment integration.
 
-1. `RoomReservationService` validates tenant/session/room and atomically claims one individual room for one applicant/session. It prevents concurrent active holds/confirmed bookings, snapshots approved pricing, and sets a five-minute payment-initiation deadline.
-2. `ReservationExpiryService` releases an uninitiated hold after five minutes. It must not release a reservation once payment is initiated and unresolved. Conclusive failure/abandonment release is explicit and policy-aware; uncertain attempts are reconciled/escalated, not held indefinitely.
+1. `RoomReservationService` validates tenant/session/room, derives the property's institution, locks the room row, counts active reservations/allocations overlapping session dates, and atomically claims one student slot in the exact room. Effective capacity is one for private occupancy or `max_occupancy` for shared occupancy. It prevents concurrent overbooking, snapshots approved pricing, and sets a five-minute payment-initiation deadline.
+2. `ReservationExpiryService` releases only an uninitiated `held` reservation after five minutes. It must not release a reservation once payment is initiated or uncertain. Conclusive failure/abandonment release is explicit and policy-aware; uncertain attempts are reconciled/escalated, not held indefinitely.
 3. `PaymentInitializationService` accepts reservation ID, derives the full amount/currency/reference server-side, returns an existing valid attempt on safe retries, and refuses duplicate charges while an attempt is processing/uncertain.
 4. `PaymentVerificationService` validates provider signature and server-to-server transaction details, amount, currency, reference and reservation; deduplicates events, locks the obligation/reservation transactionally, and stores the verified result.
-5. After successful verification for a valid reservation, `BookingActivationService` atomically confirms the reserved room, creates/activates the session accommodation record, and makes the receipt available. This routine transition is automatic; no additional agency approval. Manual agency intervention is exception-only.
+5. After successful verification for a valid reservation, `BookingActivationService` atomically allocates the exact room/slot already selected and held, updates booking/allocation/stay state, and makes the receipt available. This routine transition is automatic; no additional agency allocation or approval. A durable, idempotent retry task handles transient allocation failure and targets only the original room; persistent conflict remains an explicit agency exception and cannot be called successful accommodation.
 
 The exact Paystack settlement, commission, merchant-of-record, maintenance reserve, refunds, cancellation, chargebacks, reversals, or recovery operations are not specified here. F-08/F-09 are deferred; do not implement or describe these financial consequences as decided.
 

@@ -62,7 +62,7 @@ src/
       pricing.ts                              [new]
       room-reservations.ts                    [new] atomic holds and expiry
       payment-verification.ts                 [new/evolve existing; blocked on F-08/F-09]
-      booking-activation.ts                   [new] verified payment confirms held room
+      booking-activation.ts                   [new] verified payment allocates exact held room/slot; idempotent recovery
       documents.ts                            [new] access/retention auditing
       audit.ts                                [new] transition and access events
       support.ts                              [new]
@@ -103,7 +103,7 @@ Data module / Supabase client (user-scoped by default)
 Postgres constraints + RLS / private Storage policies
 ```
 
-Presentation components do not query Supabase directly. Domain services do not depend on React. Payment integration is server-only. Room reservations and automatic payment-confirmation activation use a transaction/RPC so concurrent clients cannot double-reserve or double-confirm the same physical room.
+Presentation components do not query Supabase directly. Domain services do not depend on React. Payment integration is server-only. Exact-room reservation and automatic payment-confirmation allocation use a transaction/RPC so concurrent clients cannot exceed a private/shared room's session-overlapping capacity or create duplicate allocations.
 
 ## Naming and ownership boundaries
 

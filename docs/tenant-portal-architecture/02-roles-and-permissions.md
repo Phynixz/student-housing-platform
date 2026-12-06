@@ -18,15 +18,15 @@ Legend: **R** read; **C** create/submit; **U** own allowed updates; **P** propos
 
 | Capability / data | Guest | Tenant | Landlord | Trusted agency admin | Platform owner | Payment provider/backend |
 |---|---:|---:|---:|---:|---:|---:|
-| Browse public verified listings, approved prices and room availability | R | R | R | R | R | — |
+| Browse public verified listings, approved prices and session-validated room availability | R | R | R | R | R | — |
 | Own account/profile | — | C/R/U allowed fields | C/R/U allowed fields | R/U own profile | R/U own profile | — |
 | Submit/multiple active applications | — | C/R own | — | R/A case operations | R/A | — |
 | Choose one physical room and create own short reservation | — | C/R own, subject to server availability | — | R/exception handling | R/A exceptions | — |
 | Read own payment history/receipt and booking status | — | R own | — | R where operationally needed | R | R processing only |
 | Verify payment / change payment state | — | — | — | R/exception handling; no client override | A through trusted backend | V server-side, idempotent |
-| Automatic confirmation of a valid reserved room after verified payment | — | R outcome | R property outcome | — for routine confirmations; handle exceptions | — for routine confirmations; supervise exceptions | Trigger verified event only |
+| Automatic allocation of exact held room after verified payment | — | R outcome | R property outcome | — for routine allocation; handle exceptions | — for routine allocation; supervise exceptions | Verified event triggers backend allocation |
 | Exceptional/manual inventory action | — | — | Report correction only | A if explicitly authorized and audited | A | — |
-| Create rooms/change availability/allocate room | — | — | —; may provide info/report issue | A, agency-controlled | A | — |
+| Create rooms/change operational availability | — | — | —; may provide info/report issue | A, agency-controlled | A | — |
 | Property-level landlord oversight | — | — | R own property: status, room/occupancy counts, occupancy %, revenue/payments, outstanding settlements, maintenance expense/reports, verification updates, progress, announcements, operational reports | R all authorized operations | R all | — |
 | Basic occupant information (name, assigned room, start/end, occupancy status) | — | R own stay | R only for own property | R case/operations scope | R | — |
 | Private application/identity/education/guardian documents | — | R own | — | R only when responsibility requires it; each access logged | R when operationally necessary; logged | — |
@@ -42,7 +42,7 @@ Landlord oversight is deliberately broader than the first draft: approved proper
 
 ## Reservation and activation authority
 
-The tenant can request a reservation for an individually selected available room; the backend performs the atomic inventory operation and applies the five-minute pre-payment initiation hold. The tenant does not allocate or manipulate room inventory. After server-side payment verification, the system automatically confirms that reserved room and activates the stay. This is not tenant-granted allocation authority and requires no routine post-payment agency approval. Trusted agency administrators handle only exceptional/manual inventory operations, with audit.
+The tenant can request a reservation for an individually selected available room; the backend performs the atomic inventory operation and applies the five-minute pre-payment initiation hold to one student slot in that exact room. Private occupancy allows one student; shared occupancy allows up to the room's verified maximum. The tenant does not allocate or manipulate room inventory. After independent server-side payment verification, the system automatically allocates the reserved room/slot and activates the stay. This is not tenant-granted allocation authority and requires no routine post-payment agency action. Trusted agency administrators handle only exceptional inventory operations, with audit; they cannot silently substitute another room.
 
 ## Authorization requirements
 
