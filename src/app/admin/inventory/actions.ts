@@ -28,6 +28,33 @@ function textField(formData: FormData, name: string) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function repeatedTextFields(formData: FormData, name: string) {
+  return formData
+    .getAll(name)
+    .filter((value): value is string => typeof value === "string")
+    .map((value) => value.trim())
+    .filter(Boolean);
+}
+
+function occupancyCapacity(formData: FormData) {
+  const arrangement = textField(formData, "occupancyArrangement");
+  const capacityText = textField(formData, "maxOccupancy");
+  const capacity = Number(capacityText);
+
+  if (
+    !/^[1-9]\d*$/.test(capacityText) ||
+    !Number.isSafeInteger(capacity) ||
+    !(
+      (arrangement === "private" && capacity === 1) ||
+      (arrangement === "shared" && capacity >= 2)
+    )
+  ) {
+    return null;
+  }
+
+  return { arrangement, capacity };
+}
+
 function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
     value,
@@ -109,6 +136,20 @@ function databaseFailureMessage(error: unknown, fallback: string) {
     "A physical room with an active allocation cannot be taken out of service."
   ) {
     return "This room has an active allocation and cannot be taken out of service.";
+  }
+
+  if (
+    databaseError.message ===
+    "A room with an active or unresolved legacy booking cannot be taken out of service."
+  ) {
+    return "This room type has an active booking without a physical-room link. Resolve it before changing room status.";
+  }
+
+  if (
+    databaseError.message ===
+    "Room occupancy cannot change while an active booking claims one of its slots."
+  ) {
+    return "Room capacity cannot change while a booking holds one of its occupancy units.";
   }
 
   return fallback;
@@ -228,6 +269,8 @@ export async function registerPhysicalRoom(formData: FormData) {
   const roomTypeId = textField(formData, "roomTypeId");
   const roomCode = textField(formData, "roomCode");
   const operationalStatus = textField(formData, "operationalStatus");
+  const occupancy = occupancyCapacity(formData);
+  const featureKeys = repeatedTextFields(formData, "featureKeys");
 
   if (!isUuid(roomTypeId)) {
     inventoryRedirect("error", "Choose a property room type.", "rooms");
@@ -246,14 +289,24 @@ export async function registerPhysicalRoom(formData: FormData) {
       "rooms",
     );
   }
+  if (!occupancy) {
+    inventoryRedirect(
+      "error",
+      "Private rooms require capacity 1; shared rooms require verified capacity of at least 2.",
+      "rooms",
+    );
+  }
 
   try {
-    await supabaseSecretRest<string>("rpc/register_property_room", {
+    await supabaseSecretRest<string>("rpc/register_verified_property_room", {
       method: "POST",
       body: JSON.stringify({
         p_room_type_id: roomTypeId,
         p_room_code: roomCode,
         p_operational_status: operationalStatus,
+        p_occupancy_arrangement: occupancy.arrangement,
+        p_max_occupancy: occupancy.capacity,
+        p_feature_keys: featureKeys,
       }),
     });
   } catch (error) {
@@ -265,7 +318,55 @@ export async function registerPhysicalRoom(formData: FormData) {
     );
   }
 
-  inventoryRedirect("message", "Physical room registered.", "rooms");
+  inventoryRedirect(
+    "message",
+    "Physical room registered with verified occupancy.",
+    "rooms",
+  );
+}
+
+export async function updatePhysicalRoomOccupancy(formData: FormData) {
+  await requireAdmin("/admin/inventory");
+
+  const roomId = textField(formData, "roomId");
+  const occupancy = occupancyCapacity(formData);
+  const featureKeys = repeatedTextFields(formData, "featureKeys");
+
+  if (!isUuid(roomId)) {
+    inventoryRedirect("error", "Choose a registered physical room.", "rooms");
+  }
+  if (!occupancy) {
+    inventoryRedirect(
+      "error",
+      "Private rooms require capacity 1; shared rooms require verified capacity of at least 2.",
+      "rooms",
+    );
+  }
+
+  try {
+    await supabaseSecretRest("rpc/update_verified_property_room", {
+      method: "POST",
+      body: JSON.stringify({
+        p_room_id: roomId,
+        p_occupancy_arrangement: occupancy.arrangement,
+        p_max_occupancy: occupancy.capacity,
+        p_feature_keys: featureKeys,
+      }),
+    });
+  } catch (error) {
+    reportActionFailure(
+      error,
+      "Physical room occupancy update failed.",
+      "The room occupancy could not be verified. Check the entries and try again.",
+      "rooms",
+    );
+  }
+
+  inventoryRedirect(
+    "message",
+    "Physical room occupancy and features saved.",
+    "rooms",
+  );
 }
 
 export async function setPhysicalRoomStatus(formData: FormData) {

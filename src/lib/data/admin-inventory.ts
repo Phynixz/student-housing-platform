@@ -36,12 +36,20 @@ export interface AdminInventoryData {
     property_id: string;
     name: string;
   }>;
+  features: Array<{
+    feature_key: string;
+    display_name: string;
+  }>;
   rooms: Array<{
     id: string;
     property_id: string;
     room_type_id: string;
     room_code: string;
     operational_status: "available" | "maintenance" | "inactive";
+    occupancy_arrangement: "private" | "shared" | null;
+    max_occupancy: number | null;
+    capacity_verified_at: string | null;
+    feature_keys: string[];
     created_at: string;
   }>;
 }
@@ -49,7 +57,7 @@ export interface AdminInventoryData {
 export async function getAdminInventory(): Promise<AdminInventoryData> {
   await requireAdmin("/admin/inventory");
 
-  const [universities, sessions, properties, roomTypes, rooms] =
+  const [universities, sessions, properties, roomTypes, features, rooms, roomFeatures] =
     await Promise.all([
       supabaseSecretRest<AdminInventoryData["universities"]>(
         "universities?select=id,name,city,state&order=name.asc",
@@ -63,10 +71,33 @@ export async function getAdminInventory(): Promise<AdminInventoryData> {
       supabaseSecretRest<AdminInventoryData["roomTypes"]>(
         "room_types?select=id,property_id,name&order=name.asc",
       ),
+      supabaseSecretRest<AdminInventoryData["features"]>(
+        "room_features?select=feature_key,display_name&order=display_name.asc",
+      ),
       supabaseSecretRest<AdminInventoryData["rooms"]>(
-        "property_rooms?select=id,property_id,room_type_id,room_code,operational_status,created_at&order=property_id.asc,room_code.asc",
+        "property_rooms?select=id,property_id,room_type_id,room_code,operational_status,occupancy_arrangement,max_occupancy,capacity_verified_at,created_at&order=property_id.asc,room_code.asc",
+      ),
+      supabaseSecretRest<Array<{ property_room_id: string; feature_key: string }>>(
+        "property_room_features?select=property_room_id,feature_key",
       ),
     ]);
 
-  return { universities, sessions, properties, roomTypes, rooms };
+  const featureKeysByRoom = new Map<string, string[]>();
+  for (const feature of roomFeatures) {
+    const keys = featureKeysByRoom.get(feature.property_room_id) ?? [];
+    keys.push(feature.feature_key);
+    featureKeysByRoom.set(feature.property_room_id, keys);
+  }
+
+  return {
+    universities,
+    sessions,
+    properties,
+    roomTypes,
+    features,
+    rooms: rooms.map((room) => ({
+      ...room,
+      feature_keys: featureKeysByRoom.get(room.id) ?? [],
+    })),
+  };
 }
