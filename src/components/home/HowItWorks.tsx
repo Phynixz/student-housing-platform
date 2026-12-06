@@ -1,67 +1,36 @@
 const steps = [
   {
-    number: "01",
-    title: "Search by campus and budget",
-    description:
-      "Start with where you study, what you can afford, and the room type that suits you.",
+    number: "01. Explore",
+    title: "Find a residence",
+    description: "Browse without signing up. Compare location, facilities and annual pricing.",
   },
   {
-    number: "02",
-    title: "Compare the important details",
-    description:
-      "Check price, facilities, availability, location context and trust information side by side.",
+    number: "02. Review",
+    title: "Choose your session and room",
+    description: "Check verified capacity for an open session, choose an exact room and review its costs. An inspection is optional.",
   },
   {
-    number: "03",
-    title: "Plan your academic year",
-    description:
-      "Review a room type’s annual cost and session. An inspection is optional if you would like to visit.",
+    number: "03. Reserve",
+    title: "Track your room hold",
+    description: "Sign in to request a hold. An uninitiated hold expires after five minutes. Checkout is not available yet, and a hold alone does not confirm accommodation.",
   },
 ];
 
 export default function HowItWorks() {
   return (
-    <section
-      id="how-it-works"
-      className="scroll-mt-24 bg-[var(--landing-sand)] py-20 sm:scroll-mt-28 sm:py-28"
-    >
-      <div className="mx-auto max-w-7xl px-5 lg:px-8">
-        <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:items-end">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--landing-orange)]">
-              Three simple steps
-            </p>
-            <h2 className="mt-4 max-w-xl font-serif text-4xl leading-[1.05] tracking-[-0.03em] text-[var(--forest)] sm:text-5xl">
-              From first search
-              <br />
-              to a clear choice.
-            </h2>
-          </div>
-          <p className="max-w-xl leading-7 text-[var(--muted)] lg:justify-self-end">
-            A more considered way to find somewhere near campus, without
-            confusing an enquiry with a confirmed room.
-          </p>
+    <section id="how-it-works" className="scroll-mt-24 border-t border-[#e2dccf] bg-[#f1e9dc] py-14 lg:py-16">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mb-9 max-w-xl space-y-2">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#c94e1d]">A clear route to a room</p>
+          <h2 className="font-serif text-2xl font-medium text-[#102a56] sm:text-3xl">How booking works</h2>
+          <p className="text-sm leading-relaxed text-slate-600">Browse first. Sign in only when you are ready to reserve a specific room.</p>
         </div>
-
-        <ol className="mt-14 grid gap-10 md:grid-cols-3 md:gap-8">
+        <ol className="grid gap-x-8 gap-y-7 md:grid-cols-3">
           {steps.map((step) => (
-            <li key={step.number} className="relative">
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-sm font-bold tracking-[0.2em] text-[var(--landing-orange)]">
-                  {step.number}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="h-px flex-1 bg-[var(--forest)]/15"
-                />
-              </div>
-
-              <h3 className="mt-5 max-w-xs font-serif text-2xl leading-[1.1] text-[var(--forest)] sm:text-3xl">
-                {step.title}
-              </h3>
-              <p className="mt-3 max-w-sm text-sm leading-6 text-[var(--muted)]">
-                {step.description}
-              </p>
+            <li key={step.number} className="space-y-2.5 border-t-2 border-[#102a56] pt-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#c94e1d]">{step.number}</p>
+              <h3 className="font-serif text-xl font-medium text-[#102a56]">{step.title}</h3>
+              <p className="text-sm leading-relaxed text-slate-600">{step.description}</p>
             </li>
           ))}
         </ol>

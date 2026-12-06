@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const trustPoints = [
   {
     title: "Clear price breakdowns",
@@ -5,9 +7,9 @@ const trustPoints = [
       "Important costs should be visible before a student decides to continue.",
   },
   {
-    title: "Availability timestamps",
+    title: "Session-specific availability",
     description:
-      "Listings should show when room availability was last confirmed.",
+      "Choose an academic session to check verified physical-room capacity. A room is checked again before a hold.",
   },
   {
     title: "Verification with meaning",
@@ -17,46 +19,42 @@ const trustPoints = [
   {
     title: "Reporting and support",
     description:
-      "Students need a clear way to flag suspicious information or bad experiences.",
+      "Report a concern on a property page or contact support if something does not look right.",
   },
 ];
 
 export default function TrustAndSafety() {
   return (
-    <section className="bg-[var(--landing-navy)] py-20 text-white sm:py-28">
-      <div className="mx-auto grid max-w-7xl gap-12 px-5 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20 lg:px-8">
-        <div className="lg:sticky lg:top-32 lg:self-start">
-          <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[var(--landing-sky)]">
-            <span
-              aria-hidden="true"
-              className="h-px w-8 bg-[var(--landing-orange)]"
-            />
+    <section className="bg-[#102a56] py-14 text-white lg:py-16">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16 lg:px-8">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#ffba96]">
             Before you decide
           </p>
-          <h2 className="mt-5 max-w-xl font-serif text-4xl leading-[1.05] tracking-[-0.03em] sm:text-5xl">
-            Know the details.
-            <br />
-            Then make the move.
+          <h2 className="mt-3 max-w-md font-serif text-3xl leading-tight sm:text-4xl">
+            Know what you are choosing.
           </h2>
-          <p className="mt-5 max-w-xl text-base leading-7 text-white/70">
+          <p className="mt-4 max-w-md text-sm leading-6 text-white/75">
             A listing is a starting point, not a guarantee. Review what is
             provided, ask questions, and request a visit if it would help.
             Inspection is optional.
           </p>
+          <Link
+            href="/support"
+            className="mt-5 inline-flex min-h-11 items-center text-sm font-semibold text-white underline decoration-[#e8622c] underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+          >
+            Get student support
+          </Link>
         </div>
 
-        <div className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
+        <div className="grid gap-x-8 gap-y-7 sm:grid-cols-2">
           {trustPoints.map((point) => (
             <article
               key={point.title}
-              className="border-t border-white/15 pt-5"
+              className="border-t border-white/25 pt-4"
             >
-              <span
-                aria-hidden="true"
-                className="block h-0.5 w-8 bg-[var(--landing-orange)]"
-              />
-              <h3 className="mt-4 text-lg font-bold">{point.title}</h3>
-              <p className="mt-2 max-w-sm text-sm leading-6 text-white/65">
+              <h3 className="text-sm font-semibold">{point.title}</h3>
+              <p className="mt-2 max-w-sm text-sm leading-6 text-white/75">
                 {point.description}
               </p>
             </article>

@@ -1,14 +1,11 @@
 import { Suspense } from "react";
 
-import AudiencePaths from "@/components/home/AudiencePaths";
 import FeaturedProperties from "@/components/home/FeaturedProperties";
 import HeroV2 from "@/components/home/HeroV2";
 import HowItWorks from "@/components/home/HowItWorks";
-import ProviderCTA from "@/components/home/ProviderCTA";
 import TrustAndSafety from "@/components/home/TrustAndSafety";
-import TrustStrip from "@/components/home/TrustStrip";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
+import StudentSiteFooter from "@/components/layout/StudentSiteFooter";
+import StudentSiteHeader from "@/components/layout/StudentSiteHeader";
 
 function FeaturedPropertiesFallback() {
   return (
@@ -31,22 +28,19 @@ function FeaturedPropertiesFallback() {
 
 export default function Home() {
   return (
-    <div className="landing-page flex min-h-full flex-1 flex-col">
-      <SiteHeader />
+    <div className="student-experience flex min-h-full flex-1 flex-col">
+      <StudentSiteHeader />
 
       <main>
         <HeroV2 />
-        <TrustStrip />
-        <AudiencePaths />
-        <HowItWorks />
         <Suspense fallback={<FeaturedPropertiesFallback />}>
           <FeaturedProperties />
         </Suspense>
+        <HowItWorks />
         <TrustAndSafety />
-        <ProviderCTA />
       </main>
 
-      <SiteFooter variant="landing" />
+      <StudentSiteFooter />
     </div>
   );
 }

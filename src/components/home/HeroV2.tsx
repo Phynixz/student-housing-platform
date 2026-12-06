@@ -5,26 +5,16 @@ import { Suspense } from "react";
 import UniversitySearchSelect from "@/components/forms/UniversitySearchSelect";
 import { getUniversities, type University } from "@/lib/data/universities";
 
-const heroImageUrl = "/images/hero-student-home.jpg";
-
 async function HeroUniversitySelect() {
   let universities: University[];
-
   try {
     universities = await getUniversities();
   } catch (error) {
     console.error("Homepage institution search could not load.", error);
-
     return (
-      <p role="status" className="mt-2 text-sm leading-5 text-[var(--muted)]">
+      <p role="status" className="text-sm text-slate-600">
         Institution search is temporarily unavailable. You can still{" "}
-        <Link
-          href="/explore"
-          className="font-semibold text-[var(--forest)] underline underline-offset-4"
-        >
-          browse published homes
-        </Link>
-        .
+        <Link href="/explore" className="font-semibold underline">browse published homes</Link>.
       </p>
     );
   }
@@ -35,188 +25,66 @@ async function HeroUniversitySelect() {
       name="university"
       id="home-university-search"
       valueMode="name"
-      required
-      placeholder="Where do you study?"
-      inputClassName="mt-0.5 w-full border-0 bg-transparent p-0 text-sm font-semibold text-[var(--forest)] outline-none placeholder:font-normal placeholder:text-[var(--muted)]"
+      placeholder="All institutions"
+      inputClassName="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-[#102a56] outline-none focus:border-[#102a56]"
     />
   );
 }
 
 export default function HeroV2() {
   return (
-    <section className="relative bg-[var(--paper)]">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[460px] bg-[radial-gradient(ellipse_at_14%_0%,rgb(232_98_44_/_10%),transparent_58%)]"
-      />
-
-      <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-5 py-12 sm:py-16 lg:min-h-[660px] lg:grid-cols-[1.06fr_0.94fr] lg:gap-14 lg:px-8 lg:py-20">
-        <div className="ui-enter relative z-20">
-          <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--landing-orange)]">
-            <span
-              aria-hidden="true"
-              className="h-px w-8 bg-[var(--landing-orange)]"
-            />
-            Student housing, made clear
-          </p>
-
-          <h1 className="mt-5 max-w-[16ch] font-serif text-[2.85rem] leading-[0.95] tracking-[-0.04em] text-[var(--forest)] sm:text-[3.7rem] lg:text-[4.5rem]">
-            Know the room.
-            <span className="mt-1 block italic text-[var(--landing-orange)]">
-              Before the keys.
-            </span>
-          </h1>
-
-          <p className="mt-5 max-w-lg text-base leading-7 text-[var(--muted)] sm:text-lg sm:leading-8">
-            Compare room types, annual costs and location near your campus.
-            Inspection is optional; request a visit only if it would help you
-            decide.
-          </p>
-
-          <form
-            action="/explore"
-            method="get"
-            className="mt-7 max-w-xl"
-            aria-label="Search student accommodation"
-          >
-            <div className="rounded-2xl border border-[var(--border)] bg-white p-2 shadow-[0_24px_50px_-30px_rgb(16_42_86_/_45%)]">
-              <div className="grid gap-1 sm:grid-cols-[1.55fr_1fr_auto] sm:items-stretch">
-                <div className="rounded-xl px-3.5 py-2.5 transition focus-within:bg-[var(--landing-sand)]/60">
-                  <label
-                    htmlFor="home-university-search"
-                    className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--muted)]"
-                  >
-                    University
-                  </label>
-                  <Suspense
-                    fallback={
-                      <UniversitySearchSelect
-                        universities={[]}
-                        name="university"
-                        id="home-university-search"
-                        valueMode="name"
-                        required
-                        placeholder="Where do you study?"
-                        inputClassName="mt-0.5 w-full border-0 bg-transparent p-0 text-sm font-semibold text-[var(--forest)] outline-none placeholder:font-normal placeholder:text-[var(--muted)]"
-                      />
-                    }
-                  >
+    <section className="border-b border-slate-200 bg-white">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+        <div className="grid items-stretch gap-8 lg:grid-cols-2 lg:gap-12">
+          <div className="flex flex-col justify-center space-y-6">
+            <div className="space-y-4">
+              <p className="text-xs font-semibold tracking-wide text-[#c94e1d]">Student residences</p>
+              <h1 className="max-w-xl font-serif text-[clamp(2.25rem,3.8vw,3.35rem)] leading-[1.1] tracking-tight text-[#102a56]">
+                Find your place. Choose your exact room.
+              </h1>
+              <p className="max-w-xl text-base leading-relaxed text-slate-600">
+                Explore published residences, check verified room capacity for your academic session and review the full annual cost before reserving.
+              </p>
+            </div>
+            <form action="/explore" method="get" aria-label="Search student accommodation" className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label htmlFor="home-university-search" className="mb-1.5 block text-xs font-medium text-slate-600">Institution or university</label>
+                  <Suspense fallback={<p role="status" className="py-3 text-sm text-slate-500">Loading institutions…</p>}>
                     <HeroUniversitySelect />
                   </Suspense>
                 </div>
-
-                <div
-                  aria-hidden="true"
-                  className="mx-3 h-px bg-[var(--border)] sm:hidden"
-                />
-
-                <div className="rounded-xl px-3.5 py-2.5 transition focus-within:bg-[var(--landing-sand)]/60 sm:border-l sm:border-[var(--border)]">
-                  <label
-                    htmlFor="home-budget"
-                    className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--muted)]"
-                  >
-                    Max budget{" "}
-                    <span className="font-medium normal-case tracking-normal">
-                      optional
-                    </span>
-                  </label>
-                  <div className="relative">
-                    <select
-                      id="home-budget"
-                      name="budget"
-                      defaultValue=""
-                      className="mt-0.5 w-full appearance-none border-0 bg-transparent p-0 pr-5 text-sm font-semibold text-[var(--forest)] outline-none"
-                    >
-                      <option value="">Any budget</option>
-                      <option value="250000">Up to ₦250,000</option>
-                      <option value="500000">Up to ₦500,000</option>
-                      <option value="750000">Up to ₦750,000</option>
-                      <option value="1000000">Up to ₦1,000,000</option>
-                      <option value="1500000">Up to ₦1,500,000</option>
-                      <option value="2000000">Up to ₦2,000,000</option>
-                      <option value="3000000">Up to ₦3,000,000</option>
-                      <option value="5000000">Up to ₦5,000,000</option>
-                      <option value="10000000">Up to ₦10,000,000</option>
-                    </select>
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      className="pointer-events-none absolute right-0 top-1/2 size-3.5 -translate-y-1/2 text-[var(--muted)]"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                    >
-                      <path d="m5 8 5 5 5-5" />
-                    </svg>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[var(--landing-orange)] px-6 text-sm font-bold text-white transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--landing-orange)] sm:min-h-0"
-                >
-                  Search
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 20 20"
-                    fill="none"
-                    className="size-4"
-                    stroke="currentColor"
-                    strokeWidth="1.9"
-                  >
-                    <circle cx="8.75" cy="8.75" r="5.75" />
-                    <path d="m13 13 4 4" />
-                  </svg>
+                <label>
+                  <span className="mb-1.5 block text-xs font-medium text-slate-600">Location</span>
+                  <input name="area" placeholder="Any location" className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-[#102a56] outline-none focus:border-[#102a56]" />
+                </label>
+                <label>
+                  <span className="mb-1.5 block text-xs font-medium text-slate-600">Maximum annual rent</span>
+                  <select name="budget" defaultValue="" className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-[#102a56] outline-none focus:border-[#102a56]">
+                    <option value="">Any budget</option>
+                    <option value="250000">Up to ₦250,000</option>
+                    <option value="500000">Up to ₦500,000</option>
+                    <option value="750000">Up to ₦750,000</option>
+                    <option value="1000000">Up to ₦1,000,000</option>
+                    <option value="1500000">Up to ₦1,500,000</option>
+                    <option value="2000000">Up to ₦2,000,000</option>
+                    <option value="3000000">Up to ₦3,000,000</option>
+                    <option value="5000000">Up to ₦5,000,000</option>
+                    <option value="10000000">Up to ₦10,000,000</option>
+                  </select>
+                </label>
+              </div>
+              <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+                <span className="text-xs text-slate-500">Free to browse. No account needed.</span>
+                <button type="submit" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#e8622c] px-6 text-sm font-medium text-white hover:bg-[#d55320] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#102a56]">
+                  Search accommodation
                 </button>
               </div>
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <p className="text-[var(--muted)]">
-                Free to browse. No account needed.
-              </p>
-              <Link
-                href="/explore"
-                className="font-bold text-[var(--forest)] underline decoration-[var(--landing-orange)] decoration-2 underline-offset-4 transition hover:text-[var(--landing-blue)]"
-              >
-                Browse all homes →
-              </Link>
-            </div>
-          </form>
-        </div>
-
-        <div className="ui-enter relative z-0 min-h-[400px] overflow-hidden rounded-2xl bg-[var(--landing-navy)] sm:min-h-[500px] lg:min-h-[600px]">
-          <Image
-            src={heroImageUrl}
-            alt="A warmly lit student home at dusk"
-            fill
-            priority
-            sizes="(min-width: 1024px) 44vw, 100vw"
-            className="object-cover"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-[linear-gradient(180deg,rgb(16_42_86_/_6%)_0%,rgb(16_42_86_/_16%)_52%,rgb(16_42_86_/_70%)_100%)]"
-          />
-
-          <div className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--forest)] backdrop-blur">
-            Illustrative photo
+            </form>
           </div>
-
-          <div className="absolute inset-x-4 bottom-4 rounded-xl bg-white/95 p-5 shadow-[0_20px_50px_-20px_rgb(16_42_86_/_55%)] backdrop-blur sm:bottom-6 sm:left-6 sm:w-[310px] sm:p-6">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--emerald)]">
-              Find a place near campus
-            </p>
-            <p className="mt-2 font-serif text-2xl leading-tight text-[var(--forest)]">
-              Start with the details that matter.
-            </p>
-            <Link
-              href="/explore"
-              className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[var(--forest)] underline decoration-[var(--landing-orange)] decoration-2 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--landing-orange)]"
-            >
-              Explore published homes
-              <span aria-hidden="true">→</span>
-            </Link>
+          <div className="relative min-h-64 overflow-hidden rounded-3xl border border-slate-200 bg-slate-100 sm:min-h-80 lg:min-h-[450px]">
+            <Image src="/images/de-crown-courtyard.jpg" alt="Illustrative student residence courtyard" fill priority sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
+            <span className="absolute bottom-4 left-4 border border-white/70 bg-white/95 px-3 py-1 text-xs text-[#102a56]">Illustrative residence</span>
           </div>
         </div>
       </div>

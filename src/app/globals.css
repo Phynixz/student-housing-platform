@@ -24,7 +24,8 @@
   box-sizing: border-box;
 }
 
-.landing-page {
+.landing-page,
+.student-experience {
   --landing-navy: #102a56;
   --landing-blue: #2f5f96;
   --landing-sky: #a9c4e0;
@@ -32,7 +33,7 @@
   --landing-yellow: #f2c572;
   --landing-mist: #eef2f6;
   --landing-sand: #f1e9dc;
-  --landing-paper: #fbf8f2;
+  --landing-paper: #f7f4ec;
   --landing-slate: #5c6a7d;
   --forest: var(--landing-navy);
   --emerald: var(--landing-blue);
@@ -41,6 +42,14 @@
   --ink: var(--landing-navy);
   --muted: var(--landing-slate);
   --border: #e2dccf;
+}
+
+.student-experience {
+  --paper: #f7f4ec;
+  --cream: #f1e9dc;
+  --border: #e2dccf;
+  --muted: #5c6a7d;
+  --gold: #e8622c;
 }
 
 html {
@@ -93,26 +102,26 @@ html {
 }
 
 .auth-page {
-  --auth-ink: #193331;
-  --auth-pine: #153b36;
-  --auth-green: #2e6c5a;
-  --auth-line: #dce6df;
-  --auth-paper: #f4f7f3;
-  --auth-citrus: #edc86d;
-  --auth-muted: #61736e;
+  --auth-ink: #102a56;
+  --auth-pine: #102a56;
+  --auth-green: #2f5f96;
+  --auth-line: #e2dccf;
+  --auth-paper: #f7f4ec;
+  --auth-citrus: #e8622c;
+  --auth-muted: #5c6a7d;
   background:
-    radial-gradient(ellipse at 12% 18%, rgb(213 230 219 / 55%), transparent 34rem),
+    radial-gradient(ellipse at 12% 18%, rgb(241 233 220 / 70%), transparent 34rem),
     var(--auth-paper);
 }
 
 .auth-shell {
-  --auth-ink: #193331;
-  --auth-pine: #153b36;
-  --auth-green: #2e6c5a;
-  --auth-line: #dce6df;
-  --auth-paper: #f4f7f3;
-  --auth-citrus: #edc86d;
-  --auth-muted: #61736e;
+  --auth-ink: #102a56;
+  --auth-pine: #102a56;
+  --auth-green: #2f5f96;
+  --auth-line: #e2dccf;
+  --auth-paper: #f7f4ec;
+  --auth-citrus: #e8622c;
+  --auth-muted: #5c6a7d;
 }
 
 .auth-story-grid {
@@ -144,7 +153,7 @@ html {
 
 .auth-input:focus-visible {
   border-color: var(--auth-green, var(--emerald));
-  box-shadow: 0 0 0 3px rgb(46 108 90 / 14%);
+  box-shadow: 0 0 0 3px rgb(47 95 150 / 14%);
 }
 
 .auth-primary-button,
@@ -167,13 +176,13 @@ html {
 .auth-primary-button {
   background: var(--auth-pine);
   color: white;
-  box-shadow: 0 8px 20px -12px rgb(21 59 54 / 70%);
+  box-shadow: 0 8px 20px -12px rgb(16 42 86 / 70%);
 }
 
 .auth-primary-button:hover:not(:disabled) {
   transform: translateY(-1px);
   background: var(--auth-green);
-  box-shadow: 0 12px 24px -14px rgb(21 59 54 / 80%);
+  box-shadow: 0 12px 24px -14px rgb(16 42 86 / 80%);
 }
 
 .auth-secondary-button {
@@ -196,7 +205,7 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
 button,

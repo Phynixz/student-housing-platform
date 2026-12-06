@@ -2,20 +2,21 @@ import Link from "next/link";
 import { connection } from "next/server";
 
 import PropertyCard from "@/components/property/PropertyCard";
+import InventoryUnavailable from "@/components/property/InventoryUnavailable";
 import { getPublishedProperties } from "@/lib/data/public-properties";
 
 export default async function FeaturedProperties() {
   await connection();
 
-  let properties;
+  let result;
 
   try {
-    properties = (await getPublishedProperties()).slice(0, 3);
+    result = await getPublishedProperties();
   } catch (error) {
     console.error("Homepage published properties could not load.", error);
 
     return (
-      <section className="bg-[var(--paper)] py-20 sm:py-28">
+      <section className="bg-white py-14 lg:py-16">
         <div className="mx-auto max-w-7xl px-5 lg:px-8">
           <div role="alert" className="border-y border-[var(--border)] px-6 py-12">
             <h2 className="font-serif text-2xl text-[var(--forest)] sm:text-3xl">
@@ -36,35 +37,42 @@ export default async function FeaturedProperties() {
     );
   }
 
+  if (result.status === "inventory_unavailable") {
+    return <InventoryUnavailable retryHref="/" />;
+  }
+  const properties = result.properties.slice(0, 3);
+
   return (
     <section className="bg-[var(--paper)] py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-5 lg:px-8">
         <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--landing-orange)]">
-              Live marketplace
-            </p>
-            <h2 className="mt-4 max-w-3xl font-serif text-4xl leading-[1.05] tracking-[-0.03em] text-[var(--forest)] sm:text-5xl">
-              Places worth a closer look.
+            <h2 className="font-serif text-2xl font-medium text-[#102a56] sm:text-3xl">
+              Featured accommodation
             </h2>
-            <p className="mt-4 max-w-2xl text-base leading-7 text-[var(--muted)]">
-              Explore published homes with rent, room types, facilities and
-              availability information in one place.
+            <p className="mt-2 max-w-2xl text-sm text-slate-600">
+              Explore published residences and compare annual pricing. Check
+              verified room availability for your session on each property page.
             </p>
           </div>
           <Link
             href="/explore"
             className="inline-flex items-center gap-3 text-sm font-bold text-[var(--forest)] underline decoration-[var(--landing-orange)] decoration-2 underline-offset-4"
           >
-            Browse all homes
+            View all properties
             <span aria-hidden="true">→</span>
           </Link>
         </div>
 
         {properties.length > 0 ? (
           <div className="mt-10 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-            {properties.map((property) => (
-              <PropertyCard key={property.id} property={property} compact />
+            {properties.map((property, index) => (
+              <PropertyCard
+                key={property.id}
+                property={property}
+                compact
+                imagePriority={index === 0}
+              />
             ))}
           </div>
         ) : (
