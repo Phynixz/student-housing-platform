@@ -10,7 +10,7 @@ booking target. For that target, see the [database architecture](./tenant-portal
 
 Migration file:
 
-`supabase/migrations/202610250001_initial_schema.sql`
+`supabase/migrations/20261025075850_initial_student_housing_schema.sql`
 
 The checked-in migrations also include the marketplace inventory and property-draft RPC contract in
 `supabase/migrations/202611030001_align_marketplace_backend.sql`. This migration adds total room
