@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 
 import PropertyDetailsContent from "@/components/property/PropertyDetailsContent";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
+import StudentSiteFooter from "@/components/layout/StudentSiteFooter";
+import StudentSiteHeader from "@/components/layout/StudentSiteHeader";
 
 interface PropertyDetailsPageProps {
   params: Promise<{
@@ -12,6 +12,8 @@ interface PropertyDetailsPageProps {
     roomTypeId?: string;
     universityId?: string;
     sessionId?: string;
+    physicalRoomId?: string;
+    arrangement?: string;
   }>;
 }
 
@@ -33,8 +35,8 @@ export default function PropertyDetailsPage({
   searchParams,
 }: PropertyDetailsPageProps) {
   return (
-    <>
-      <SiteHeader />
+    <div className="student-experience flex min-h-full flex-1 flex-col">
+      <StudentSiteHeader />
 
       <main>
         <Suspense fallback={<PropertyDetailsFallback />}>
@@ -42,7 +44,7 @@ export default function PropertyDetailsPage({
         </Suspense>
       </main>
 
-      <SiteFooter />
-    </>
+      <StudentSiteFooter />
+    </div>
   );
 }

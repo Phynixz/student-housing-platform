@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import ExploreFilters from "@/components/explore/ExploreFilters";
 import PropertyCard from "@/components/property/PropertyCard";
+import InventoryUnavailable from "@/components/property/InventoryUnavailable";
 import { getCurrentAccount } from "@/lib/data/account";
 import { getPublishedProperties } from "@/lib/data/public-properties";
 import { getStudentSavedPropertyIds } from "@/lib/data/student-saved-properties";
@@ -21,12 +22,17 @@ interface ExploreContentProps {
 export default async function ExploreContent({
   searchParams,
 }: ExploreContentProps) {
-  const [params, properties, universities, account] = await Promise.all([
+  const [params, propertyResult, universities, account] = await Promise.all([
     searchParams,
     getPublishedProperties(),
     getUniversities(),
     getCurrentAccount(),
   ]);
+
+  if (propertyResult.status === "inventory_unavailable") {
+    return <InventoryUnavailable retryHref="/explore" />;
+  }
+  const properties = propertyResult.properties;
 
   const canSaveProperties =
     !account.user || account.profile?.role === "student";
@@ -58,12 +64,15 @@ export default async function ExploreContent({
   const maximumBudget = Number(budget) || Number.POSITIVE_INFINITY;
 
   const filteredProperties = properties.filter((property) => {
-    const matchesUniversity = hasStructuredUniversity
-      ? property.university.toLowerCase() === normalizedUniversity
-      : normalizedLegacyLocation.length === 0 ||
-        property.university.toLowerCase().includes(normalizedLegacyLocation) ||
-        property.area.toLowerCase().includes(normalizedLegacyLocation) ||
-        property.name.toLowerCase().includes(normalizedLegacyLocation);
+    const matchesUniversity =
+      !hasStructuredUniversity ||
+      property.university.toLowerCase() === normalizedUniversity;
+
+    const matchesSearch =
+      normalizedLegacyLocation.length === 0 ||
+      property.university.toLowerCase().includes(normalizedLegacyLocation) ||
+      property.area.toLowerCase().includes(normalizedLegacyLocation) ||
+      property.name.toLowerCase().includes(normalizedLegacyLocation);
 
     const matchesArea =
       normalizedArea.length === 0 ||
@@ -78,7 +87,7 @@ export default async function ExploreContent({
         room.name.toLowerCase().includes(normalizedRoomType),
       );
 
-    return matchesUniversity && matchesArea && matchesBudget && matchesRoomType;
+    return matchesUniversity && matchesSearch && matchesArea && matchesBudget && matchesRoomType;
   });
 
   const sortedProperties = [...filteredProperties];
@@ -105,62 +114,77 @@ export default async function ExploreContent({
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b));
 
+  const filters = {
+    universities,
+    roomTypes,
+    university,
+    area,
+    budget,
+    roomType,
+    sort,
+    location: legacyLocation,
+  };
+
   return (
-    <>
-      <section className="bg-[var(--cream)] py-14 sm:py-16">
-        <div className="mx-auto max-w-7xl px-5 lg:px-8">
-          <p className="text-sm font-bold uppercase tracking-wider text-[var(--emerald)]">
-            Explore student homes
+    <section className="bg-[#f7f4ec] py-8 lg:py-11">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <header className="border-b border-[#e2dccf] pb-6">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#c94e1d]">
+            Published homes
           </p>
-
-          <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-4xl font-bold tracking-tight text-[var(--forest)] sm:text-5xl">
-                Compare the details that matter.
+              <h1 className="font-serif text-3xl font-medium tracking-tight text-[#102a56] sm:text-4xl">
+                Explore residences
               </h1>
-
-              <p className="mt-4 max-w-2xl text-base leading-7 text-[var(--muted)]">
-                Browse approved student accommodation with clearer pricing,
-                availability, room information, and location context.
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
+                Compare location, facilities and annual rent. Open a residence
+                to choose an academic session and view verified physical rooms.
               </p>
             </div>
-
-            <p className="text-sm font-semibold text-[var(--muted)]">
-              {sortedProperties.length}{" "}
-              {sortedProperties.length === 1 ? "property" : "properties"} shown
+            <p className="text-xs font-medium text-slate-500">
+              {sortedProperties.length} of {properties.length} published{" "}
+              {properties.length === 1 ? "residence" : "residences"}
             </p>
           </div>
+        </header>
 
-          <div className="mt-8">
-            <ExploreFilters
-              universities={universities}
-              roomTypes={roomTypes}
-              university={university}
-              area={area}
-              budget={budget}
-              roomType={roomType}
-              sort={sort}
-            />
-          </div>
+        <div className="pt-6 lg:hidden">
+          <details className="border-y border-[#e2dccf] bg-white">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-[#102a56] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8622c] [&::-webkit-details-marker]:hidden">
+              Refine your search
+              <span aria-hidden="true" className="text-[#c94e1d]">+</span>
+            </summary>
+            <div className="border-t border-[#e2dccf] p-4">
+              <ExploreFilters {...filters} />
+            </div>
+          </details>
         </div>
-      </section>
 
-      <section className="bg-[var(--paper)] py-14 sm:py-16">
-        <div className="mx-auto max-w-7xl px-5 lg:px-8">
+        <div className="grid items-start gap-8 pt-6 lg:grid-cols-[minmax(0,16rem)_1fr] lg:gap-10">
+          <aside className="sticky top-24 hidden lg:block" aria-label="Accommodation filters">
+            <ExploreFilters {...filters} />
+          </aside>
+          <div>
+            <p className="mb-4 border-b border-[#e2dccf] pb-3 text-xs text-slate-500">
+              Session-specific room capacity is confirmed on each property page.
+            </p>
           {sortedProperties.length > 0 ? (
-            <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-              {sortedProperties.map((property) => (
+            <div className="grid gap-5">
+              {sortedProperties.map((property, index) => (
                 <PropertyCard
                   key={property.id}
                   property={property}
+                  horizontal
                   showSaveButton={canSaveProperties}
                   initiallySaved={savedPropertyIds.has(property.id)}
+                  imagePriority={index === 0}
                 />
               ))}
             </div>
           ) : (
-            <div className="rounded-3xl border border-dashed border-[var(--border)] bg-white px-6 py-16 text-center">
-              <h2 className="text-2xl font-bold text-[var(--forest)]">
+            <div className="border-y border-dashed border-[var(--border)] bg-white/70 px-6 py-16 text-center">
+              <h2 className="font-serif text-2xl font-medium text-[var(--forest)]">
                 No approved homes match those filters yet.
               </h2>
 
@@ -177,8 +201,9 @@ export default async function ExploreContent({
               </Link>
             </div>
           )}
+          </div>
         </div>
-      </section>
-    </>
+      </div>
+    </section>
   );
 }

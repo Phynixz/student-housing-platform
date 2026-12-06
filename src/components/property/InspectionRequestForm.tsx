@@ -148,11 +148,12 @@ export default function InspectionRequestForm({
           </p>
         ) : null}
         <h2 className="mt-3 text-2xl font-bold text-[var(--forest)]">
-          This property is fully occupied.
+          Room availability has not been confirmed.
         </h2>
         <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
-          No room type currently has availability. Save the property and check
-          back later, or browse other verified homes near the same campus.
+          The listing&apos;s room summary does not verify physical-room capacity
+          for an academic session. Check the session status above; this does not
+          mean the residence is full.
         </p>
         <Link
           href="/explore"

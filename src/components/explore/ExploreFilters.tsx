@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 
 import UniversitySearchSelect from "@/components/forms/UniversitySearchSelect";
 import type { University } from "@/lib/data/universities";
@@ -13,6 +14,7 @@ interface ExploreFiltersProps {
   budget: string;
   roomType: string;
   sort: string;
+  location: string;
 }
 
 export default function ExploreFilters({
@@ -23,6 +25,7 @@ export default function ExploreFilters({
   budget,
   roomType,
   sort,
+  location,
 }: ExploreFiltersProps) {
   const [universityValue, setUniversityValue] = useState(university);
 
@@ -42,21 +45,36 @@ export default function ExploreFilters({
     <form
       action="/explore"
       method="get"
-      className="rounded-3xl border border-[var(--border)] bg-white p-5"
+      className="space-y-5 border-t-2 border-[#102a56] bg-white p-4 sm:p-5"
     >
-      <div className="grid gap-4 lg:grid-cols-3 xl:grid-cols-[1.4fr_1fr_0.9fr_1fr_1fr_auto]">
+      <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h2 className="text-sm font-semibold text-[#102a56]">Filter residences</h2>
+        <Link href="/explore" className="text-xs font-medium text-[#c94e1d] hover:underline">Clear all</Link>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+        <label>
+          <span className="mb-1.5 block text-xs font-semibold text-slate-700">Search accommodation</span>
+          <input
+            type="search"
+            name="location"
+            defaultValue={location}
+            placeholder="Residence, campus or location"
+            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-[#102a56] outline-none focus:border-[#102a56]"
+          />
+        </label>
         <div>
-          <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+          <label htmlFor="explore-university" className="mb-1.5 block text-xs font-semibold text-slate-700">
             University
           </label>
           <UniversitySearchSelect
             universities={universities}
+            id="explore-university"
             name="university"
             value={universityValue}
             valueMode="name"
             onValueChange={handleUniversityChange}
             placeholder="Type a university name..."
-            inputClassName="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--emerald)]"
+            inputClassName="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-[#102a56] outline-none focus:border-[#102a56]"
           />
           <p className="mt-1.5 text-xs leading-5 text-[var(--muted)]">
             Search by university name or state.
@@ -64,7 +82,7 @@ export default function ExploreFilters({
         </div>
 
         <label>
-          <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+          <span className="mb-1.5 block text-xs font-semibold text-slate-700">
             Area / neighbourhood
           </span>
           <input
@@ -77,7 +95,7 @@ export default function ExploreFilters({
         </label>
 
         <label>
-          <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+          <span className="mb-1.5 block text-xs font-semibold text-slate-700">
             Maximum budget
           </span>
           <select
@@ -99,7 +117,7 @@ export default function ExploreFilters({
         </label>
 
         <label>
-          <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+          <span className="mb-1.5 block text-xs font-semibold text-slate-700">
             Room type
           </span>
           <select
@@ -117,7 +135,7 @@ export default function ExploreFilters({
         </label>
 
         <label>
-          <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+          <span className="mb-1.5 block text-xs font-semibold text-slate-700">
             Sort by
           </span>
           <select
@@ -128,14 +146,14 @@ export default function ExploreFilters({
             <option value="recent">Recently added</option>
             <option value="rent-low">Rent: low to high</option>
             <option value="rent-high">Rent: high to low</option>
-            <option value="availability">Most rooms available</option>
+            <option value="availability">Most verified inventory</option>
           </select>
         </label>
 
-        <div className="lg:col-span-3 xl:col-span-1 xl:pt-[1.625rem]">
+        <div>
           <button
             type="submit"
-            className="w-full whitespace-nowrap rounded-xl bg-[var(--forest)] px-6 py-3 font-semibold text-white transition hover:bg-[var(--emerald)]"
+            className="w-full whitespace-nowrap rounded-full bg-[#102a56] px-6 py-3 text-sm font-medium text-white transition hover:bg-[#1a3a70]"
           >
             Apply filters
           </button>

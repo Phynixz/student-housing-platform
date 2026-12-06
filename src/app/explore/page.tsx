@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 
 import ExploreContent from "@/components/explore/ExploreContent";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
+import StudentSiteFooter from "@/components/layout/StudentSiteFooter";
+import StudentSiteHeader from "@/components/layout/StudentSiteHeader";
 
 interface ExplorePageProps {
   searchParams: Promise<{
@@ -30,8 +30,8 @@ function ExploreFallback() {
 
 export default function ExplorePage({ searchParams }: ExplorePageProps) {
   return (
-    <>
-      <SiteHeader />
+    <div className="student-experience flex min-h-full flex-1 flex-col">
+      <StudentSiteHeader />
 
       <main>
         <Suspense fallback={<ExploreFallback />}>
@@ -39,7 +39,7 @@ export default function ExplorePage({ searchParams }: ExplorePageProps) {
         </Suspense>
       </main>
 
-      <SiteFooter />
-    </>
+      <StudentSiteFooter />
+    </div>
   );
 }
