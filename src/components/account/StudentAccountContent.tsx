@@ -7,7 +7,7 @@ import {
   rescheduleStudentInspection,
 } from "@/app/account/inspection-actions";
 import { updateStudentProfile } from "@/app/account/profile-actions";
-import { startAccommodationPayment } from "@/app/payments/actions";
+import StudentBookingList from "@/components/account/StudentBookingList";
 import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
 import SavePropertyButton from "@/components/property/SavePropertyButton";
 import { getCurrentAccount } from "@/lib/data/account";
@@ -16,6 +16,7 @@ import {
   type AccommodationPayment,
 } from "@/lib/data/accommodation-payments";
 import { getStudentDashboardData } from "@/lib/data/student-dashboard";
+import { getStudentExactRoomBookings } from "@/lib/data/room-bookings";
 import { getUniversities } from "@/lib/data/universities";
 import { propertyImagePublicUrl } from "@/lib/property-images";
 
@@ -65,12 +66,21 @@ export default async function StudentAccountContent({
     redirect("/list-property");
   }
 
-  const [{ savedHomes, inspections }, universities, payments] =
+  const [{ savedHomes, inspections }, universities, paymentResult, bookings] =
     await Promise.all([
       getStudentDashboardData(),
       getUniversities(),
-      getStudentPayments().catch(() => [] as AccommodationPayment[]),
+      getStudentPayments()
+        .then((payments) => ({ status: "available" as const, payments }))
+        .catch((error: unknown) => {
+          console.error("Historical student payments could not be loaded.", {
+            code: error instanceof Error ? error.message.match(/"code"\s*:\s*"([^"]+)"/)?.[1] ?? "unknown" : "unknown",
+          });
+          return { status: "unavailable" as const, payments: [] as AccommodationPayment[] };
+        }),
+      getStudentExactRoomBookings(),
     ]);
+  const payments = paymentResult.payments;
   const displayName =
     profile?.full_name ?? user.user_metadata?.full_name ?? "Student";
 
@@ -85,23 +95,42 @@ export default async function StudentAccountContent({
   const paidPayments = payments.filter((payment) => payment.status === "paid");
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-12 lg:px-8 lg:py-16">
-      <div className="rounded-3xl bg-[var(--forest)] p-7 text-white sm:p-9">
-        <p className="text-sm font-bold uppercase tracking-wide text-[var(--gold)]">
+    <div className="mx-auto grid max-w-7xl items-start gap-8 px-4 py-7 sm:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:px-8 lg:py-10">
+      <aside className="border-t-2 border-[#102a56] bg-[#f1e9dc]/70 p-4 lg:sticky lg:top-24">
+        <div className="border-b border-[#e2dccf] px-2 pb-4">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Student account</p>
+          <p className="mt-1 break-words text-sm font-semibold text-[#102a56]">{displayName}</p>
+          <p className="break-all text-xs text-slate-500">{user.email}</p>
+        </div>
+        <nav aria-label="Student dashboard sections" className="mt-4 flex flex-wrap gap-1 lg:flex-col">
+          {[
+            ["#overview", "Overview"],
+            ["#bookings", "Room bookings"],
+            ["#payments", "Payments"],
+            ["#profile", "Profile"],
+            ["#saved-homes", "Saved homes"],
+            ["#inspections", "Inspections"],
+          ].map(([href, label]) => (
+            <a key={href} href={href} className="border-l-2 border-transparent px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:border-[#e8622c] hover:bg-white/70 hover:text-[#102a56] focus-visible:outline-2 focus-visible:outline-[#e8622c]">{label}</a>
+          ))}
+          <Link href="/support" className="border-l-2 border-transparent px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:border-[#e8622c] hover:bg-white/70 hover:text-[#102a56]">Support</Link>
+        </nav>
+      </aside>
+      <div className="min-w-0">
+      <div id="overview" className="scroll-mt-24 border-b-2 border-[#102a56] bg-white/70 px-5 py-6 sm:px-8 sm:py-8">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#c94e1d]">
           Student portal
         </p>
-        <h1 className="mt-3 text-4xl font-bold tracking-tight">
+        <h1 className="mt-3 font-serif text-3xl font-medium tracking-tight text-[#102a56] sm:text-4xl">
           Welcome, {displayName}.
         </h1>
-        <p className="mt-4 max-w-2xl leading-7 text-white/70">
-          Keep the homes you are considering, your inspection activity, and
-          accommodation payments in one place. A completed inspection followed by
-          a verified payment is what secures a room; requesting an inspection
-          alone does not create a tenancy.
+        <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-600">
+          Keep your saved homes, inspection activity and exact-room bookings in
+          one place. An inspection is optional and does not reserve a room.
         </p>
         <Link
           href="/explore"
-          className="mt-6 inline-flex rounded-xl bg-white px-5 py-3 text-sm font-bold text-[var(--forest)]"
+          className="mt-6 inline-flex rounded-full bg-[#102a56] px-5 py-3 text-sm font-medium text-white"
         >
           Explore accommodation
         </Link>
@@ -124,10 +153,10 @@ export default async function StudentAccountContent({
         </div>
       ) : null}
 
-      <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        <section className="rounded-3xl border border-[var(--border)] bg-white p-6">
-          <p className="text-sm font-bold text-[var(--forest)]">Saved homes</p>
-          <p className="mt-2 text-3xl font-bold text-[var(--forest)]">
+      <div className="mt-7 grid gap-x-6 gap-y-5 border-y border-[#e2dccf] py-5 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="border-t-2 border-[#102a56] pt-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--forest)]">Saved homes</p>
+          <p className="mt-2 font-serif text-2xl text-[var(--forest)]">
             {savedHomes.length}
           </p>
           <p className="mt-2 text-sm text-[var(--muted)]">
@@ -135,11 +164,11 @@ export default async function StudentAccountContent({
           </p>
         </section>
 
-        <section className="rounded-3xl border border-[var(--border)] bg-white p-6">
-          <p className="text-sm font-bold text-[var(--forest)]">
+        <section className="border-t-2 border-[#102a56] pt-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--forest)]">
             Inspection requests
           </p>
-          <p className="mt-2 text-3xl font-bold text-[var(--forest)]">
+          <p className="mt-2 font-serif text-2xl text-[var(--forest)]">
             {inspections.length}
           </p>
           <p className="mt-2 text-sm text-[var(--muted)]">
@@ -147,11 +176,11 @@ export default async function StudentAccountContent({
           </p>
         </section>
 
-        <section className="rounded-3xl border border-[var(--border)] bg-white p-6">
-          <p className="text-sm font-bold text-[var(--forest)]">
+        <section className="border-t-2 border-[#102a56] pt-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--forest)]">
             Active inspections
           </p>
-          <p className="mt-2 text-3xl font-bold text-[var(--forest)]">
+          <p className="mt-2 font-serif text-2xl text-[var(--forest)]">
             {
               inspections.filter(
                 (inspection) =>
@@ -165,22 +194,24 @@ export default async function StudentAccountContent({
           </p>
         </section>
 
-        <section className="rounded-3xl border border-[var(--border)] bg-white p-6">
-          <p className="text-sm font-bold text-[var(--forest)]">
-            Verified payments
+        <section className="border-t-2 border-[#102a56] pt-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--forest)]">
+            Historical verified payments
           </p>
-          <p className="mt-2 text-3xl font-bold text-[var(--forest)]">
-            {paidPayments.length}
+          <p className="mt-2 font-serif text-2xl text-[var(--forest)]">
+            {paymentResult.status === "available" ? paidPayments.length : "Unavailable"}
           </p>
           <p className="mt-2 text-sm text-[var(--muted)]">
-            Rooms secured through a completed Paystack payment.
+            Historical inspection payments do not confirm a physical-room allocation.
           </p>
         </section>
       </div>
 
+      <StudentBookingList result={bookings} />
+
       <section
         id="profile"
-        className="mt-8 scroll-mt-24 rounded-3xl border border-[var(--border)] bg-white p-6 sm:p-8"
+        className="mt-8 scroll-mt-24 border-y border-[var(--border)] bg-white/70 px-5 py-7 sm:px-8"
       >
         <div className="max-w-2xl">
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--emerald)]">
@@ -272,7 +303,7 @@ export default async function StudentAccountContent({
       </section>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        <section className="rounded-3xl border border-[var(--border)] bg-white p-6">
+        <section id="saved-homes" className="scroll-mt-24 border-y border-[var(--border)] bg-white/70 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 className="text-xl font-bold text-[var(--forest)]">Saved homes</h2>
             <div className="flex flex-wrap gap-3">
@@ -316,9 +347,6 @@ export default async function StudentAccountContent({
                     </div>
                   );
                 }
-
-                const availableRooms = room?.available_count ?? 0;
-                const totalRooms = room?.total_count ?? 0;
 
                 return (
                   <article
@@ -380,16 +408,9 @@ export default async function StudentAccountContent({
                               <span className="rounded-full bg-white px-3 py-1.5 font-semibold text-[var(--forest)]">
                                 {room.name}
                               </span>
-                              <span className="rounded-full bg-white px-3 py-1.5 font-semibold text-[var(--forest)]">
-                                {availableRooms === 0
-                                  ? "Fully occupied"
-                                  : `${availableRooms} available`}
+                              <span className="bg-white px-3 py-1.5 font-medium text-[var(--muted)]">
+                                Choose a session to check room capacity
                               </span>
-                              {totalRooms > 0 ? (
-                                <span className="rounded-full bg-white px-3 py-1.5 font-semibold text-[var(--muted)]">
-                                  {totalRooms} total rooms
-                                </span>
-                              ) : null}
                             </div>
                           </>
                         ) : null}
@@ -418,7 +439,7 @@ export default async function StudentAccountContent({
           )}
         </section>
 
-        <section className="rounded-3xl border border-[var(--border)] bg-white p-6">
+        <section id="inspections" className="scroll-mt-24 border-y border-[var(--border)] bg-white/70 p-5 sm:p-6">
           <h2 className="text-xl font-bold text-[var(--forest)]">
             Inspection activity
           </h2>
@@ -435,11 +456,6 @@ export default async function StudentAccountContent({
                   paymentsByInspection.get(item.id) ?? [];
                 const paidPayment = inspectionPayments.find(
                   (payment) => payment.status === "paid",
-                );
-                const pendingPayment = inspectionPayments.find(
-                  (payment) =>
-                    payment.status === "pending" &&
-                    Boolean(payment.checkout_url),
                 );
                 const latestPayment = inspectionPayments[0];
 
@@ -512,7 +528,7 @@ export default async function StudentAccountContent({
                                     paidPayment.paid_at,
                                   ).toLocaleDateString("en-NG")}`
                                 : ""}
-                              . This room is now secured for you.
+                              . This historical payment does not confirm an exact-room allocation.
                             </p>
                             <p className="mt-2 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-[var(--forest)]">
                               Reference: {paidPayment.reference}
@@ -521,49 +537,17 @@ export default async function StudentAccountContent({
                         ) : (
                           <>
                             <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
-                              The visit is complete. Pay the annual rent and
-                              required fees through Paystack to secure the room.
-                              Payment is only released to the provider after the
-                              platform verifies the transaction.
+                              An inspection does not reserve a room. Select an
+                              exact physical room to continue your booking.
                             </p>
-
-                            {pendingPayment?.checkout_url ? (
-                              <a
-                                href={pendingPayment.checkout_url}
-                                className="mt-3 inline-flex rounded-xl bg-[var(--forest)] px-4 py-2.5 text-sm font-bold text-white"
-                              >
-                                Resume payment
-                              </a>
-                            ) : item.room_type_id ? (
-                              <form
-                                action={startAccommodationPayment}
-                                className="mt-3"
-                              >
-                                <input
-                                  type="hidden"
-                                  name="inspectionRequestId"
-                                  value={item.id}
-                                />
-                                <ActionSubmitButton
-                                  pendingText="Starting payment…"
-                                  className="rounded-xl bg-[var(--forest)] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[var(--emerald)]"
-                                >
-                                  Pay to secure this room
-                                </ActionSubmitButton>
-                              </form>
-                            ) : (
-                              <p className="mt-2 text-xs leading-5 text-amber-800">
-                                This inspection was made before room types were
-                                recorded. Contact the provider to confirm the
-                                room type before paying.
-                              </p>
-                            )}
-
-                            {latestPayment &&
-                            latestPayment.status !== "pending" ? (
+                            <Link href="/book" className="mt-3 inline-flex text-sm font-bold text-[var(--emerald)] underline">
+                              Select a physical room
+                            </Link>
+                            {latestPayment ? (
                               <p className="mt-2 text-xs capitalize text-[var(--muted)]">
-                                Last payment attempt:{" "}
+                                Historical payment attempt:{" "}
                                 {statusLabel(latestPayment.status)}
+                                {latestPayment.status === "pending" ? " · Contact support to resolve this payment." : ""}
                               </p>
                             ) : null}
                           </>
@@ -657,16 +641,19 @@ export default async function StudentAccountContent({
         </section>
       </div>
 
-      <section className="mt-8 rounded-3xl border border-[var(--border)] bg-white p-6">
+      <section id="payments" className="mt-8 scroll-mt-24 border-y border-[var(--border)] bg-white/70 p-5 sm:p-6">
         <h2 className="text-xl font-bold text-[var(--forest)]">
           Payments and receipts
         </h2>
 
-        {payments.length === 0 ? (
+        {paymentResult.status === "unavailable" ? (
+          <p role="status" className="mt-5 text-sm leading-6 text-[var(--muted)]">
+            Historical payments are temporarily unavailable. Try again later.
+          </p>
+        ) : payments.length === 0 ? (
           <p className="mt-5 text-sm leading-6 text-[var(--muted)]">
-            You have not started any accommodation payment yet. Once an
-            inspection is completed, you can pay for the room you inspected from
-            the inspection activity above.
+            No historical payments are shown. Exact-room booking payments are
+            not available yet.
           </p>
         ) : (
           <div className="mt-5 divide-y divide-[var(--border)]">
@@ -712,6 +699,7 @@ export default async function StudentAccountContent({
         )}
       </section>
 
+      </div>
     </div>
   );
 }

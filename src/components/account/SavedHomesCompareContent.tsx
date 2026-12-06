@@ -156,14 +156,11 @@ export default async function SavedHomesCompareContent() {
 
                       <div className="py-3">
                         <dt className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-                          Availability
+                          Room availability
                         </dt>
-                        <dd className="mt-1 font-semibold text-[var(--forest)]">
-                          {room
-                            ? room.available_count === 0
-                              ? "Fully occupied"
-                              : `${room.available_count} of ${room.total_count} rooms available`
-                            : "Not available"}
+                        <dd className="mt-1 text-sm leading-5 text-[var(--muted)]">
+                          Choose an academic session to see verified room-by-room
+                          capacity.
                         </dd>
                       </div>
                     </dl>

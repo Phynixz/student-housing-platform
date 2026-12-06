@@ -1,13 +1,13 @@
 import { Suspense } from "react";
 
 import SavedHomesCompareContent from "@/components/account/SavedHomesCompareContent";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
+import StudentSiteFooter from "@/components/layout/StudentSiteFooter";
+import StudentSiteHeader from "@/components/layout/StudentSiteHeader";
 
 export default function CompareSavedHomesPage() {
   return (
-    <>
-      <SiteHeader />
+    <div className="student-experience flex min-h-full flex-1 flex-col">
+      <StudentSiteHeader />
       <main className="min-h-[70vh] bg-[var(--paper)]">
         <Suspense
           fallback={
@@ -20,7 +20,7 @@ export default function CompareSavedHomesPage() {
           <SavedHomesCompareContent />
         </Suspense>
       </main>
-      <SiteFooter />
-    </>
+      <StudentSiteFooter />
+    </div>
   );
 }
