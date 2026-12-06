@@ -1,5 +1,6 @@
 import "server-only";
 
+import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 import { supabasePublicRest } from "@/lib/supabase/public-rest";
 import { getApprovedPropertyDetails } from "@/lib/data/public-property-details";
 import { propertyImagePublicUrl } from "@/lib/property-images";
@@ -25,10 +26,6 @@ interface PublicPropertyRow {
     id: string;
     name: string;
     annual_rent: number;
-    capacity: number;
-    total_count: number;
-    available_count: number;
-    availability_updated_at: string;
     property_fees: Array<{
       label: string;
       amount: number;
@@ -48,7 +45,40 @@ interface PublicPropertyRow {
   }>;
 }
 
-function availabilityFor(availableRooms: number): PropertyAvailability {
+interface RoomInventorySummaryRow {
+  room_type_id: string;
+  total_rooms: number;
+  available_rooms: number;
+  verified_capacity: number | null;
+  availability_updated_at: string;
+}
+
+export class RoomInventoryUnavailableError extends Error {
+  constructor() {
+    super("The physical-room inventory function is unavailable.");
+    this.name = "RoomInventoryUnavailableError";
+  }
+}
+
+export interface AvailablePhysicalRoom {
+  property_id: string;
+  room_id: string;
+  room_type_id: string;
+  room_code: string;
+  occupancy_arrangement: "private" | "shared";
+  max_occupancy: number;
+  available_units: number;
+  feature_keys: string[];
+}
+
+function availabilityFor(
+  availableRooms: number,
+  totalRooms: number,
+): PropertyAvailability {
+  if (totalRooms <= 0) {
+    return "unavailable";
+  }
+
   if (availableRooms <= 0) {
     return "occupied";
   }
@@ -58,18 +88,21 @@ function availabilityFor(availableRooms: number): PropertyAvailability {
 
 function mapRoomType(
   room: PublicPropertyRow["room_types"][number],
+  inventory: RoomInventorySummaryRow | undefined,
 ): StudentPropertyRoomType {
-  const occupiedRooms = Math.max(0, room.total_count - room.available_count);
+  const totalRooms = inventory?.total_rooms ?? 0;
+  const availableRooms = inventory?.available_rooms ?? 0;
+  const unavailableRooms = Math.max(0, totalRooms - availableRooms);
 
   return {
     id: room.id,
     name: room.name,
     annualRent: Number(room.annual_rent),
-    totalRooms: room.total_count,
-    availableRooms: room.available_count,
-    occupiedRooms,
-    capacity: room.capacity,
-    availability: availabilityFor(room.available_count),
+    totalRooms,
+    availableRooms,
+    unavailableRooms,
+    capacity: inventory?.verified_capacity ?? null,
+    availability: availabilityFor(availableRooms, totalRooms),
     fees: [
       {
         label: "Annual rent",
@@ -82,17 +115,20 @@ function mapRoomType(
         required: fee.required,
       })),
     ],
-    availabilityUpdatedAt: room.availability_updated_at,
+    availabilityUpdatedAt: inventory?.availability_updated_at ?? "",
   };
 }
 
-function mapProperty(row: PublicPropertyRow): StudentProperty | null {
+function mapProperty(
+  row: PublicPropertyRow,
+  inventoryByRoomType: Map<string, RoomInventorySummaryRow>,
+): StudentProperty | null {
   if (row.room_types.length === 0) {
     return null;
   }
 
   const roomTypes = [...row.room_types]
-    .map(mapRoomType)
+    .map((room) => mapRoomType(room, inventoryByRoomType.get(room.id)))
     .sort(
       (a, b) => a.annualRent - b.annualRent || a.name.localeCompare(b.name),
     );
@@ -106,7 +142,7 @@ function mapProperty(row: PublicPropertyRow): StudentProperty | null {
     (total, room) => total + room.availableRooms,
     0,
   );
-  const occupiedRooms = Math.max(0, totalRooms - availableRooms);
+  const unavailableRooms = Math.max(0, totalRooms - availableRooms);
   const latestAvailabilityUpdate = roomTypes
     .map((room) => room.availabilityUpdatedAt)
     .sort()
@@ -128,8 +164,8 @@ function mapProperty(row: PublicPropertyRow): StudentProperty | null {
     annualRent: primaryRoom.annualRent,
     totalRooms,
     availableRooms,
-    occupiedRooms,
-    availability: availabilityFor(availableRooms),
+    unavailableRooms,
+    availability: availabilityFor(availableRooms, totalRooms),
     roomTypes,
     images: [...row.property_images]
       .sort((a, b) => a.sort_order - b.sort_order)
@@ -150,18 +186,112 @@ function mapProperty(row: PublicPropertyRow): StudentProperty | null {
 }
 
 const PUBLIC_PROPERTY_SELECT =
-  "id,slug,name,area,description,distance_label,verification_status,universities(id,name),room_types(id,name,annual_rent,capacity,total_count,available_count,availability_updated_at,property_fees(label,amount,required)),property_images(id,storage_path,alt_text,sort_order),property_amenities(amenities(name))";
+  "id,slug,name,area,description,distance_label,verification_status,universities(id,name),room_types(id,name,annual_rent,property_fees(label,amount,required)),property_images(id,storage_path,alt_text,sort_order),property_amenities(amenities(name))";
 
-export async function getPublishedProperties() {
+export async function getRoomInventorySummary(
+  propertyIds: string[],
+  sessionId?: string,
+) {
+  if (propertyIds.length === 0) {
+    return [];
+  }
+
+  try {
+    return await supabasePublicRest<RoomInventorySummaryRow[]>(
+      "rpc/get_public_room_inventory_summary",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          p_property_ids: propertyIds,
+          p_academic_session_id: sessionId ?? null,
+        }),
+        cache: "no-store",
+      },
+    );
+  } catch (error) {
+    if (error instanceof Error && /"code"\s*:\s*"PGRST202"/.test(error.message)) {
+      console.error("Physical-room inventory RPC is unavailable (PGRST202).");
+      throw new RoomInventoryUnavailableError();
+    }
+    throw error;
+  }
+}
+
+export async function getAvailablePhysicalRooms(
+  sessionId: string,
+  propertyId: string,
+  authenticatedStudent: boolean,
+) {
+  try {
+    if (authenticatedStudent) {
+      return await supabaseAuthenticatedRest<AvailablePhysicalRoom[]>(
+        "rpc/get_available_physical_rooms",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            p_academic_session_id: sessionId,
+            p_property_ids: [propertyId],
+          }),
+          cache: "no-store",
+        },
+      );
+    }
+    return await supabasePublicRest<AvailablePhysicalRoom[]>(
+      "rpc/get_public_available_physical_rooms",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          p_academic_session_id: sessionId,
+          p_property_id: propertyId,
+        }),
+        cache: "no-store",
+      },
+    );
+  } catch (error) {
+    if (error instanceof Error && /"code"\s*:\s*"PGRST202"/.test(error.message)) {
+      console.error("Physical-room discovery RPC is unavailable (PGRST202).");
+      throw new RoomInventoryUnavailableError();
+    }
+    throw error;
+  }
+}
+
+function inventoryByRoomType(rows: RoomInventorySummaryRow[]) {
+  return new Map(rows.map((row) => [row.room_type_id, row]));
+}
+
+export async function getPublishedProperties(sessionId?: string) {
   const rows = await supabasePublicRest<PublicPropertyRow[]>(
     `properties?publication_status=eq.published&verification_status=eq.verified&select=${PUBLIC_PROPERTY_SELECT}&order=published_at.desc`,
     { cache: "no-store" },
   );
 
-  return rows.map(mapProperty).filter((property): property is StudentProperty => Boolean(property));
+  let inventory: RoomInventorySummaryRow[];
+  try {
+    inventory = await getRoomInventorySummary(
+      rows.map((row) => row.id),
+      sessionId,
+    );
+  } catch (error) {
+    if (error instanceof RoomInventoryUnavailableError) {
+      return { status: "inventory_unavailable" as const };
+    }
+    throw error;
+  }
+  const summariesByRoomType = inventoryByRoomType(inventory);
+
+  return {
+    status: "available" as const,
+    properties: rows
+      .map((row) => mapProperty(row, summariesByRoomType))
+      .filter((property): property is StudentProperty => Boolean(property)),
+  };
 }
 
-export async function getPublishedPropertyBySlug(slug: string) {
+export async function getPublishedPropertyBySlug(
+  slug: string,
+  sessionId?: string,
+) {
   const rows = await supabasePublicRest<PublicPropertyRow[]>(
     `properties?slug=eq.${encodeURIComponent(slug)}&publication_status=eq.published&verification_status=eq.verified&select=${PUBLIC_PROPERTY_SELECT}&limit=1`,
     { cache: "no-store" },
@@ -171,7 +301,8 @@ export async function getPublishedPropertyBySlug(slug: string) {
     return null;
   }
 
-  const property = mapProperty(rows[0]);
+  const inventory = await getRoomInventorySummary([rows[0].id], sessionId);
+  const property = mapProperty(rows[0], inventoryByRoomType(inventory));
   if (!property) {
     return null;
   }

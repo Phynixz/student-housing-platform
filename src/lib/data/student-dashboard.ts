@@ -1,5 +1,6 @@
 import "server-only";
 
+import { getRoomInventorySummary } from "@/lib/data/public-properties";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 
 export interface SavedHomeSummary {
@@ -14,10 +15,11 @@ export interface SavedHomeSummary {
       name: string;
     } | null;
     room_types: Array<{
+      id: string;
       name: string;
       annual_rent: number;
-      total_count: number;
-      available_count: number;
+      total_rooms: number;
+      available_rooms: number;
     }>;
     property_images: Array<{
       storage_path: string;
@@ -45,12 +47,37 @@ export interface InspectionSummary {
 export async function getStudentDashboardData() {
   const [savedHomes, inspections] = await Promise.all([
     supabaseAuthenticatedRest<SavedHomeSummary[]>(
-      "saved_properties?select=property_id,created_at,properties(name,slug,area,verification_status,universities(name),room_types(name,annual_rent,total_count,available_count),property_images(storage_path,alt_text,sort_order))&order=created_at.desc",
+      "saved_properties?select=property_id,created_at,properties(name,slug,area,verification_status,universities(name),room_types(id,name,annual_rent),property_images(storage_path,alt_text,sort_order))&order=created_at.desc",
     ),
     supabaseAuthenticatedRest<InspectionSummary[]>(
       "inspection_requests?select=id,preferred_date,occupant_group_size,status,room_type_id,room_types(name),properties(name,slug)&order=created_at.desc",
     ),
   ]);
 
-  return { savedHomes, inspections };
+  const inventory = await getRoomInventorySummary(
+    savedHomes.map((item) => item.property_id),
+  );
+  const inventoryByRoomType = new Map(
+    inventory.map((item) => [item.room_type_id, item]),
+  );
+
+  return {
+    savedHomes: savedHomes.map((item) => ({
+      ...item,
+      properties: item.properties
+        ? {
+            ...item.properties,
+            room_types: item.properties.room_types.map((room) => {
+              const summary = inventoryByRoomType.get(room.id);
+              return {
+                ...room,
+                total_rooms: summary?.total_rooms ?? 0,
+                available_rooms: summary?.available_rooms ?? 0,
+              };
+            }),
+          }
+        : null,
+    })),
+    inspections,
+  };
 }

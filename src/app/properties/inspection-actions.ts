@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { getCurrentAccount } from "@/lib/data/account";
+import { getRoomInventorySummary } from "@/lib/data/public-properties";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 
 export interface InspectionBookingContext {
@@ -111,31 +112,29 @@ export async function requestInspection(
   }
 
   try {
-    const roomTypes = await supabaseAuthenticatedRest<
-      Array<{ id: string; available_count: number }>
-    >(
-      `room_types?id=eq.${encodeURIComponent(
-        roomTypeId,
-      )}&property_id=eq.${encodeURIComponent(
-        propertyId,
-      )}&select=id,available_count&limit=1`,
+    const roomTypes = await getRoomInventorySummary([propertyId]);
+    const selectedRoomType = roomTypes.find(
+      (roomType) => roomType.room_type_id === roomTypeId,
     );
 
-    if (roomTypes.length === 0) {
+    if (!selectedRoomType) {
       return {
         status: "error",
         message: "Choose a valid room type for this property.",
       };
     }
 
-    if (roomTypes[0].available_count <= 0) {
+    if (selectedRoomType.available_rooms <= 0) {
       return {
         status: "error",
         message:
-          "That room type is now fully occupied. Choose another room type or check back later.",
+          "That room type has no verified physical rooms currently available. Choose another room type or check back later.",
       };
     }
-  } catch {
+  } catch (error) {
+    console.error("Inspection room availability check failed.", {
+      reason: error instanceof Error ? error.name : "unknown",
+    });
     return {
       status: "error",
       message:

@@ -2,6 +2,7 @@ import "server-only";
 
 import { getCurrentAccount } from "@/lib/data/account";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
+import { supabasePublicRest } from "@/lib/supabase/public-rest";
 
 export interface OpenAcademicSession {
   id: string;
@@ -29,17 +30,19 @@ export async function getOpenAcademicSessionOptions(
 ): Promise<AcademicSessionOptions> {
   const account = await getCurrentAccount();
 
-  if (!account.user) {
-    return { status: "sign_in_required" };
-  }
-  if (account.profile?.role !== "student") {
-    return { status: "student_account_required" };
-  }
-
   try {
-    const sessions = await supabaseAuthenticatedRest<OpenAcademicSession[]>(
-      `academic_sessions?university_id=eq.${encodeURIComponent(universityId)}&status=eq.open&select=id,university_id,name,starts_on,ends_on&order=starts_on.asc`,
-    );
+    const sessions = account.user && account.profile?.role === "student"
+      ? await supabaseAuthenticatedRest<OpenAcademicSession[]>(
+          `academic_sessions?university_id=eq.${encodeURIComponent(universityId)}&status=eq.open&select=id,university_id,name,starts_on,ends_on&order=starts_on.asc`,
+        )
+      : await supabasePublicRest<OpenAcademicSession[]>(
+          "rpc/get_public_open_academic_sessions",
+          {
+            method: "POST",
+            body: JSON.stringify({ p_university_id: universityId }),
+            cache: "no-store",
+          },
+        );
 
     return { status: "available", sessions };
   } catch (error) {

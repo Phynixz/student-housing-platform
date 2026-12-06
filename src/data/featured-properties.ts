@@ -11,7 +11,7 @@ export const featuredProperties: StudentProperty[] = [
     annualRent: 250000,
     totalRooms: 12,
     availableRooms: 2,
-    occupiedRooms: 10,
+    unavailableRooms: 10,
     availability: "limited",
     roomTypes: [
       {
@@ -20,7 +20,7 @@ export const featuredProperties: StudentProperty[] = [
         annualRent: 250000,
         totalRooms: 12,
         availableRooms: 2,
-        occupiedRooms: 10,
+        unavailableRooms: 10,
         capacity: 1,
         availability: "limited",
         fees: [
@@ -52,7 +52,7 @@ export const featuredProperties: StudentProperty[] = [
     annualRent: 180000,
     totalRooms: 16,
     availableRooms: 6,
-    occupiedRooms: 10,
+    unavailableRooms: 10,
     availability: "available",
     roomTypes: [
       {
@@ -61,7 +61,7 @@ export const featuredProperties: StudentProperty[] = [
         annualRent: 180000,
         totalRooms: 16,
         availableRooms: 6,
-        occupiedRooms: 10,
+        unavailableRooms: 10,
         capacity: 1,
         availability: "available",
         fees: [
@@ -93,7 +93,7 @@ export const featuredProperties: StudentProperty[] = [
     annualRent: 320000,
     totalRooms: 10,
     availableRooms: 3,
-    occupiedRooms: 7,
+    unavailableRooms: 7,
     availability: "limited",
     roomTypes: [
       {
@@ -102,7 +102,7 @@ export const featuredProperties: StudentProperty[] = [
         annualRent: 320000,
         totalRooms: 10,
         availableRooms: 3,
-        occupiedRooms: 7,
+        unavailableRooms: 7,
         capacity: 1,
         availability: "limited",
         fees: [
