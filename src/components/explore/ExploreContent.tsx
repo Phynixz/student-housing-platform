@@ -95,7 +95,7 @@ export default async function ExploreContent({ searchParams }: ExploreContentPro
           <Link href="/compare" className="dc-button-outline">Compare homes</Link>
         </div>
       </header>
-      <div className="dc-wrap grid items-start gap-5 py-6 sm:py-8 min-[1200px]:grid-cols-[15rem_minmax(0,1fr)] min-[1200px]:gap-7">
+      <div className="dc-wrap grid items-start gap-5 py-6 sm:py-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-6 xl:gap-7">
         <aside aria-label="Property search filters">
           <ExploreFilters key={query.toString()} {...{ universities, roomTypes, university, area, budget, roomType, location, canSortInventory, facilities, facility }} sort={sort === "availability" && !canSortInventory ? "recent" : sort} />
         </aside>

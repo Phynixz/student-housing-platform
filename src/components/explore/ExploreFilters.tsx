@@ -28,11 +28,11 @@ export default function ExploreFilters({ universities, roomTypes, university, ar
 
   return (
     <form action="/explore" method="get" aria-label="Filter residences" className="dc-panel">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--dc-line)] pb-2">
         <h2 className="font-serif text-xl text-[var(--ink)]">Filter homes</h2>
         <Link href="/explore" className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--dc-action)] underline underline-offset-4">Reset</Link>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 min-[1200px]:grid-cols-1">
+      <div className="grid grid-cols-1 gap-3 sm:max-md:grid-cols-2 md:max-lg:grid-cols-3">
         <label className="min-w-0">
           <span className="mb-1.5 block text-xs font-bold">Residence or location</span>
           <input name="location" type="search" defaultValue={location} placeholder="e.g. Malete" className={fieldClass} />
@@ -60,7 +60,7 @@ export default function ExploreFilters({ universities, roomTypes, university, ar
           <span aria-hidden="true" className="group-open:rotate-90">▸</span>
           More filters {extraCount > 0 ? `(${extraCount})` : ""}
         </summary>
-        <div className="grid gap-3 pt-2 sm:grid-cols-2 min-[1200px]:grid-cols-1">
+        <div className="grid grid-cols-1 gap-3 pt-2 sm:max-lg:grid-cols-2">
           <label className="min-w-0">
             <span className="mb-1.5 block text-xs font-bold">Neighbourhood</span>
             <input name="area" defaultValue={area} placeholder="Any neighbourhood" className={fieldClass} />
