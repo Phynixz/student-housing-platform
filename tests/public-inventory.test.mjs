@@ -102,6 +102,22 @@ test("other errors remain visible and are not treated as missing inventory", asy
   rpcError = undefined;
 });
 
+test("public browsing retains published listing details when inventory is unavailable", async () => {
+  rpcError = new Error('Supabase request failed with status 404: {"code":"PGRST202"}');
+  try {
+    const result = await getPublishedProperties(undefined, { allowMissingInventory: true });
+    assert.equal(result.status, "available");
+    assert.equal(result.properties[0].inventoryUnavailable, true);
+    assert.equal(result.properties[0].roomTypes[0].annualRent, 100);
+    const details = await getPublishedPropertyBySlug("home", "session", { allowMissingInventory: true });
+    assert.equal(details.inventoryUnavailable, true);
+    assert.equal(details.name, "Home");
+    await assert.rejects(getPublishedPropertyBySlug("home", "session"), RoomInventoryUnavailableError);
+  } finally {
+    rpcError = undefined;
+  }
+});
+
 test("no properties requires no inventory request", async () => {
   calls = [];
   assert.deepEqual(await getRoomInventorySummary([]), []);

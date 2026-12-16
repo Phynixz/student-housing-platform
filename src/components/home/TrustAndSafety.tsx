@@ -9,7 +9,7 @@ const trustPoints = [
   {
     title: "Session-specific availability",
     description:
-      "Choose an academic session to check verified physical-room capacity. A room is checked again before a hold.",
+      "Check verified physical-room capacity for the open booking period. A room is checked again before a hold.",
   },
   {
     title: "Verification with meaning",

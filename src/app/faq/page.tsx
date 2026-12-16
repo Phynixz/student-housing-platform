@@ -18,7 +18,7 @@ const faqSections = [
       {
         question: "How do I find accommodation?",
         answer:
-          "Explore published homes to compare their location, annual rent, and facilities. Open a residence, choose an academic session, and review its verified physical rooms and remaining capacity before you decide.",
+          "Explore published homes to compare their location, annual rent, and facilities. Open a residence and review its verified physical rooms and remaining capacity before you decide.",
       },
       {
         question: "What does a verified listing mean?",
@@ -28,7 +28,7 @@ const faqSections = [
       {
         question: "How current is the availability information?",
         answer:
-          "Room availability is specific to the academic session you choose and is checked again before a hold. Availability can change; a room is not reserved until the server confirms your hold.",
+          "Room availability is specific to the open booking period and is checked again before a hold. Availability can change; a room is not reserved until the server confirms your hold.",
       },
       {
         question: "Can I save a property?",
@@ -54,7 +54,7 @@ const faqSections = [
       {
         question: "What should I know before making a payment?",
         answer:
-          "Payment checkout for exact-room bookings is not available yet. Do not send payment details by message. When checkout becomes available, review the amount, currency, recipient, and details shown before authorizing a transaction.",
+          "Checkout availability is shown on your booking status page after you hold an exact room. Do not send payment details by message. Review the amount, currency, recipient, and details shown before authorizing a transaction.",
       },
       {
         question: "What if I have a question about a payment or refund?",

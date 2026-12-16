@@ -4,6 +4,8 @@ import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import AuthHashHandler from "@/components/auth/AuthHashHandler";
 
 import "./globals.css";
+import "./experience.css";
+import "./admin/workspace.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -24,17 +26,18 @@ const fraunces = Fraunces({
 
 export const metadata: Metadata = {
   title: {
-    default: "Student Housing",
-    template: "%s | Student Housing",
+    default: "De Crown Cottage",
+    template: "%s | De Crown Cottage",
   },
   description:
-    "Discover student accommodation with clearer pricing, availability and property information near your campus.",
+    "Explore published student residences, compare annual costs and check verified physical-room capacity by academic session.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">

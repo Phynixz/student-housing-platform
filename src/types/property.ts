@@ -58,4 +58,5 @@ export interface StudentProperty {
   fees: PropertyFee[];
   availabilityUpdatedAt: string;
   verified?: boolean;
+  inventoryUnavailable?: boolean;
 }

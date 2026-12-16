@@ -60,7 +60,7 @@ export default function LegalPageLayout({
       <aside className="mt-8 rounded-2xl bg-[var(--forest)] p-6 text-white">
         <h2 className="text-lg font-bold">Questions or a privacy request?</h2>
         <p className="mt-2 text-sm leading-6 text-white/75">
-          Contact the Student Housing support desk at{" "}
+          Contact De Crown Cottage support at{" "}
           <a
             href={`mailto:${SUPPORT_EMAIL}`}
             className="font-semibold text-white underline decoration-[var(--gold)] underline-offset-4"

@@ -1,6 +1,3 @@
-"use client";
-
-import { useMemo, useState } from "react";
 import Link from "next/link";
 
 import UniversitySearchSelect from "@/components/forms/UniversitySearchSelect";
@@ -15,151 +12,87 @@ interface ExploreFiltersProps {
   roomType: string;
   sort: string;
   location: string;
+  canSortInventory: boolean;
+  facilities: string[];
+  facility: string;
 }
 
-export default function ExploreFilters({
-  universities,
-  roomTypes,
-  university,
-  area,
-  budget,
-  roomType,
-  sort,
-  location,
-}: ExploreFiltersProps) {
-  const [universityValue, setUniversityValue] = useState(university);
+const fieldClass = "dc-field";
+const budgets = [250000, 500000, 750000, 1000000, 1500000, 2000000, 3000000, 5000000, 10000000];
 
-  const availableRoomTypes = useMemo(
-    () =>
-      Array.from(new Set([...roomTypes, ...(roomType ? [roomType] : [])]))
-        .filter(Boolean)
-        .sort((a, b) => a.localeCompare(b)),
-    [roomTypes, roomType],
-  );
-
-  function handleUniversityChange(value: string) {
-    setUniversityValue(value);
-  }
+export default function ExploreFilters({ universities, roomTypes, university, area, budget, roomType, sort, location, canSortInventory, facilities, facility }: ExploreFiltersProps) {
+  const roomOptions = Array.from(new Set([...roomTypes, roomType])).filter(Boolean).sort((a, b) => a.localeCompare(b));
+  const facilityOptions = Array.from(new Set([...facilities, facility])).filter(Boolean);
+  const extraCount = [area, budget, roomType, facility].filter(Boolean).length;
+  const customBudget = Number(budget) > 0 && !budgets.includes(Number(budget));
 
   return (
-    <form
-      action="/explore"
-      method="get"
-      className="space-y-5 border-t-2 border-[#102a56] bg-white p-4 sm:p-5"
-    >
-      <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-        <h2 className="text-sm font-semibold text-[#102a56]">Filter residences</h2>
-        <Link href="/explore" className="text-xs font-medium text-[#c94e1d] hover:underline">Clear all</Link>
+    <form action="/explore" method="get" aria-label="Filter residences" className="dc-panel">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-serif text-xl text-[var(--ink)]">Filter homes</h2>
+        <Link href="/explore" className="text-xs font-bold text-[var(--dc-action)] underline underline-offset-4">Reset</Link>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-        <label>
-          <span className="mb-1.5 block text-xs font-semibold text-slate-700">Search accommodation</span>
-          <input
-            type="search"
-            name="location"
-            defaultValue={location}
-            placeholder="Residence, campus or location"
-            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-[#102a56] outline-none focus:border-[#102a56]"
-          />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+        <label className="min-w-0">
+          <span className="mb-1.5 block text-xs font-bold">Residence or location</span>
+          <input name="location" type="search" defaultValue={location} placeholder="e.g. Malete" className={fieldClass} />
         </label>
-        <div>
-          <label htmlFor="explore-university" className="mb-1.5 block text-xs font-semibold text-slate-700">
-            University
-          </label>
-          <UniversitySearchSelect
-            universities={universities}
-            id="explore-university"
-            name="university"
-            value={universityValue}
-            valueMode="name"
-            onValueChange={handleUniversityChange}
-            placeholder="Type a university name..."
-            inputClassName="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-[#102a56] outline-none focus:border-[#102a56]"
-          />
-          <p className="mt-1.5 text-xs leading-5 text-[var(--muted)]">
-            Search by university name or state.
-          </p>
+        <div className="min-w-0">
+          <label htmlFor="explore-university" className="mb-1.5 block text-xs font-bold">University</label>
+          {universities.length ? (
+            <UniversitySearchSelect universities={universities} id="explore-university" name="university" value={university} valueMode="name" placeholder="Any university" inputClassName={fieldClass} />
+          ) : (
+            <input id="explore-university" name="university" value={university} type="text" readOnly placeholder="University search unavailable" className={fieldClass} />
+          )}
         </div>
-
-        <label>
-          <span className="mb-1.5 block text-xs font-semibold text-slate-700">
-            Area / neighbourhood
-          </span>
-          <input
-            type="text"
-            name="area"
-            defaultValue={area}
-            placeholder="e.g. Malete"
-            className="w-full rounded-xl border border-[var(--border)] px-4 py-3 outline-none transition focus:border-[var(--emerald)]"
-          />
-        </label>
-
-        <label>
-          <span className="mb-1.5 block text-xs font-semibold text-slate-700">
-            Maximum budget
-          </span>
-          <select
-            name="budget"
-            defaultValue={budget}
-            className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--emerald)]"
-          >
-            <option value="">Any budget</option>
-            <option value="250000">Up to ₦250,000</option>
-            <option value="500000">Up to ₦500,000</option>
-            <option value="750000">Up to ₦750,000</option>
-            <option value="1000000">Up to ₦1,000,000</option>
-            <option value="1500000">Up to ₦1,500,000</option>
-            <option value="2000000">Up to ₦2,000,000</option>
-            <option value="3000000">Up to ₦3,000,000</option>
-            <option value="5000000">Up to ₦5,000,000</option>
-            <option value="10000000">Up to ₦10,000,000</option>
-          </select>
-        </label>
-
-        <label>
-          <span className="mb-1.5 block text-xs font-semibold text-slate-700">
-            Room type
-          </span>
-          <select
-            name="roomType"
-            defaultValue={roomType}
-            className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--emerald)]"
-          >
-            <option value="">Any room type</option>
-            {availableRoomTypes.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          <span className="mb-1.5 block text-xs font-semibold text-slate-700">
-            Sort by
-          </span>
-          <select
-            name="sort"
-            defaultValue={sort}
-            className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--emerald)]"
-          >
+        <label className="min-w-0">
+          <span className="mb-1.5 block text-xs font-bold">Sort by</span>
+          <select name="sort" defaultValue={sort} className={fieldClass}>
             <option value="recent">Recently added</option>
-            <option value="rent-low">Rent: low to high</option>
-            <option value="rent-high">Rent: high to low</option>
-            <option value="availability">Most verified inventory</option>
+            <option value="rent-low">Annual cost, low to high</option>
+            <option value="rent-high">Annual cost, high to low</option>
+            {canSortInventory ? <option value="availability">Most verified inventory</option> : null}
           </select>
         </label>
-
-        <div>
-          <button
-            type="submit"
-            className="w-full whitespace-nowrap rounded-full bg-[#102a56] px-6 py-3 text-sm font-medium text-white transition hover:bg-[#1a3a70]"
-          >
-            Apply filters
-          </button>
-        </div>
       </div>
-
+      <details className="group mt-3 border-t border-[var(--border)] pt-2" open={extraCount > 0 || undefined}>
+        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-sm font-semibold outline-offset-2 marker:content-none [&::-webkit-details-marker]:hidden">
+          <span aria-hidden="true" className="group-open:rotate-90">▸</span>
+          More filters {extraCount > 0 ? `(${extraCount})` : ""}
+        </summary>
+        <div className="grid gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-1">
+          <label className="min-w-0">
+            <span className="mb-1.5 block text-xs font-bold">Neighbourhood</span>
+            <input name="area" defaultValue={area} placeholder="Any neighbourhood" className={fieldClass} />
+          </label>
+          <label className="min-w-0">
+            <span className="mb-1.5 block text-xs font-bold">Maximum annual cost</span>
+            <select name="budget" defaultValue={budget} className={fieldClass}>
+              <option value="">Any budget</option>
+              {[...budgets, ...(customBudget ? [Number(budget)] : [])].sort((a, b) => a - b).map((limit) => (
+                <option key={limit} value={limit}>Up to ₦{limit.toLocaleString("en-NG")}</option>
+              ))}
+            </select>
+          </label>
+          <label className="min-w-0">
+            <span className="mb-1.5 block text-xs font-bold">Room type</span>
+            <select name="roomType" defaultValue={roomType} className={fieldClass}>
+              <option value="">Any room type</option>
+              {roomOptions.map((type) => <option key={type}>{type}</option>)}
+            </select>
+          </label>
+          {facilityOptions.length ? (
+            <label className="min-w-0">
+              <span className="mb-1.5 block text-xs font-bold">Listed facility</span>
+              <select name="facility" defaultValue={facility} className={fieldClass}>
+                <option value="">Any facility</option>
+                {facilityOptions.map((item) => <option key={item}>{item}</option>)}
+              </select>
+            </label>
+          ) : null}
+        </div>
+      </details>
+      <button type="submit" className="dc-button mt-3 w-full">Apply filters</button>
     </form>
   );
 }

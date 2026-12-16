@@ -7,6 +7,7 @@ import { getCurrentAccount } from "@/lib/data/account";
 import { getPublishedProperties } from "@/lib/data/public-properties";
 import { getStudentSavedPropertyIds } from "@/lib/data/student-saved-properties";
 import { getUniversities } from "@/lib/data/universities";
+import { getAnnualAccommodationCost } from "@/lib/pricing/annual-accommodation-cost";
 
 interface ExploreContentProps {
   searchParams: Promise<{
@@ -15,195 +16,121 @@ interface ExploreContentProps {
     location?: string;
     budget?: string;
     roomType?: string;
+    facility?: string | string[];
     sort?: string;
   }>;
 }
 
-export default async function ExploreContent({
-  searchParams,
-}: ExploreContentProps) {
+export default async function ExploreContent({ searchParams }: ExploreContentProps) {
   const [params, propertyResult, universities, account] = await Promise.all([
     searchParams,
-    getPublishedProperties(),
-    getUniversities(),
+    getPublishedProperties(undefined, { allowMissingInventory: true }),
+    getUniversities().catch(() => []),
     getCurrentAccount(),
   ]);
-
-  if (propertyResult.status === "inventory_unavailable") {
-    return <InventoryUnavailable retryHref="/explore" />;
-  }
-  const properties = propertyResult.properties;
-
-  const canSaveProperties =
-    !account.user || account.profile?.role === "student";
-  let savedPropertyIds = new Set<string>();
-
-  if (account.profile?.role === "student") {
-    try {
-      savedPropertyIds = await getStudentSavedPropertyIds();
-    } catch {
-      // Keep public browsing available if saved-home data is temporarily unavailable.
-    }
-  }
-
-  const legacyLocation = params.location?.trim() ?? "";
+  const location = params.location?.trim() ?? "";
   const university = params.university?.trim() ?? "";
   const area = params.area?.trim() ?? "";
-  const budget = params.budget ?? "";
-  const roomType = params.roomType ?? "";
-  const sort = ["rent-low", "rent-high", "availability"].includes(
-    params.sort ?? "",
-  )
-    ? params.sort!
-    : "recent";
-
-  const normalizedUniversity = university.toLowerCase();
-  const normalizedArea = area.toLowerCase();
-  const normalizedLegacyLocation = legacyLocation.toLowerCase();
-  const hasStructuredUniversity = normalizedUniversity.length > 0;
-  const maximumBudget = Number(budget) || Number.POSITIVE_INFINITY;
-
-  const filteredProperties = properties.filter((property) => {
-    const matchesUniversity =
-      !hasStructuredUniversity ||
-      property.university.toLowerCase() === normalizedUniversity;
-
-    const matchesSearch =
-      normalizedLegacyLocation.length === 0 ||
-      property.university.toLowerCase().includes(normalizedLegacyLocation) ||
-      property.area.toLowerCase().includes(normalizedLegacyLocation) ||
-      property.name.toLowerCase().includes(normalizedLegacyLocation);
-
-    const matchesArea =
-      normalizedArea.length === 0 ||
-      property.area.toLowerCase().includes(normalizedArea);
-
-    const matchesBudget = property.annualRent <= maximumBudget;
-
-    const normalizedRoomType = roomType.toLowerCase();
-    const matchesRoomType =
-      normalizedRoomType.length === 0 ||
-      property.roomTypes.some((room) =>
-        room.name.toLowerCase().includes(normalizedRoomType),
-      );
-
-    return matchesUniversity && matchesSearch && matchesArea && matchesBudget && matchesRoomType;
-  });
-
-  const sortedProperties = [...filteredProperties];
-
-  if (sort === "rent-low") {
-    sortedProperties.sort((a, b) => a.annualRent - b.annualRent);
-  } else if (sort === "rent-high") {
-    sortedProperties.sort((a, b) => b.annualRent - a.annualRent);
-  } else if (sort === "availability") {
-    sortedProperties.sort(
-      (a, b) =>
-        b.availableRooms - a.availableRooms ||
-        a.annualRent - b.annualRent,
-    );
+  const budget = Number(params.budget) > 0 && Number.isFinite(Number(params.budget)) ? String(Number(params.budget)) : "";
+  const roomType = params.roomType?.trim() ?? "";
+  const facility = (Array.isArray(params.facility) ? params.facility[0] : params.facility)?.trim() ?? "";
+  const sort = ["rent-low", "rent-high", "availability"].includes(params.sort ?? "") ? params.sort! : "recent";
+  const activeFilters = { location, university, area, budget, roomType, facility, sort: sort === "recent" ? "" : sort };
+  const query = new URLSearchParams(Object.entries(activeFilters).filter(([, value]) => value));
+  if (propertyResult.status === "inventory_unavailable") {
+    return <InventoryUnavailable retryHref={query.size ? `/explore?${query}` : "/explore"} />;
   }
 
-  const roomTypes = Array.from(
-    new Set(
-      properties.flatMap((property) =>
-        property.roomTypes.map((room) => room.name.trim()),
-      ),
-    ),
-  )
-    .filter(Boolean)
-    .sort((a, b) => a.localeCompare(b));
+  const properties = propertyResult.properties;
+  const canSortInventory = !properties.some((property) => property.inventoryUnavailable);
+  const isStudent = account.profile?.role === "student";
+  const saved = isStudent ? await getStudentSavedPropertyIds().catch(() => null) : new Set<string>();
+  const search = location.toLocaleLowerCase();
+  const requestedUniversity = university.toLocaleLowerCase();
+  const requestedArea = area.toLocaleLowerCase();
+  const requestedRoom = roomType.toLocaleLowerCase();
+  const requestedFacility = facility.toLocaleLowerCase();
+  const maximum = budget ? Number(budget) : Number.POSITIVE_INFINITY;
 
-  const filters = {
-    universities,
-    roomTypes,
-    university,
-    area,
-    budget,
-    roomType,
-    sort,
-    location: legacyLocation,
-  };
+  const results = properties.flatMap((property) => {
+    const matchesUniversity = !requestedUniversity || property.university.toLocaleLowerCase() === requestedUniversity;
+    const matchesArea = !requestedArea || property.area.toLocaleLowerCase().includes(requestedArea);
+    const matchesLocation = !search || [property.name, property.university, property.area].some((value) => value.toLocaleLowerCase().includes(search));
+    const matchesFacility = !requestedFacility || [...(property.facilities ?? []), ...(property.utilities ?? [])].some((item) => item.trim().toLocaleLowerCase() === requestedFacility);
+    if (!matchesUniversity || !matchesArea || !matchesLocation || !matchesFacility) return [];
+
+    const roomCosts = property.roomTypes
+      .filter((room) => !requestedRoom || room.name.toLocaleLowerCase().includes(requestedRoom))
+      .map((room) => getAnnualAccommodationCost(room).total)
+      .filter((total) => total <= maximum);
+    if (roomCosts.length === 0) return [];
+    return [{ property, annualCost: Math.min(...roomCosts) }];
+  });
+
+  if (sort === "rent-low") results.sort((a, b) => a.annualCost - b.annualCost);
+  if (sort === "rent-high") results.sort((a, b) => b.annualCost - a.annualCost);
+  if (sort === "availability" && canSortInventory) {
+    results.sort((a, b) => b.property.totalRooms - a.property.totalRooms || a.annualCost - b.annualCost);
+  }
+
+  const roomTypes = Array.from(new Set(properties.flatMap((property) => property.roomTypes.map((room) => room.name.trim()))));
+  const facilities = Array.from(new Set(properties.flatMap((property) => [...(property.facilities ?? []), ...(property.utilities ?? [])].map((item) => item.trim())).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  const chips = [
+    { key: "location", label: location },
+    { key: "university", label: university },
+    { key: "area", label: area },
+    { key: "roomType", label: roomType },
+    { key: "facility", label: facility },
+    { key: "budget", label: budget ? `Up to ₦${Number(budget).toLocaleString("en-NG")}` : "" },
+  ].filter(({ label }) => label);
 
   return (
-    <section className="bg-[#f7f4ec] py-8 lg:py-11">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <header className="border-b border-[#e2dccf] pb-6">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#c94e1d]">
-            Published homes
-          </p>
-          <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h1 className="font-serif text-3xl font-medium tracking-tight text-[#102a56] sm:text-4xl">
-                Explore residences
-              </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                Compare location, facilities and annual rent. Open a residence
-                to choose an academic session and view verified physical rooms.
-              </p>
-            </div>
-            <p className="text-xs font-medium text-slate-500">
-              {sortedProperties.length} of {properties.length} published{" "}
-              {properties.length === 1 ? "residence" : "residences"}
-            </p>
-          </div>
-        </header>
-
-        <div className="pt-6 lg:hidden">
-          <details className="border-y border-[#e2dccf] bg-white">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-[#102a56] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8622c] [&::-webkit-details-marker]:hidden">
-              Refine your search
-              <span aria-hidden="true" className="text-[#c94e1d]">+</span>
-            </summary>
-            <div className="border-t border-[#e2dccf] p-4">
-              <ExploreFilters {...filters} />
-            </div>
-          </details>
-        </div>
-
-        <div className="grid items-start gap-8 pt-6 lg:grid-cols-[minmax(0,16rem)_1fr] lg:gap-10">
-          <aside className="sticky top-24 hidden lg:block" aria-label="Accommodation filters">
-            <ExploreFilters {...filters} />
-          </aside>
+    <div className="dc-journey">
+      <header className="border-b border-[var(--dc-line)] bg-[var(--dc-mist)]">
+        <div className="dc-wrap flex flex-wrap items-end justify-between gap-3 py-7 sm:py-10">
           <div>
-            <p className="mb-4 border-b border-[#e2dccf] pb-3 text-xs text-slate-500">
-              Session-specific room capacity is confirmed on each property page.
-            </p>
-          {sortedProperties.length > 0 ? (
-            <div className="grid gap-5">
-              {sortedProperties.map((property, index) => (
-                <PropertyCard
-                  key={property.id}
-                  property={property}
-                  horizontal
-                  showSaveButton={canSaveProperties}
-                  initiallySaved={savedPropertyIds.has(property.id)}
-                  imagePriority={index === 0}
-                />
+            <h1 className="dc-display text-4xl text-[var(--ink)] sm:text-6xl">Explore student homes</h1>
+            <p className="mt-3 text-sm leading-6 text-[var(--muted)] sm:text-base">Search by campus, annual cost or the facilities you need.</p>
+          </div>
+          <Link href="/compare" className="dc-button-outline">Compare homes</Link>
+        </div>
+      </header>
+      <div className="dc-wrap grid items-start gap-5 py-6 sm:py-8 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-7">
+        <aside aria-label="Property search filters">
+          <ExploreFilters key={query.toString()} {...{ universities, roomTypes, university, area, budget, roomType, location, canSortInventory, facilities, facility }} sort={sort === "availability" && !canSortInventory ? "recent" : sort} />
+        </aside>
+        <section aria-labelledby="property-results" className="min-w-0">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="property-results" className="font-serif text-2xl text-[var(--ink)] sm:text-3xl">
+              {results.length} of {properties.length} published {properties.length === 1 ? "residence" : "residences"}
+            </h2>
+            {saved && saved.size > 0 ? <Link href="/account/compare" className="min-h-10 text-sm font-bold text-[var(--ink)] underline decoration-[var(--gold)] underline-offset-4">Saved homes ({saved.size})</Link> : null}
+          </div>
+          {chips.length > 0 ? (
+            <nav aria-label="Applied filters" className="mt-3 flex flex-wrap gap-2">
+              {chips.map(({ key, label }) => {
+                const next = new URLSearchParams(query);
+                next.delete(key);
+                return <Link key={key} href={next.size ? `/explore?${next}` : "/explore"} aria-label={`Remove ${label} filter`} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[var(--border)] bg-white px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--ink)]">{label}<span aria-hidden="true">×</span></Link>;
+              })}
+            </nav>
+          ) : null}
+          {saved === null ? <p role="status" className="mt-3 text-sm text-[var(--muted)]">Saved homes could not load. Refresh to try again.</p> : null}
+          {!canSortInventory ? <p role="status" className="mt-3 text-sm text-[var(--muted)]">Room availability is temporarily unavailable. You can still compare costs and listing details.</p> : null}
+          {results.length ? (
+            <div className="mt-5 grid gap-5 sm:grid-cols-2 2xl:grid-cols-3">
+              {results.map(({ property, annualCost }, index) => (
+                <PropertyCard key={property.id} property={property} annualCost={annualCost} compact showSaveButton showCompareButton initiallySaved={saved?.has(property.id)} imagePriority={index === 0} />
               ))}
             </div>
           ) : (
-            <div className="border-y border-dashed border-[var(--border)] bg-white/70 px-6 py-16 text-center">
-              <h2 className="font-serif text-2xl font-medium text-[var(--forest)]">
-                No approved homes match those filters yet.
-              </h2>
-
-              <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-[var(--muted)]">
-                Try widening your budget, changing the room type, or searching
-                a broader location.
-              </p>
-
-              <Link
-                href="/explore"
-                className="mt-6 inline-flex rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white"
-              >
-                Clear filters
-              </Link>
+            <div className="mt-6 rounded-xl border border-dashed border-[var(--border)] bg-white px-5 py-11 text-center">
+              <h3 className="font-serif text-2xl text-[var(--ink)]">{chips.length ? "No homes match these filters" : "No homes are published yet"}</h3>
+              {chips.length ? <Link href="/explore" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-[var(--ink)] px-5 text-sm font-bold text-white">Clear filters</Link> : <p className="mt-2 text-sm text-[var(--muted)]">Check back for new listings.</p>}
             </div>
           )}
-          </div>
-        </div>
+        </section>
       </div>
-    </section>
+    </div>
   );
 }

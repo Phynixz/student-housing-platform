@@ -25,6 +25,7 @@ export async function toggleSavedProperty(
   const propertyId = String(formData.get("propertyId") ?? "").trim();
   const propertySlug = String(formData.get("propertySlug") ?? "").trim();
   const propertyPath = safePropertyPath(propertySlug);
+  const intent = formData.get("intent");
 
   const { user, profile } = await getCurrentAccount();
 
@@ -59,7 +60,9 @@ export async function toggleSavedProperty(
       )}&select=property_id&limit=1`,
     );
 
-    if (existing.length > 0) {
+    const isSaved = existing.length > 0;
+    const shouldSave = intent === "save" || (intent !== "remove" && !isSaved);
+    if (!shouldSave && isSaved) {
       await supabaseAuthenticatedRest(
         `saved_properties?property_id=eq.${encodeURIComponent(
           propertyId,
@@ -67,33 +70,27 @@ export async function toggleSavedProperty(
         { method: "DELETE" },
       );
 
-      revalidatePath("/account");
-      revalidatePath("/explore");
-      revalidatePath(propertyPath);
-
-      return {
-        saved: false,
-        status: "success",
-        message: "Removed from saved homes.",
-      };
+    } else if (shouldSave && !isSaved) {
+      await supabaseAuthenticatedRest("saved_properties", {
+        method: "POST",
+        prefer: "return=representation,resolution=ignore-duplicates",
+        body: JSON.stringify({
+          student_user_id: user.id,
+          property_id: propertyId,
+        }),
+      });
     }
 
-    await supabaseAuthenticatedRest("saved_properties", {
-      method: "POST",
-      prefer: "return=representation",
-      body: JSON.stringify({
-        student_user_id: user.id,
-        property_id: propertyId,
-      }),
-    });
-
+    revalidatePath("/");
     revalidatePath("/account");
+    revalidatePath("/account/compare");
+    revalidatePath("/explore");
     revalidatePath(propertyPath);
 
     return {
-      saved: true,
+      saved: shouldSave,
       status: "success",
-      message: "Saved to My Account.",
+      message: shouldSave ? "Saved to your shortlist." : "Removed from saved homes.",
     };
   } catch {
     return {

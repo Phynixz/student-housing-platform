@@ -1,9 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
-import { getCurrentAccount } from "@/lib/data/account";
-import { getStudentDashboardData } from "@/lib/data/student-dashboard";
+import type { getStudentDashboardData } from "@/lib/data/student-dashboard";
 import { propertyImagePublicUrl } from "@/lib/property-images";
 
 const currencyFormatter = new Intl.NumberFormat("en-NG", {
@@ -12,56 +10,43 @@ const currencyFormatter = new Intl.NumberFormat("en-NG", {
   maximumFractionDigits: 0,
 });
 
-export default async function SavedHomesCompareContent() {
-  const { user, profile } = await getCurrentAccount();
+type SavedHomes = Awaited<ReturnType<typeof getStudentDashboardData>>["savedHomes"];
 
-  if (!user) {
-    redirect("/login?next=/account/compare");
-  }
-
-  if (profile?.role === "admin") {
-    redirect("/admin/reviews");
-  }
-
-  if (profile?.role === "provider") {
-    redirect("/list-property");
-  }
-
-  const { savedHomes } = await getStudentDashboardData();
+export default function SavedHomesCompareContent({
+  savedHomes,
+}: {
+  savedHomes: SavedHomes;
+}) {
   const homes = savedHomes
     .filter((item) => Boolean(item.properties))
     .slice(0, 4);
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8 lg:py-16">
-      <Link
-        href="/account"
-        className="text-sm font-semibold text-[var(--emerald)]"
-      >
-        ← Back to My Account
-      </Link>
-
+    <div id="compare-homes" className="mt-8 scroll-mt-24">
       <div className="mt-6">
-        <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
+        <h2 className="mt-3 font-serif text-3xl font-medium tracking-tight text-[var(--forest)] sm:text-4xl">
           Compare saved homes
+        </h2>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">
+          See rent, locations and room types for your most recently saved homes.
         </p>
-        <h1 className="mt-3 text-4xl font-bold tracking-tight text-[var(--forest)] sm:text-5xl">
-          Compare the homes you are considering.
-        </h1>
-        <p className="mt-4 max-w-3xl text-base leading-7 text-[var(--muted)]">
-          See price, room type, location and current availability side by side
-          before choosing where to inspect.
-        </p>
+        <Link href="/compare" className="mt-3 inline-flex min-h-10 items-center text-sm font-semibold text-[var(--ink)] underline decoration-[var(--gold)] underline-offset-4">Open your public comparison</Link>
       </div>
 
-      {homes.length < 2 ? (
-        <section className="mt-10 rounded-3xl border border-dashed border-[var(--border)] bg-white px-6 py-14 text-center">
+      <section className="mt-10">
+        <h2 className="font-serif text-2xl font-medium text-[var(--forest)]">
+          Saved residences ({savedHomes.length})
+        </h2>
+      </section>
+
+      {homes.length === 0 ? (
+        <section className="mt-5 rounded-3xl border border-dashed border-[var(--border)] bg-white px-6 py-14 text-center">
           <h2 className="text-2xl font-bold text-[var(--forest)]">
-            Save at least two homes to compare.
+            No saved homes yet.
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-[var(--muted)]">
-            Keep interesting accommodation in Saved Homes, then return here to
-            compare the strongest options together.
+            Save residences that you want to revisit. Comparison selections are
+            managed separately from your saved homes.
           </p>
           <Link
             href="/explore"
@@ -71,7 +56,7 @@ export default async function SavedHomesCompareContent() {
           </Link>
         </section>
       ) : (
-        <div className="mt-10 overflow-x-auto pb-4">
+        <div className="mt-5 overflow-x-auto pb-4">
           <div
             className="grid min-w-[760px] gap-4"
             style={{
@@ -159,8 +144,7 @@ export default async function SavedHomesCompareContent() {
                           Room availability
                         </dt>
                         <dd className="mt-1 text-sm leading-5 text-[var(--muted)]">
-                          Choose an academic session to see verified room-by-room
-                          capacity.
+                          View the property to see verified room-by-room capacity.
                         </dd>
                       </div>
                     </dl>

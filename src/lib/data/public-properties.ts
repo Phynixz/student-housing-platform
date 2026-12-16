@@ -260,37 +260,45 @@ function inventoryByRoomType(rows: RoomInventorySummaryRow[]) {
   return new Map(rows.map((row) => [row.room_type_id, row]));
 }
 
-export async function getPublishedProperties(sessionId?: string) {
+interface PublicListingOptions {
+  allowMissingInventory?: boolean;
+}
+
+export async function getPublishedProperties(
+  sessionId?: string,
+  options: PublicListingOptions = {},
+) {
   const rows = await supabasePublicRest<PublicPropertyRow[]>(
     `properties?publication_status=eq.published&verification_status=eq.verified&select=${PUBLIC_PROPERTY_SELECT}&order=published_at.desc`,
     { cache: "no-store" },
   );
 
-  let inventory: RoomInventorySummaryRow[];
+  let inventory: RoomInventorySummaryRow[] | null;
   try {
     inventory = await getRoomInventorySummary(
       rows.map((row) => row.id),
       sessionId,
     );
   } catch (error) {
-    if (error instanceof RoomInventoryUnavailableError) {
-      return { status: "inventory_unavailable" as const };
-    }
-    throw error;
+    if (!(error instanceof RoomInventoryUnavailableError)) throw error;
+    if (!options.allowMissingInventory) return { status: "inventory_unavailable" as const };
+    inventory = null;
   }
-  const summariesByRoomType = inventoryByRoomType(inventory);
+  const summariesByRoomType = inventoryByRoomType(inventory ?? []);
 
   return {
     status: "available" as const,
     properties: rows
       .map((row) => mapProperty(row, summariesByRoomType))
-      .filter((property): property is StudentProperty => Boolean(property)),
+      .filter((property): property is StudentProperty => Boolean(property))
+      .map((property) => inventory === null ? { ...property, inventoryUnavailable: true } : property),
   };
 }
 
 export async function getPublishedPropertyBySlug(
   slug: string,
   sessionId?: string,
+  options: PublicListingOptions = {},
 ) {
   const rows = await supabasePublicRest<PublicPropertyRow[]>(
     `properties?slug=eq.${encodeURIComponent(slug)}&publication_status=eq.published&verification_status=eq.verified&select=${PUBLIC_PROPERTY_SELECT}&limit=1`,
@@ -301,11 +309,15 @@ export async function getPublishedPropertyBySlug(
     return null;
   }
 
-  const inventory = await getRoomInventorySummary([rows[0].id], sessionId);
-  const property = mapProperty(rows[0], inventoryByRoomType(inventory));
+  const inventory = await getRoomInventorySummary([rows[0].id], sessionId).catch((error: unknown) => {
+    if (options.allowMissingInventory && error instanceof RoomInventoryUnavailableError) return null;
+    throw error;
+  });
+  const property = mapProperty(rows[0], inventoryByRoomType(inventory ?? []));
   if (!property) {
     return null;
   }
+  if (inventory === null) property.inventoryUnavailable = true;
 
   const details = await getApprovedPropertyDetails(property.id);
   if (!details) {
@@ -314,7 +326,7 @@ export async function getPublishedPropertyBySlug(
 
   return {
     ...property,
-    description: details.description || property.description,
+    description: property.description || details.description,
     facilities: [
       ...new Set([
         ...property.facilities,

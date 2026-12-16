@@ -6,9 +6,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const properties = [
-  { id: "one", name: "Oak House", university: "Campus A", area: "North", annualRent: 400000, roomTypes: [{ name: "Private" }], availableRooms: 1 },
-  { id: "two", name: "Palm House", university: "Campus A", area: "South", annualRent: 600000, roomTypes: [{ name: "Shared" }], availableRooms: 0 },
-  { id: "three", name: "Oak Hall", university: "Campus B", area: "North", annualRent: 300000, roomTypes: [{ name: "Private" }], availableRooms: 1 },
+  { id: "one", name: "Oak House", university: "Campus A", area: "North", annualRent: 400000, facilities: ["Study room"], roomTypes: [{ name: "Private", annualRent: 400000, fees: [{ required: true, amount: 50000 }] }], availableRooms: 1 },
+  { id: "two", name: "Palm House", university: "Campus A", area: "South", annualRent: 250000, roomTypes: [{ name: "Shared", annualRent: 250000, fees: [] }, { name: "Private", annualRent: 490000, fees: [{ required: true, amount: 20000 }] }], availableRooms: 0 },
+  { id: "three", name: "Oak Hall", university: "Campus B", area: "North", annualRent: 300000, roomTypes: [{ name: "Private", annualRent: 300000, fees: [] }], availableRooms: 1 },
 ];
 const reactUrl = import.meta.resolve("react");
 const mocks = {
@@ -22,6 +22,7 @@ const mocks = {
   "@/components/property/PropertyCard": `import {createElement} from "${reactUrl}"; export default function PropertyCard({property}) { return createElement("article",null,property.name); }`,
   "@/components/explore/ExploreFilters": `import {createElement} from "${reactUrl}"; export default function ExploreFilters({location}) { return createElement("span",{"data-search":location}); }`,
   "@/components/property/InventoryUnavailable": "export default function InventoryUnavailable() { return null; }",
+  "@/components/layout/CurrentYear": "export default function CurrentYear() { return 2026; }",
 };
 
 registerHooks({
@@ -55,13 +56,13 @@ const { setRole } = await import(`data:text/javascript,${encodeURIComponent(mock
 test("decision guidance connects inspections, verified room checks and support", () => {
   const html = renderToStaticMarkup(TrustAndSafety());
   assert.match(html, /Inspection is optional/);
-  assert.match(html, /academic session to check verified physical-room capacity/);
+  assert.match(html, /verified physical-room capacity for the open booking period/);
   assert.match(html, /href="\/support"/);
   assert.doesNotMatch(html, /last confirmed/);
 });
 
 test("footer preserves the provider entry point", () => {
-  assert.match(renderToStaticMarkup(StudentSiteFooter()), /href="\/list-property"/);
+  assert.match(renderToStaticMarkup(StudentSiteFooter({})), /href="\/list-property"/);
 });
 
 test("signed-in accounts retain their role-specific workspace in desktop and mobile menus", async () => {
@@ -87,7 +88,7 @@ test("discovery combines the residence search with the selected institution", as
   assert.match(html, /1 of 3 published residence/);
 });
 
-test("discovery retains budget and room-type filters", async () => {
+test("discovery applies the required annual total and room-type filters to the same room type", async () => {
   const html = renderToStaticMarkup(await ExploreContent({
     searchParams: Promise.resolve({ budget: "500000", roomType: "Private" }),
   }));
@@ -96,7 +97,16 @@ test("discovery retains budget and room-type filters", async () => {
   assert.doesNotMatch(html, /Palm House/);
 });
 
-test("room selection carries the chosen physical room and session into review", () => {
+test("discovery filters by a published facility with the active selection visible", async () => {
+  const html = renderToStaticMarkup(await ExploreContent({
+    searchParams: Promise.resolve({ facility: "Study room" }),
+  }));
+  assert.match(html, /Oak House/);
+  assert.doesNotMatch(html, /Palm House|Oak Hall/);
+  assert.match(html, /Remove Study room filter/);
+});
+
+test("room selection carries the exact physical room without putting a session in the URL", () => {
   const html = renderToStaticMarkup(
     PhysicalRoomSelection({
       propertyId: "property-1",
@@ -105,6 +115,7 @@ test("room selection carries the chosen physical room and session into review", 
       universityId: "university-1",
       sessionId: "session-1",
       selectedRoomId: "room-17",
+      inBooking: true,
       rooms: [
         {
           property_id: "property-1",
@@ -133,12 +144,28 @@ test("room selection carries the chosen physical room and session into review", 
       ],
     }),
   );
-  assert.match(html, /name="sessionId" value="session-1"/);
-  assert.match(html, /name="universityId" value="university-1"/);
-  assert.match(html, /name="propertyId" value="property-1"/);
-  assert.match(html, /<input type="radio"[^>]*name="physicalRoomId"[^>]*checked=""[^>]*value="room-17"/);
+  const bookingLink = html.match(/href="(\/book\?step=student[^"]+)"/)?.[1];
+  assert.ok(bookingLink, "The room card offers a booking link");
+  const booking = new URL(bookingLink.replaceAll("&amp;", "&"), "http://localhost");
+  assert.equal(booking.searchParams.get("step"), "student");
+  assert.equal(booking.searchParams.get("sessionId"), null);
+  assert.equal(booking.searchParams.get("universityId"), "university-1");
+  assert.equal(booking.searchParams.get("propertyId"), "property-1");
+  assert.equal(booking.searchParams.get("physicalRoomId"), "room-17");
+  const filterLink = html.match(/href="(\/book\?[^"]*arrangement=shared[^"]*)"/)?.[1];
+  assert.ok(filterLink, "Room filters stay in the booking flow");
+  const filter = new URL(filterLink.replaceAll("&amp;", "&"), "http://localhost");
+  assert.equal(filter.searchParams.get("step"), "roomType");
+  assert.equal(filter.searchParams.get("sessionId"), null);
   assert.match(html, /Room 17/);
   assert.match(html, /Shared/);
   assert.match(html, /1 of 2 places/);
   assert.match(html, /Self Contained/);
+});
+
+test("signed-out mobile headers use direct sign-in instead of a generic account menu", async () => {
+  setRole(null);
+  const html = renderToStaticMarkup(await StudentHeaderAccountControls());
+  assert.match(html, /href="\/login"[^>]*>Sign in<\/a>/);
+  assert.doesNotMatch(html, /<summary[^>]*>\s*Account\s*<\/summary>/);
 });

@@ -11,6 +11,7 @@ interface ExplorePageProps {
     location?: string;
     budget?: string;
     roomType?: string;
+    facility?: string | string[];
     sort?: string;
   }>;
 }

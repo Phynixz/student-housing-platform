@@ -23,14 +23,14 @@ export default function PropertyGallery({
 
   if (visibleImages.length === 0) {
     return (
-      <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 px-6 py-10 text-center">
+      <div className="grid min-h-52 place-items-center rounded-xl border border-dashed border-[var(--border)] bg-[var(--cream)] px-6 py-10 text-center">
         <p className="text-sm font-semibold text-slate-500">Property photos have not been added yet.</p>
       </div>
     );
   }
 
   return (
-    <div className="grid grid-cols-4 gap-3" role="radiogroup" aria-label={`${propertyName} photos`}>
+    <div className="grid min-w-0 grid-cols-5 gap-2 sm:gap-3" role="radiogroup" aria-label={`${propertyName} photos`}>
       {visibleImages.map((image, index) => (
         <input
           key={image.id}
@@ -43,8 +43,8 @@ export default function PropertyGallery({
         />
       ))}
       {visibleImages.map((image, index) => (
-        <div key={image.id} className={`relative col-span-4 hidden aspect-[16/10] overflow-hidden rounded-3xl border border-slate-200 bg-slate-100 ${photoStyles[index].image}`}>
-          <Image src={image.url} alt={image.altText || `${propertyName} accommodation`} fill priority={index === 0} sizes="(min-width: 1024px) 55vw, 100vw" className="object-cover" />
+        <div key={image.id} className={`relative col-span-5 hidden aspect-[16/10] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--cream)] ${photoStyles[index].image}`}>
+          <Image src={image.url} alt={image.altText || `${propertyName} accommodation`} fill loading={index === 0 ? "eager" : undefined} sizes="(min-width: 1024px) 60vw, 100vw" className="object-cover" />
         </div>
       ))}
       {visibleImages.length > 1 ? visibleImages.map((image, index) => (

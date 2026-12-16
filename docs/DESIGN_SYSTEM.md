@@ -2,7 +2,8 @@
 
 ## Direction
 
-Trustworthy, confident, modern, and student-friendly.
+Editorial, grounded, and student-friendly. Use the De Crown Cottage palette
+consistently across public pages and portal shells.
 
 Avoid:
 
@@ -10,51 +11,76 @@ Avoid:
 - institutional school-portal styling
 - decorative UI that hides important information
 
-## Working palette
+## Core palette
 
 | Token | Value | Use |
 |---|---|---|
-| Forest | `#173F34` | Primary brand, navigation, buttons |
-| Emerald | `#2D6A4F` | Secondary emphasis, positive states |
-| Gold | `#D6A448` | Accent and highlights |
-| Cream | `#F7F3E9` | Warm backgrounds |
-| Paper | `#FFFDF7` | Main surfaces |
-| Ink | `#112A23` | Main text |
-| Muted | `#66746F` | Secondary text |
-| Danger | `#B42318` | Errors/destructive states |
-| Border | `#DCE6DF` | Dividers and controls |
+| Navy (`--forest`) | `#102A56` | Primary brand, headings, navigation, buttons |
+| Blue (`--emerald`) | `#2F5F96` | Secondary emphasis |
+| Orange (`--gold`) | `#E8622C` | Calls to action and restrained highlights |
+| Yellow | `#F2C572` | Limited emphasis on dark surfaces |
+| Sand (`--cream`) | `#F1E9DC` | Warm secondary surfaces |
+| Paper (`--paper`) | `#F7F4EC` | Main page background |
+| Ink (`--ink`) | `#102A56` | Main text |
+| Slate (`--muted`) | `#5C6A7D` | Secondary text |
+| Danger (`--danger`) | `#B42318` | Errors and destructive states |
+| Border (`--border`) | `#E2DCCF` | Dividers and controls |
 
-### Landing page palette
-
-The homepage uses a page-scoped palette so other product areas retain the
-working palette above:
-
-| Color | Value | Use |
-|---|---|---|
-| Navy | `#102A56` | Headings and primary dark surfaces |
-| Blue | `#386CA8` | Secondary emphasis and process section |
-| Light blue | `#7FA6D6` | Low-key highlights on dark surfaces |
-| Orange | `#F28C3A` | Primary search action and small accents |
-| Yellow | `#F2C572` | Limited highlight on blue surfaces |
-| Cool gray | `#E8E9EE` | Soft section backgrounds |
-| White | `#FFFFFF` | Main surfaces |
-
-Use navy, white, and cool gray as the base. Reserve orange for calls to action
-and use blue or yellow sparingly in separate sections. The homepage uses a
-typographic, image-free hero rather than generic stock or generated imagery.
+Use semantic green, amber, and red status styles for actual status meaning;
+brand blue and orange are not substitutes for status colors.
 
 ## Principles
 
 - Mobile first.
 - Price and availability stay visible.
 - Verification labels must correspond to a real verification process.
-- Use clear hierarchy rather than many fonts.
+- Pair Fraunces display headings with Geist interface and body text.
 - Every control must be keyboard usable.
 - Important text must have sufficient contrast.
 - Build reusable components before duplicating page-specific markup.
 
 ## Shape
 
-- Cards: roughly 16–24px radius depending on hierarchy.
-- Buttons: roughly 12–16px radius.
+- Prefer compact, clear panels with subtle borders and restrained corner
+  rounding; reserve larger radii for image-led cards where they improve
+  grouping.
+- Keep navigation and action controls easy to identify and keyboard-focusable.
 - Prefer whitespace, hierarchy, and typography before decorative effects.
+
+## Student portal and booking
+
+The marketplace opens with an image-led search for university and location.
+Explore uses one filter form and shows active filters beside the live results.
+The listing filters sit beside the results on desktop and can filter by a
+recorded facility. Keep the Save and Compare icons together on the photo,
+including when saved status cannot be loaded.
+Budget filters and cost sorting use rent plus required fees on the same room
+type that matched the search. Residence pages lead with property identity,
+photos, and the lowest required annual total. The applicable academic session
+is assigned automatically from the property's institution; students do not
+select it. Optional fees and visits remain visible on the residence page.
+
+The tenant overview leads with the confirmed stay or the latest relevant room
+hold. It links to booking history, saved homes, visits and the tenant's own
+support history. Exact-room confirmation requires a matching allocation.
+
+The landlord overview leads with the listing work queue and a separate
+summary of listing and details reviews. The registration page tells the
+landlord what happens after saving. Agency-managed inventory and pricing
+approval remain scoped to the agency workflow.
+
+- Keep student workspaces on explicit routes: overview, bookings, application,
+  payments, saved/compare, inspections, and profile/support.
+- Keep portal navigation aligned to the reference hierarchy; do not promote
+  unrelated legacy routes into primary navigation. When a represented workflow
+  lacks a live data service, show the limitation plainly rather than inventing
+  records or controls.
+- Present booking in this order: choose a real physical room, confirm the
+  signed-in student profile and institution, then review the selection.
+- Give booking a dedicated progress area and keep occupancy filters in the
+  booking journey. Session dates and activation remain in the agency's session
+  management tools; students do not choose a session during booking.
+- Do not imply that inspection payments confirm room allocation. Preserve
+  server-verified room availability and booking status as the source of truth.
+- Do not display application or document-upload controls until persistent
+  application storage and secure upload handling exist.
