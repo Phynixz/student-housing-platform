@@ -5,32 +5,44 @@ import { redirect } from "next/navigation";
 
 import { getCurrentAccount } from "@/lib/data/account";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
+import { safeNextPath } from "@/lib/supabase/auth-shared";
 
-function accountMessage(message: string) {
-  return `/account?message=${encodeURIComponent(message)}`;
+function profileReturnPath(value: FormDataEntryValue | null) {
+  if (typeof value !== "string" || safeNextPath(value) !== value) {
+    return "/account/profile";
+  }
+
+  return value;
 }
 
-function accountError(message: string) {
-  return `/account?error=${encodeURIComponent(message)}`;
+function accountMessage(message: string, returnPath: string) {
+  const separator = returnPath.includes("?") ? "&" : "?";
+  return `${returnPath}${separator}message=${encodeURIComponent(message)}`;
+}
+
+function accountError(message: string, returnPath: string) {
+  const separator = returnPath.includes("?") ? "&" : "?";
+  return `${returnPath}${separator}error=${encodeURIComponent(message)}`;
 }
 
 export async function updateStudentProfile(formData: FormData) {
   const { user, profile } = await getCurrentAccount();
 
   if (!user) {
-    redirect("/login?next=/account");
+    redirect("/login?next=/account/profile");
   }
 
   if (profile?.role !== "student") {
     redirect("/explore");
   }
 
+  const returnPath = profileReturnPath(formData.get("returnTo"));
   const fullName = String(formData.get("fullName") ?? "").trim();
   const phone = String(formData.get("phone") ?? "").trim();
   const universityId = String(formData.get("universityId") ?? "").trim();
 
   if (fullName.length < 2 || fullName.length > 100) {
-    redirect(accountError("Enter your name using 2 to 100 characters."));
+    redirect(accountError("Enter your name using 2 to 100 characters.", returnPath));
   }
 
   const phoneDigits = phone.replace(/\D/g, "");
@@ -41,7 +53,7 @@ export async function updateStudentProfile(formData: FormData) {
       phoneDigits.length < 7 ||
       phoneDigits.length > 20)
   ) {
-    redirect(accountError("Enter a valid phone number or leave it blank."));
+    redirect(accountError("Enter a valid phone number or leave it blank.", returnPath));
   }
 
   if (
@@ -50,7 +62,7 @@ export async function updateStudentProfile(formData: FormData) {
       universityId,
     )
   ) {
-    redirect(accountError("Choose a university from the list."));
+    redirect(accountError("Choose a university from the list.", returnPath));
   }
 
   let universityExists = !universityId;
@@ -62,12 +74,12 @@ export async function updateStudentProfile(formData: FormData) {
       );
       universityExists = Boolean(universities[0]);
     } catch {
-      redirect(accountError("We could not verify the selected university. Try again."));
+      redirect(accountError("We could not verify the selected university. Try again.", returnPath));
     }
   }
 
   if (!universityExists) {
-    redirect(accountError("Choose a university from the list."));
+    redirect(accountError("Choose a university from the list.", returnPath));
   }
 
   let updated: Array<{ id: string }>;
@@ -86,17 +98,19 @@ export async function updateStudentProfile(formData: FormData) {
       },
     );
   } catch {
-    redirect(accountError("Your profile could not be updated. Try again."));
+    redirect(accountError("Your profile could not be updated. Try again.", returnPath));
   }
 
   if (updated.length === 0) {
     redirect(
       accountError(
         "Your profile was not updated. Refresh the page and try again.",
+        returnPath,
       ),
     );
   }
 
   revalidatePath("/account");
-  redirect(accountMessage("Your profile has been updated."));
+  revalidatePath("/account/profile");
+  redirect(accountMessage("Your profile has been updated.", returnPath));
 }

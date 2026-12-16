@@ -7,7 +7,7 @@ import type { StudentPropertyRoomType } from "@/types/property";
 const currencyFormatter = new Intl.NumberFormat("en-NG", {
   style: "currency",
   currency: "NGN",
-  maximumFractionDigits: 0,
+  maximumFractionDigits: 2,
 });
 
 interface PhysicalRoomSelectionProps {
@@ -15,11 +15,11 @@ interface PhysicalRoomSelectionProps {
   propertyName: string;
   propertySlug: string;
   universityId: string;
-  sessionId: string;
   rooms: AvailablePhysicalRoom[];
   roomTypes: StudentPropertyRoomType[];
   selectedRoomId?: string;
   arrangement?: string;
+  inBooking?: boolean;
 }
 
 function featureLabel(value: string) {
@@ -33,11 +33,11 @@ export default function PhysicalRoomSelection({
   propertyName,
   propertySlug,
   universityId,
-  sessionId,
   rooms,
   roomTypes,
   selectedRoomId,
   arrangement,
+  inBooking = false,
 }: PhysicalRoomSelectionProps) {
   const selectedArrangement =
     arrangement === "private" || arrangement === "shared" ? arrangement : "all";
@@ -55,10 +55,25 @@ export default function PhysicalRoomSelection({
     Boolean(selectedRoomId) &&
     !rooms.some((room) => room.room_id === selectedRoomId);
   const filterHref = (value: string) => {
-    const query = new URLSearchParams({ sessionId });
+    const query = new URLSearchParams();
+    if (inBooking) {
+      query.set("step", "roomType");
+      query.set("universityId", universityId);
+      query.set("propertyId", propertyId);
+    }
     if (value !== "all") query.set("arrangement", value);
     if (selectedRoomId) query.set("physicalRoomId", selectedRoomId);
-    return `/properties/${propertySlug}?${query.toString()}#physical-rooms`;
+    const path = inBooking ? "/book" : `/properties/${propertySlug}`;
+    return `${path}?${query.toString()}#physical-rooms`;
+  };
+  const bookingHref = (physicalRoomId: string) => {
+    const query = new URLSearchParams({
+      step: "student",
+      universityId,
+      propertyId,
+      physicalRoomId,
+    });
+    return `/book?${query.toString()}`;
   };
 
   return (
@@ -77,8 +92,13 @@ export default function PhysicalRoomSelection({
           </h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">
             These are individual rooms at {propertyName} for the selected
-            academic session. Your choice is checked again before a hold; we
+            booking period determined by the agency. Your choice is checked again before a hold; we
             will not substitute another room.
+          </p>
+          <p className="mt-2 text-xs leading-5 text-slate-500">
+            Continue from a room card to confirm your details and review the
+            booking. No room is held from this page; checkout availability is
+            shown after a hold is created.
           </p>
         </div>
         <nav
@@ -133,8 +153,8 @@ export default function PhysicalRoomSelection({
               : `No ${selectedArrangement} rooms have open capacity for this session.`}
           </p>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-            Availability is specific to the academic session. Choose another
-            open session or return to Explore to compare residences.
+            Availability is specific to the open booking period. Return to
+            Explore to compare residences.
           </p>
           <Link
             href="/explore"
@@ -144,172 +164,136 @@ export default function PhysicalRoomSelection({
           </Link>
         </div>
       ) : (
-        <form action="/book" method="get" className="pt-5">
-          <input type="hidden" name="step" value="review" />
-          <input type="hidden" name="universityId" value={universityId} />
-          <input type="hidden" name="sessionId" value={sessionId} />
-          <input type="hidden" name="propertyId" value={propertyId} />
+        <div className="grid gap-4 pt-5 xl:grid-cols-2">
+          {visibleRooms.map((physicalRoom) => {
+            const roomType = roomTypes.find(
+              (room) => room.id === physicalRoom.room_type_id,
+            );
+            if (!roomType) return null;
+            const { requiredFees, total } =
+              getAnnualAccommodationCost(roomType);
+            const isSelected = selectedRoomId === physicalRoom.room_id;
+            const hasLimitedCapacity =
+              physicalRoom.available_units < physicalRoom.max_occupancy;
 
-          <fieldset>
-            <legend className="sr-only">
-              Select one verified physical room
-            </legend>
-            <div className="grid gap-4 xl:grid-cols-2">
-              {visibleRooms.map((physicalRoom) => {
-                const roomType = roomTypes.find(
-                  (room) => room.id === physicalRoom.room_type_id,
-                );
-                if (!roomType) return null;
-                const { requiredFees, total } =
-                  getAnnualAccommodationCost(roomType);
-                const isSelected =
-                  selectedRoomId === physicalRoom.room_id;
-
-                return (
-                  <label
-                    key={physicalRoom.room_id}
-                    className="group relative flex cursor-pointer flex-col border border-slate-200 bg-white p-5 transition-colors hover:border-slate-400 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#102a56] has-[:checked]:border-[#e8622c] has-[:checked]:ring-1 has-[:checked]:ring-[#e8622c] sm:p-6"
+            return (
+              <article
+                key={physicalRoom.room_id}
+                className={`flex flex-col border bg-white p-5 transition-colors sm:p-6 ${inBooking ? "rounded-2xl shadow-[var(--dc-shadow)]" : ""} ${
+                  isSelected
+                    ? "border-[#e8622c] ring-1 ring-[#e8622c]"
+                    : "border-slate-200 hover:border-slate-400"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-500">
+                      {roomType.name}
+                    </p>
+                    <h3 className="mt-1 font-serif text-2xl text-[#102a56]">
+                      Room {physicalRoom.room_code}
+                    </h3>
+                  </div>
+                  <span
+                    className={`inline-flex min-h-7 items-center border px-2.5 text-[11px] font-semibold ${
+                      hasLimitedCapacity
+                        ? "border-[#f0d7b5] bg-[#fff8ed] text-[#8a4b10]"
+                        : "border-[#d8e6dc] bg-[#f3f8f3] text-[#245b3e]"
+                    }`}
                   >
-                    <input
-                      type="radio"
-                      name="physicalRoomId"
-                      value={physicalRoom.room_id}
-                      required
-                      defaultChecked={isSelected}
-                      aria-label={`Select room ${physicalRoom.room_code}, ${roomType.name}`}
-                      className="peer sr-only"
-                    />
-                    <span className="flex items-start justify-between gap-4">
-                      <span>
-                        <span className="block text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-500">
-                          {roomType.name}
-                        </span>
-                        <span className="mt-1 block font-serif text-2xl text-[#102a56]">
-                          Room {physicalRoom.room_code}
-                        </span>
-                      </span>
-                      <span className="inline-flex min-h-7 items-center border border-[#d8e6dc] bg-[#f3f8f3] px-2.5 text-[11px] font-semibold text-[#245b3e]">
-                        Available
-                      </span>
-                    </span>
+                    {hasLimitedCapacity
+                      ? `Limited · ${physicalRoom.available_units} ${
+                          physicalRoom.available_units === 1 ? "place" : "places"
+                        } open`
+                      : "Available"}
+                  </span>
+                </div>
 
-                    <span className="mt-5 grid grid-cols-2 border-y border-slate-100 py-4">
-                      <span>
-                        <span className="block text-[11px] text-slate-500">
-                          Arrangement
-                        </span>
-                        <span className="mt-1 block text-sm font-semibold capitalize text-[#102a56]">
-                          {physicalRoom.occupancy_arrangement}
-                        </span>
-                      </span>
-                      <span>
-                        <span className="block text-[11px] text-slate-500">
-                          Capacity open
-                        </span>
-                        <span className="mt-1 block text-sm font-semibold tabular-nums text-[#102a56]">
-                          {physicalRoom.available_units} of{" "}
-                          {physicalRoom.max_occupancy}{" "}
-                          {physicalRoom.max_occupancy === 1
-                            ? "place"
-                            : "places"}
-                        </span>
-                      </span>
-                    </span>
+                <div className="mt-5 grid grid-cols-2 border-y border-slate-100 py-4">
+                  <div>
+                    <p className="text-[11px] text-slate-500">Arrangement</p>
+                    <p className="mt-1 text-sm font-semibold capitalize text-[#102a56]">
+                      {physicalRoom.occupancy_arrangement}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-slate-500">Capacity open</p>
+                    <p className="mt-1 text-sm font-semibold tabular-nums text-[#102a56]">
+                      {physicalRoom.available_units} of{" "}
+                      {physicalRoom.max_occupancy}{" "}
+                      {physicalRoom.max_occupancy === 1 ? "place" : "places"}
+                    </p>
+                  </div>
+                </div>
 
-                    <span className="mt-4 block min-h-12">
-                      <span className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">
-                        Verified features
+                <div className="mt-4 min-h-12">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">
+                    Verified features
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {physicalRoom.feature_keys.length > 0 ? (
+                      physicalRoom.feature_keys.map((feature) => (
+                        <span
+                          key={feature}
+                          className="border border-slate-200 bg-[#f8f6f1] px-2.5 py-1 text-xs text-slate-700"
+                        >
+                          {featureLabel(feature)}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-xs text-slate-500">
+                        No additional features recorded
                       </span>
-                      <span className="mt-2 flex flex-wrap gap-1.5">
-                        {physicalRoom.feature_keys.length > 0 ? (
-                          physicalRoom.feature_keys.map((feature) => (
-                            <span
-                              key={feature}
-                              className="border border-slate-200 bg-[#f8f6f1] px-2.5 py-1 text-xs text-slate-700"
-                            >
-                              {featureLabel(feature)}
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-auto">
+                  <div className="mt-5 flex flex-wrap items-end justify-between gap-3 border-t border-slate-100 pt-4">
+                    <div>
+                      <p className="text-[11px] text-slate-500">Annual rent</p>
+                      <p className="mt-1 text-lg font-semibold tabular-nums text-[#102a56]">
+                        {currencyFormatter.format(roomType.annualRent)}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Required total incl. fees:{" "}
+                        <strong className="tabular-nums text-[#102a56]">
+                          {currencyFormatter.format(total)}
+                        </strong>
+                      </p>
+                    </div>
+                    <details className="max-w-40 text-right text-xs text-slate-600">
+                      <summary className="cursor-pointer font-semibold text-[#102a56] underline underline-offset-2">
+                        Fee breakdown
+                      </summary>
+                      <div className="mt-2 space-y-1">
+                        {requiredFees.map((fee, index) => (
+                          <div
+                            key={`${fee.label}-${fee.amount}-${index}`}
+                            className="flex justify-between gap-3"
+                          >
+                            <span>{fee.label}</span>
+                            <span className="shrink-0 tabular-nums">
+                              {currencyFormatter.format(fee.amount)}
                             </span>
-                          ))
-                        ) : (
-                          <span className="text-xs text-slate-500">
-                            No additional features recorded
-                          </span>
-                        )}
-                      </span>
-                    </span>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  </div>
 
-                    <span className="mt-5 flex flex-wrap items-end justify-between gap-3 border-t border-slate-100 pt-4">
-                      <span>
-                        <span className="block text-[11px] text-slate-500">
-                          Annual rent
-                        </span>
-                        <span className="mt-1 block text-lg font-semibold tabular-nums text-[#102a56]">
-                          {currencyFormatter.format(roomType.annualRent)}
-                        </span>
-                        <span className="mt-1 block text-xs text-slate-500">
-                          Required total incl. fees:{" "}
-                          <strong className="tabular-nums text-[#102a56]">
-                            {currencyFormatter.format(total)}
-                          </strong>
-                        </span>
-                      </span>
-                      <details className="max-w-40 text-right text-xs text-slate-600">
-                        <summary className="cursor-pointer font-semibold text-[#102a56] underline underline-offset-2">
-                          Fee breakdown
-                        </summary>
-                        <span className="mt-2 block space-y-1">
-                          {requiredFees.map((fee, index) => (
-                            <span
-                              key={`${fee.label}-${fee.amount}-${index}`}
-                              className="flex justify-between gap-3"
-                            >
-                              <span>{fee.label}</span>
-                              <span className="shrink-0 tabular-nums">
-                                {currencyFormatter.format(fee.amount)}
-                              </span>
-                            </span>
-                          ))}
-                        </span>
-                      </details>
-                    </span>
-
-                    <span className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 text-sm font-semibold text-[#102a56]">
-                      <span className="inline-flex items-center gap-2">
-                        <span className="flex size-5 items-center justify-center rounded-full border border-slate-300 text-[10px] text-white group-has-[:checked]:border-[#102a56] group-has-[:checked]:bg-[#102a56]">
-                          ✓
-                        </span>
-                        Select this room
-                      </span>
-                      <span className="hidden text-xs font-bold uppercase tracking-wide text-[#c94e1d] group-has-[:checked]:inline">
-                        Selected
-                      </span>
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-
-          <div className="mt-5 flex flex-col gap-4 border-t-2 border-[#102a56] bg-[#102a56] px-5 py-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/65">
-                Your selection
-              </p>
-              <p className="mt-1 font-serif text-xl">
-                Review the exact room before reserving
-              </p>
-              <p className="mt-1 text-xs leading-5 text-white/75">
-                No room is held until you confirm on the next step.
-              </p>
-            </div>
-            <button
-              type="submit"
-              className="inline-flex min-h-12 shrink-0 items-center justify-center bg-[#e8622c] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#cc4d1f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              Review selected room <span aria-hidden="true" className="ml-2">→</span>
-            </button>
-          </div>
-        </form>
+                  <Link
+                    href={bookingHref(physicalRoom.room_id)}
+                    className={inBooking ? "dc-button mt-5 w-full" : "mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 bg-[#e8622c] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#cc4d1f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#102a56]"}
+                  >
+                    Continue with room {physicalRoom.room_code}
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                </div>
+              </article>
+            );
+          })}
+        </div>
       )}
     </section>
   );

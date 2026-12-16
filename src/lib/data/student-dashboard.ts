@@ -1,6 +1,5 @@
 import "server-only";
 
-import { getRoomInventorySummary } from "@/lib/data/public-properties";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 
 export interface SavedHomeSummary {
@@ -18,8 +17,6 @@ export interface SavedHomeSummary {
       id: string;
       name: string;
       annual_rent: number;
-      total_rooms: number;
-      available_rooms: number;
     }>;
     property_images: Array<{
       storage_path: string;
@@ -54,30 +51,5 @@ export async function getStudentDashboardData() {
     ),
   ]);
 
-  const inventory = await getRoomInventorySummary(
-    savedHomes.map((item) => item.property_id),
-  );
-  const inventoryByRoomType = new Map(
-    inventory.map((item) => [item.room_type_id, item]),
-  );
-
-  return {
-    savedHomes: savedHomes.map((item) => ({
-      ...item,
-      properties: item.properties
-        ? {
-            ...item.properties,
-            room_types: item.properties.room_types.map((room) => {
-              const summary = inventoryByRoomType.get(room.id);
-              return {
-                ...room,
-                total_rooms: summary?.total_rooms ?? 0,
-                available_rooms: summary?.available_rooms ?? 0,
-              };
-            }),
-          }
-        : null,
-    })),
-    inspections,
-  };
+  return { savedHomes, inspections };
 }

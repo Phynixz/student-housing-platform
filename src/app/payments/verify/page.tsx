@@ -14,7 +14,7 @@ export default function PaymentVerifyPage({
   searchParams,
 }: PaymentVerifyPageProps) {
   return (
-    <>
+    <div className="cottage-experience">
       <SiteHeader />
       <main className="min-h-[70vh] bg-[var(--paper)]">
         <div className="mx-auto max-w-3xl px-5 py-16 lg:px-8 lg:py-24">
@@ -28,6 +28,6 @@ export default function PaymentVerifyPage({
         </div>
       </main>
       <SiteFooter />
-    </>
+    </div>
   );
 }

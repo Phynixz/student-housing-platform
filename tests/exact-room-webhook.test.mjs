@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { mock, test } from "node:test";
+
+const file = (path) => pathToFileURL(resolve(path)).href;
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "next/server") return nextResolve("next/server.js", context);
+    if (specifier.startsWith("@/")) return nextResolve(file(`src/${specifier.slice(2)}.ts`), context);
+    return nextResolve(specifier, context);
+  },
+});
+let exactMode, legacyValid, exactHandler, legacyHandler;
+mock.module("next/server.js", {
+  namedExports: { NextResponse: { json: (body, options) => Response.json(body, options) } },
+});
+mock.module(file("src/lib/payments/paystack.ts"), {
+  namedExports: {
+    exactRoomWebhookMode: () => exactMode,
+    paystackWebhookIsValid: () => legacyValid,
+  },
+});
+mock.module(file("src/lib/payments/exact-room.ts"), {
+  namedExports: { verifyAndAllocateExactRoom: (...args) => exactHandler(...args) },
+});
+mock.module(file("src/lib/payments/verification.ts"), {
+  namedExports: { verifyAndRecordPaystackPayment: (...args) => legacyHandler(...args) },
+});
+const { POST } = await import("../src/app/api/payments/paystack/webhook/route.ts");
+process.env.PAYSTACK_TEST_SECRET_KEY = "sk_test_example";
+const reference = `dccr_${"a".repeat(32)}`;
+const request = (ref = reference) => new Request("https://example.test/api/payments/paystack/webhook", {
+  method: "POST", headers: { "x-paystack-signature": "signature" },
+  body: JSON.stringify({ event: "charge.success", data: { reference: ref } }),
+});
+
+test("rejects unsigned events without processing", async () => {
+  exactMode = null; legacyValid = false;
+  exactHandler = () => { throw new Error("should not run"); };
+  assert.equal((await POST(request())).status, 401);
+});
+
+test("valid exact-room events invoke independent verification with the signed mode", async () => {
+  exactMode = "test"; legacyValid = false;
+  let calls = 0;
+  exactHandler = async (ref, options) => {
+    assert.equal(ref, reference); assert.equal(options.webhookMode, "test"); calls++;
+    return { status: "allocated" };
+  };
+  assert.equal((await POST(request())).status, 200);
+  assert.equal((await POST(request())).status, 200);
+  assert.equal(calls, 2);
+});
+
+test("retries paid-but-unallocated events and preserves the legacy path", async () => {
+  exactMode = "test"; legacyValid = false;
+  exactHandler = async () => ({ status: "allocation_pending" });
+  assert.equal((await POST(request())).status, 500);
+  exactMode = null; legacyValid = true;
+  let called = false;
+  legacyHandler = async (ref) => { called = ref === "legacy"; };
+  assert.equal((await POST(request("legacy"))).status, 200);
+  assert.equal(called, true);
+  assert.equal((await POST(request())).status, 401);
+});
+
+test("retries a success event while independent verification remains pending", async () => {
+  exactMode = "test"; legacyValid = false;
+  exactHandler = async () => ({ status: "pending" });
+  assert.notEqual((await POST(request())).status, 200);
+  exactHandler = async () => ({ status: "allocated" });
+  assert.equal((await POST(request())).status, 200);
+});
+
+test("independently verified failed charge releases the hold without treating the webhook as authority", async () => {
+  exactMode = "test"; legacyValid = false;
+  let verifiedMode;
+  exactHandler = async (ref, options) => {
+    assert.equal(ref, reference);
+    verifiedMode = options.webhookMode;
+    return { status: "failed" };
+  };
+  assert.equal((await POST(new Request("https://example.test/api/payments/paystack/webhook", {
+    method: "POST", headers: { "x-paystack-signature": "signature" },
+    body: JSON.stringify({ event: "charge.failed", data: { reference } }),
+  }))).status, 200);
+  assert.equal(verifiedMode, "test");
+});
+
+test("rejects a signed non-object payload instead of throwing", async () => {
+  exactMode = "test"; legacyValid = false;
+  const invalid = new Request("https://example.test/api/payments/paystack/webhook", {
+    method: "POST", headers: { "x-paystack-signature": "signature" }, body: "null",
+  });
+  assert.equal((await POST(invalid)).status, 400);
+});

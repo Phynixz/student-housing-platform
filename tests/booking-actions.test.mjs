@@ -13,6 +13,9 @@ registerHooks({
     if (specifier === "next/navigation") {
       return nextResolve("next/navigation.js", context);
     }
+    if (specifier === "next/cache") {
+      return nextResolve("next/cache.js", context);
+    }
     return nextResolve(specifier, context);
   },
 });
@@ -24,6 +27,8 @@ const booking = "90000000-0000-4000-8000-000000000001";
 let account = { user: { id: "student" }, profile: { role: "student" } };
 let create;
 let find;
+let savedRows = [];
+let savedWrites = [];
 
 mock.module(file("src/lib/data/account.ts"), {
   namedExports: { getCurrentAccount: async () => account },
@@ -39,27 +44,39 @@ mock.module("next/navigation.js", {
     redirect: (url) => { throw new Error(`REDIRECT:${url}`); },
   },
 });
+mock.module("next/cache.js", {
+  namedExports: { revalidatePath: () => undefined },
+});
+mock.module(file("src/lib/supabase/authenticated-rest.ts"), {
+  namedExports: {
+    supabaseAuthenticatedRest: async (path, options) => {
+      if (options?.method) savedWrites.push({ path, method: options.method });
+      return savedRows;
+    },
+  },
+});
 
 const { confirmRoomHold, recoverRoomHold } = await import("../src/app/book/actions.ts");
 const { startAccommodationPayment } = await import("../src/app/payments/actions.ts");
+const { toggleSavedProperty } = await import("../src/app/properties/save-actions.ts");
 
 function form() {
   const data = new FormData();
   data.set("physicalRoomId", room);
-  data.set("sessionId", session);
   data.set("idempotencyKey", key);
   return data;
 }
 
-test("authenticated hold sends only server-validated room, session, and idempotency key", async () => {
+test("authenticated hold sends room and idempotency key but ignores a client session", async () => {
   const calls = [];
   create = async (...args) => { calls.push(args); return booking; };
   const data = form();
+  data.set("sessionId", session);
   data.set("price", "1");
   data.set("available", "true");
   await assert.rejects(confirmRoomHold({ error: "" }, data), /REDIRECT:\/book\/status/);
   await assert.rejects(confirmRoomHold({ error: "" }, data), /REDIRECT:\/book\/status/);
-  assert.deepEqual(calls, [[room, session, key], [room, session, key]]);
+  assert.deepEqual(calls, [[room, key], [room, key]]);
 });
 
 test("invalid inputs and non-students cannot create a hold", async () => {
@@ -77,20 +94,47 @@ test("a rejected room is not silently replaced", async () => {
   assert.match((await confirmRoomHold({ error: "" }, form())).error, /exact room is no longer available/);
 });
 
+test("booking is blocked with a clear message when the property's institution has no open session", async () => {
+  create = async () => {
+    throw new Error("No open academic session is currently available for this property institution.");
+  };
+  assert.match(
+    (await confirmRoomHold({ error: "" }, form())).error,
+    /agency has not opened a valid academic session for this property's institution/,
+  );
+});
+
 test("an existing active claim is reported", async () => {
   create = async () => { throw new Error("already have an active room claim"); };
   assert.match((await confirmRoomHold({ error: "" }, form())).error, /active room claim/);
 });
 
-test("recovery only looks up the original request and redirects to its booking", async () => {
+test("recovery finds the original request without a client-selected session", async () => {
   let args;
   find = async (...values) => { args = values; return booking; };
-  await assert.rejects(recoverRoomHold({ error: "" }, form()), /REDIRECT:\/book\/status/);
-  assert.deepEqual(args, [room, session, key]);
+  const data = form();
+  data.set("sessionId", session);
+  await assert.rejects(recoverRoomHold({ error: "" }, data), /REDIRECT:\/book\/status/);
+  assert.deepEqual(args, [room, key]);
   find = async () => null;
   assert.match((await recoverRoomHold({ error: "" }, form())).error, /No booking was created/);
 });
 
 test("legacy inspection checkout is disabled instead of starting a non-exact-room payment", async () => {
-  await assert.rejects(startAccommodationPayment(), /REDIRECT:\/account\?error=/);
+  await assert.rejects(startAccommodationPayment(), /REDIRECT:\/account\/payments\?error=/);
+});
+
+test("saving a home already on the shortlist never removes it", async () => {
+  savedRows = [{ property_id: "home" }];
+  savedWrites = [];
+  const data = new FormData();
+  data.set("propertyId", "home");
+  data.set("propertySlug", "test-home");
+  data.set("intent", "save");
+  const state = { saved: false, status: "idle", message: "" };
+  assert.equal((await toggleSavedProperty(state, data)).saved, true);
+  assert.deepEqual(savedWrites, []);
+  data.set("intent", "remove");
+  assert.equal((await toggleSavedProperty({ ...state, saved: true }, data)).saved, false);
+  assert.equal(savedWrites[0].method, "DELETE");
 });

@@ -12,16 +12,33 @@ Home → search → Explore results → refine filters → property details → 
 
 1. The homepage hero submits search values as URL search parameters.
 2. `/explore` reads the search state on the server and loads published properties from Supabase.
-3. The result set is filtered by university/location, budget, and any matching room type.
+3. The result set is filtered by university and location. Budget and room type
+   must match the same room, with the budget applied to rent plus required fees.
+   Students can remove individual filters and compare matching annual costs.
+   The public comparison uses the selections on the current device and opens
+   without sign-in. If inventory is temporarily unavailable, published listing
+   details and annual costs remain visible and the hold flow stays unavailable.
 4. If nothing matches, the user gets a useful empty state and a clear way to reset filters.
 5. Property details show current listing data, every room type with its own rent and fee
    breakdown, and let students save a home, compare it later, or request an inspection for a
    specific room type.
 6. Students can track, reschedule, or cancel eligible inspection requests from their account.
-7. The existing marketplace payment implementation can start a Paystack checkout after a completed
-   inspection; this is legacy inspection-linked behavior, not the target tenant annual-obligation
-   workflow.
-8. The current student account stores profile, saved-home, inspection, and legacy payment activity.
+7. Inspection-linked checkout is disabled. Students can check the exact room,
+   request a hold and see the live booking status. Where the payment-obligation
+   migration is installed, an active hold can prepare an immutable annual rent
+   and required-fee summary. Where the checkout migration and explicit configuration
+   are also present, the student can start a single annual Paystack checkout.
+   The status page advertises checkout only when the payment key and callback origin
+   are valid as well as enabled. An uncertain attempt is not offered for resumption;
+   its room remains protected for reconciliation.
+   The summary is not a payment or accommodation confirmation. Students do not select an academic session: the earliest-ending
+   unexpired open session for the property's institution is used automatically.
+   If none is open, room availability and booking cannot be confirmed.
+8. The student account shows profile, saved-home, inspection and legacy payment
+   activity. The payments page also shows the latest recorded exact-room payment
+   attempt per booking, when available. New exact-room attempts show their immutable
+   amount and offer a printable receipt only after server verification; the booking
+   is confirmed only after the exact-room allocation is confirmed.
 
 ### Tenant target flow
 
@@ -42,6 +59,11 @@ summaries. Landlords see property-level room/occupancy counts, occupancy percent
 and outstanding-settlement reporting, maintenance expenditure/progress, verification updates,
 announcements/reports, and basic occupant name/room/session dates/status. De Crown Agency manages
 tenant operations and physical inventory.
+
+The overview shows the most relevant action per owned property and separate
+counts for listings and details in review. The property page explains
+submission requirements and links to the editor or photo manager when input is
+missing. Listing and details decisions appear separately.
 
 - Existing provider tools may continue to manage listing drafts under current behavior. Target tenant
   operations must not expose direct room allocation or tenant-document access to landlords.
@@ -77,7 +99,7 @@ clearly labeled drafts pending operator and legal review.
 
 ## Existing provider listing (marketplace baseline)
 
-Provider entry → sign in or create a Landlord login → finish the landlord profile on that same login → property details → photos/facilities/pricing → location → submit for review → admin decision → publish. This records the current marketplace workflow; target annual rent/fee changes are landlord proposals that require De Crown Agency approval and an effective date. Agents are managed by the platform team, not through public signup. Listing forms are not available to guests; public listing information remains viewable without an account.
+Sign in as a landlord and open My Properties. Register the basics, institution, amenities and room proposal. Save the draft, then add photos and submit the details. Resume a saved draft from My Properties. Once the details are approved, review the separate listing status and use Submit listing for review when the listing is ready. De Crown Agency publishes the listing after its own review. This records the current marketplace workflow; target annual rent/fee changes are landlord proposals that require De Crown Agency approval and an effective date. Agents are managed by the platform team, not through public signup. Listing forms are not available to guests; public listing information remains viewable without an account.
 
 ## Admin verification
 

@@ -20,7 +20,6 @@ export default function RecoverRoomHold({ roomId, sessionId }: { roomId: string;
   return (
     <form action={action} className="mb-5">
       <input type="hidden" name="physicalRoomId" value={roomId} />
-      <input type="hidden" name="sessionId" value={sessionId} />
       <button disabled={pending} className="text-sm font-semibold text-[var(--emerald)] underline">
         {pending ? "Checking previous request…" : "Recover a previous hold request from this tab"}
       </button>

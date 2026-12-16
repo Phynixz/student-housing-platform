@@ -7,7 +7,7 @@ import { getCurrentAccount } from "@/lib/data/account";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 
 function accountMessage(message: string) {
-  return `/account?message=${encodeURIComponent(message)}`;
+  return `/account/inspections?message=${encodeURIComponent(message)}`;
 }
 
 function lagosToday() {
@@ -36,7 +36,7 @@ async function requireStudentAccount() {
   const { user, profile } = await getCurrentAccount();
 
   if (!user) {
-    redirect("/login?next=/account");
+    redirect("/login?next=/account/inspections");
   }
 
   if (profile?.role !== "student") {
@@ -103,6 +103,7 @@ export async function rescheduleStudentInspection(formData: FormData) {
   }
 
   revalidatePath("/account");
+  revalidatePath("/account/inspections");
   revalidatePath("/list-property");
   redirect(
     accountMessage(
@@ -150,6 +151,7 @@ export async function cancelStudentInspection(formData: FormData) {
   }
 
   revalidatePath("/account");
+  revalidatePath("/account/inspections");
   revalidatePath("/list-property");
   redirect(accountMessage("Inspection request cancelled."));
 }

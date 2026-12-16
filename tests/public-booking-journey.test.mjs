@@ -27,21 +27,27 @@ const session = {
   id: "session", university_id: "university", name: "Test session",
   starts_on: "2027-01-01", ends_on: "2028-01-01",
 };
+globalThis.testBookingSessions = [session];
 const modules = {
   "next/link": 'import {createElement} from "react"; export default function Link({children,href,...props}) { return createElement("a",{href,...props},children); }',
   "next/image": "export default function Image() { return null; }",
   "next/cache": "export async function io() {}",
   "next/navigation": 'export function notFound() { throw new Error("not found"); }',
-  "@/lib/data/account": "export async function getCurrentAccount() { return {user:null,profile:null}; }",
-  "@/lib/data/public-properties": `export class RoomInventoryUnavailableError extends Error {} export async function getPublishedProperties() {return {status:"available",properties:[${JSON.stringify(property)}]}} export async function getPublishedPropertyBySlug() {return ${JSON.stringify(property)}} export async function getAvailablePhysicalRooms() {return [${JSON.stringify(room)}]}`,
-  "@/lib/data/academic-session-options": `export async function getOpenAcademicSessionOptions() {return {status:"available",sessions:[${JSON.stringify(session)}]}}`,
+  "@/lib/data/account": "export async function getCurrentAccount() { return globalThis.testBookingAccount ?? {user:null,profile:null}; }",
+  "@/lib/data/public-properties": `export class RoomInventoryUnavailableError extends Error {} export async function getPublishedProperties(sessionId) {globalThis.testPublishedPropertySessionId=sessionId ?? null; return {status:"available",properties:[${JSON.stringify(property)}]}} export async function getPublishedPropertyBySlug() {return ${JSON.stringify(property)}} export async function getAvailablePhysicalRooms(sessionId) {globalThis.testInventorySessionId=sessionId; return [${JSON.stringify(room)}]}`,
+  "@/lib/data/academic-session-options": `export async function getOpenAcademicSessionOptions() {return {status:"available",sessions:globalThis.testBookingSessions}}`,
   "@/lib/data/universities": 'export async function getUniversities() {return [{id:"university",name:"Test university"}]}',
-  "@/lib/pricing/annual-accommodation-cost": "export function getAnnualAccommodationCost(room) {return {requiredFees:room.fees.slice(1).filter(f=>f.required),optionalFees:room.fees.slice(1).filter(f=>!f.required),total:105000}}",
+  "@/lib/pricing/annual-accommodation-cost": "export function getAnnualAccommodationCost(room) {return {requiredFees:room.fees.slice(1).filter(f=>f.required),optionalFees:room.fees.slice(1).filter(f=>!f.required),total:globalThis.testAnnualTotal ?? 105000}}",
   "@/lib/data/student-saved-properties": "export async function isPropertySaved() {return false;}",
+  "@/app/auth/actions": "export async function signOutAndContinue() {}",
+  "@/components/property/PropertyComparisonControls": "export function ComparePropertyButton() { return null; }",
   "@/components/property/PhysicalRoomSelection": `import {createElement as h} from "react"; export default function PhysicalRoomSelection({rooms,roomTypes,sessionId}) { return h("section",{"data-session":sessionId},rooms.map((room)=>h("article",{key:room.room_id},h("input",{type:"radio",name:"physicalRoomId",value:room.room_id}),h("h2",null,roomTypes.find((type)=>type.id===room.room_type_id)?.name," · ",room.room_code),h("p",null,room.occupancy_arrangement," · ",room.available_units," of ",room.max_occupancy," places"),h("p",null,room.feature_keys.map((feature)=>feature.replaceAll("_"," ")).join(", ")),h("p",null,roomTypes.find((type)=>type.id===room.room_type_id)?.fees.map((fee)=>fee.label).join(", "))))); }`,
 };
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === "@/lib/booking/automatic-session") {
+      return { url: new URL("../src/lib/booking/automatic-session.ts", import.meta.url).href, shortCircuit: true };
+    }
     if (specifier === "react" && context.parentURL?.startsWith("data:")) {
       return nextResolve(specifier, { ...context, parentURL: import.meta.url });
     }
@@ -67,11 +73,16 @@ const { default: BookingExperienceContent } = await import("../src/components/bo
 const { default: PropertyDetailsContent } = await import("../src/components/property/PropertyDetailsContent.tsx");
 const render = async (params) => renderToStaticMarkup(await BookingExperienceContent({ searchParams: Promise.resolve(params) }));
 
-test("anonymous visitor can choose an open session and view exact room details", async () => {
+test("legacy session URLs bypass the selection step and assign the period automatically", async () => {
+  delete globalThis.testPublishedPropertySessionId;
   const sessionPage = await render({ step: "session", propertyId: "property" });
   assert.match(sessionPage, /Test session/);
+  assert.match(sessionPage, /A-12/);
+  assert.equal(globalThis.testPublishedPropertySessionId, "session");
+  assert.doesNotMatch(sessionPage, /Continue to physical rooms/);
+  assert.doesNotMatch(sessionPage, /name="sessionId"/);
   assert.doesNotMatch(sessionPage, /Sign in with a student account to see academic sessions/);
-  const roomPage = await render({ step: "roomType", propertyId: "property", sessionId: "session" });
+  const roomPage = await render({ step: "roomType", propertyId: "property" });
   assert.match(roomPage, /A-12/);
   assert.match(roomPage, /shared/);
   assert.match(roomPage, /self contained/);
@@ -82,16 +93,31 @@ test("anonymous visitor can choose an open session and view exact room details",
   assert.match(roomPage, /Service fee/);
 });
 
-test("review asks for sign-in and preserves the exact room and session", async () => {
+test("review asks for sign-in, preserves the room, and omits a session choice from the URL", async () => {
   const html = await render({ step: "review", propertyId: "property", sessionId: "session", physicalRoomId: "physical-room" });
   assert.match(html, /Room A-12/);
   assert.match(html, /Sign in to continue/);
   const next = new URLSearchParams(html.match(/href="\/login\?([^"]+)"/)[1].replaceAll("&amp;", "&")).get("next");
   const journey = new URL(next, "http://localhost");
   assert.equal(journey.searchParams.get("physicalRoomId"), "physical-room");
-  assert.equal(journey.searchParams.get("sessionId"), "session");
+  assert.equal(journey.searchParams.get("sessionId"), null);
   assert.equal(journey.searchParams.get("propertyId"), "property");
   assert.doesNotMatch(html, /Confirm five-minute room hold/);
+});
+
+test("booking summary preserves the kobo in the calculated annual total", async () => {
+  globalThis.testAnnualTotal = 105000.5;
+  globalThis.testBookingAccount = {
+    user: { email: "student@example.test" },
+    profile: { role: "student", university_id: "university" },
+  };
+  try {
+    const html = await render({ step: "review", propertyId: "property", sessionId: "session", physicalRoomId: "physical-room", profileConfirmed: "true" });
+    assert.match(html, /105,000\.50/);
+  } finally {
+    delete globalThis.testAnnualTotal;
+    delete globalThis.testBookingAccount;
+  }
 });
 
 test("unknown room never advances to review or a hold", async () => {
@@ -101,6 +127,7 @@ test("unknown room never advances to review or a hold", async () => {
 });
 
 test("property details expose rent, required and optional fees without claiming a reservation", async () => {
+  delete globalThis.testInventorySessionId;
   const html = renderToStaticMarkup(await PropertyDetailsContent({
     params: Promise.resolve({ slug: "home" }),
     searchParams: Promise.resolve({}),
@@ -110,6 +137,33 @@ test("property details expose rent, required and optional fees without claiming 
   assert.match(html, /Service fee · required/);
   assert.match(html, /Parking · optional/);
   assert.match(html, /Optional fees are shown separately/);
-  assert.match(html, /See optional inspection details/);
+  assert.match(html, /href="#property-inspection"/);
+  assert.match(html, /Inspections are optional/);
   assert.match(html, /a room review is not a reservation/i);
+  assert.equal(globalThis.testInventorySessionId, "session");
+  assert.doesNotMatch(html, /<select[^>]*name="sessionId"/);
+});
+
+test("legacy session parameters cannot override automatic session assignment", async () => {
+  const html = await render({ step: "review", propertyId: "property", sessionId: "old-session", physicalRoomId: "physical-room" });
+  assert.match(html, /Room A-12/);
+  assert.doesNotMatch(html, /booking period has changed/i);
+  assert.doesNotMatch(html, /sessionId=old-session/);
+});
+
+test("no open period does not show rooms or allow a hold", async () => {
+  globalThis.testBookingSessions = [];
+  try {
+    const details = renderToStaticMarkup(await PropertyDetailsContent({
+      params: Promise.resolve({ slug: "home" }),
+      searchParams: Promise.resolve({}),
+    }));
+    assert.match(details, /No academic session is currently open/);
+    assert.doesNotMatch(details, /data-session=/);
+    const booking = await render({ step: "roomType", propertyId: "property" });
+    assert.match(booking, /Rooms are not available to book yet/);
+    assert.doesNotMatch(booking, /Confirm five-minute room hold/);
+  } finally {
+    globalThis.testBookingSessions = [session];
+  }
 });

@@ -928,6 +928,7 @@ export type Database = {
           p_photo_paths: string[]
           p_property_id: string
           p_required_fees: Json
+          p_reported_physical_room_count: number
           p_room_type_name: string
           p_security_details: string
           p_submission_id: string | null
@@ -944,6 +945,7 @@ export type Database = {
           p_distance_label: string | null
           p_name: string
           p_required_fees: Json
+          p_reported_physical_room_count: number
           p_room_type_name: string
           p_slug: string
           p_university_id: string

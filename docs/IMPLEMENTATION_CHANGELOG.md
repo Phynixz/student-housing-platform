@@ -3,6 +3,24 @@
 This log records the student and admin portal improvements in the order they
 were implemented and committed.
 
+## Atomic listing review
+
+- Added `202612130001_atomic_listing_review.sql` to record provider verification
+  and listing approval/rejection with their audit events in one database
+  transaction. It narrowly permits the review operation through the existing
+  property-update guard.
+- Connected the admin actions to the new operation. They require the migration;
+  deploy the database change before deploying these actions.
+- Ran 23 rollback-only database checks covering permissions, review rules, and
+  audit failures against the confirmed development project
+  `vucekwajkvrlcxzpqolc`. Applied and recorded only this migration there.
+  The database tool labels this project production; the owner identified it as
+  development and explicitly approved the migration.
+
+No existing listings were approved or published. Other environments still
+require separate authorization, schema reconciliation, and testing before
+applying the migration. Do not apply an unreconciled migration chain.
+
 ## 1. Student portal foundation
 
 - Added authenticated student profile editing for name, phone number, and

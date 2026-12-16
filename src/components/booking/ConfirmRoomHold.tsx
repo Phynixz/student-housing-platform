@@ -31,7 +31,6 @@ export default function ConfirmRoomHold({
   return (
     <form action={action} className="mt-5">
       <input type="hidden" name="physicalRoomId" value={roomId} />
-      <input type="hidden" name="sessionId" value={sessionId} />
       {state.error ? (
         <p role="alert" className="mb-3 text-sm text-red-700">{state.error}</p>
       ) : null}
@@ -43,8 +42,9 @@ export default function ConfirmRoomHold({
         {pending ? "Checking and holding room…" : "Confirm five-minute room hold"}
       </button>
       <p className="mt-3 text-xs leading-5 text-[var(--muted)]">
-        We will check the selected room again. Payment is not available yet;
-        this uninitiated hold expires after five minutes.
+        We will check the selected room again. This hold expires after five
+        minutes if payment has not been initiated. Checkout availability is
+        shown on the booking status page.
       </p>
     </form>
   );

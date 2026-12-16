@@ -20,9 +20,13 @@ const modules = {
   "@/lib/data/academic-session-options": "export async function getOpenAcademicSessionOptions() { return {status:'sign_in_required'}; }",
   "@/lib/pricing/annual-accommodation-cost": "export function getAnnualAccommodationCost() { return {}; }",
   "@/app/properties/inspection-actions": "export async function requestInspection() {}",
+  "@/app/auth/actions": "export async function signOutAndContinue() {}",
 };
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === "@/lib/booking/automatic-session") {
+      return nextResolve(file("src/lib/booking/automatic-session.ts"), context);
+    }
     if (specifier === "@/components/property/InventoryUnavailable") {
       return nextResolve(file("src/components/property/InventoryUnavailable.tsx"), context);
     }

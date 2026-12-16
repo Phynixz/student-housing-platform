@@ -45,17 +45,18 @@ export async function getStudentExactRoomBookings() {
 
 export async function createExactRoomHold(
   propertyRoomId: string,
-  academicSessionId: string,
   idempotencyKey: string,
 ) {
-  return supabaseAuthenticatedRest<string>("rpc/create_exact_room_hold", {
-    method: "POST",
-    body: JSON.stringify({
-      p_property_room_id: propertyRoomId,
-      p_academic_session_id: academicSessionId,
-      p_idempotency_key: idempotencyKey,
-    }),
-  });
+  return supabaseAuthenticatedRest<string>(
+    "rpc/create_exact_room_hold_for_property_room",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        p_property_room_id: propertyRoomId,
+        p_idempotency_key: idempotencyKey,
+      }),
+    },
+  );
 }
 
 export async function getExactRoomBooking(bookingId: string) {
@@ -88,16 +89,14 @@ export async function getExactRoomBooking(bookingId: string) {
 
 export async function findExactRoomBooking(
   roomId: string,
-  sessionId: string,
   key: string,
 ) {
   return supabaseAuthenticatedRest<string | null>(
-    "rpc/get_own_exact_room_booking_by_key",
+    "rpc/get_own_exact_room_booking_by_request_key",
     {
       method: "POST",
       body: JSON.stringify({
         p_property_room_id: roomId,
-        p_academic_session_id: sessionId,
         p_idempotency_key: key,
       }),
     },

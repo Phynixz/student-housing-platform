@@ -1,6 +1,6 @@
 begin;
 
-select plan(48);
+select plan(52);
 
 insert into public.universities (id, name, slug, city, state)
 values (
@@ -266,6 +266,18 @@ select ok(
   'public discovery does not grant anonymous access to the raw inventory table'
 );
 
+select ok(
+  not has_function_privilege('authenticated', 'public.create_exact_room_hold(uuid,uuid,text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.get_own_exact_room_booking_by_key(uuid,uuid,text)', 'execute'),
+  'students cannot use the legacy session-parameterized hold or recovery RPCs'
+);
+
+select ok(
+  has_function_privilege('authenticated', 'public.create_exact_room_hold_for_property_room(uuid,text)', 'execute')
+  and has_function_privilege('authenticated', 'public.get_own_exact_room_booking_by_request_key(uuid,text)', 'execute'),
+  'students can create and recover holds without choosing an academic session'
+);
+
 select set_config('request.jwt.claim.role', 'anon', true);
 
 select is(
@@ -349,11 +361,20 @@ select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002
 insert into occupancy_test_bookings (label, booking_id)
 values (
   'private-first',
-  public.create_exact_room_hold(
+  public.create_exact_room_hold_for_property_room(
     (select room_id from occupancy_test_rooms where label = 'private'),
-    '60000000-0000-4000-8000-000000000001',
     'private-request-001'
   )
+);
+
+select is(
+  (
+    select academic_session_id
+    from public.room_reservations
+    where id = (select booking_id from occupancy_test_bookings where label = 'private-first')
+  ),
+  '60000000-0000-4000-8000-000000000001'::uuid,
+  'hold creation assigns the earliest-ending open session for the property institution'
 );
 
 select is(
@@ -837,6 +858,20 @@ select throws_ok(
   'P0001',
   'You already have an active room claim for this academic session.',
   'an unresolved payment blocks another claim in its session'
+);
+
+update public.academic_sessions
+set status = 'closed'
+where university_id = '10000000-0000-4000-8000-000000000001';
+
+select throws_ok(
+  $$select public.create_exact_room_hold_for_property_room(
+    (select room_id from occupancy_test_rooms where label = 'shared'),
+    'no-session-request-001'
+  )$$,
+  'P0001',
+  'No open academic session is currently available for this property institution.',
+  'hold creation is blocked when the property institution has no open session'
 );
 
 set constraints all immediate;

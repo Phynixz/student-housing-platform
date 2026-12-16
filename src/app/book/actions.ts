@@ -3,7 +3,10 @@
 import { redirect } from "next/navigation";
 
 import { getCurrentAccount } from "@/lib/data/account";
-import { createExactRoomHold, findExactRoomBooking } from "@/lib/data/room-bookings";
+import {
+  createExactRoomHold,
+  findExactRoomBooking,
+} from "@/lib/data/room-bookings";
 
 export type HoldActionState = { error: string };
 
@@ -20,6 +23,9 @@ function failureMessage(error: unknown) {
   const message = error instanceof Error ? error.message : "";
   if (message.includes("No verified occupancy unit remains")) {
     return "This exact room is no longer available for your session. Choose another room.";
+  }
+  if (message.includes("No open academic session is currently available")) {
+    return "Booking is unavailable because the agency has not opened a valid academic session for this property's institution.";
   }
   if (message.includes("already have an active room claim")) {
     return "You already have an active room claim for this session. Wait for an uninitiated hold to expire before making another.";
@@ -38,10 +44,9 @@ export async function confirmRoomHold(
   formData: FormData,
 ): Promise<HoldActionState> {
   const roomId = field(formData, "physicalRoomId");
-  const sessionId = field(formData, "sessionId");
   const key = field(formData, "idempotencyKey");
-  if (!isUuid(roomId) || !isUuid(sessionId) || !isUuid(key)) {
-    return { error: "Select a valid room and session, then try again." };
+  if (!isUuid(roomId) || !isUuid(key)) {
+    return { error: "Select a valid room and try again." };
   }
 
   const account = await getCurrentAccount();
@@ -51,7 +56,7 @@ export async function confirmRoomHold(
 
   let bookingId: string;
   try {
-    bookingId = await createExactRoomHold(roomId, sessionId, key);
+    bookingId = await createExactRoomHold(roomId, key);
   } catch (error) {
     console.error("Exact-room hold failed.", {
       code: error instanceof Error
@@ -68,9 +73,8 @@ export async function recoverRoomHold(
   formData: FormData,
 ): Promise<HoldActionState> {
   const roomId = field(formData, "physicalRoomId");
-  const sessionId = field(formData, "sessionId");
   const key = field(formData, "idempotencyKey");
-  if (!isUuid(roomId) || !isUuid(sessionId) || !isUuid(key)) {
+  if (!isUuid(roomId) || !isUuid(key)) {
     return { error: "No previous hold request was found in this browser tab." };
   }
   const account = await getCurrentAccount();
@@ -79,7 +83,7 @@ export async function recoverRoomHold(
   }
   let bookingId: string | null;
   try {
-    bookingId = await findExactRoomBooking(roomId, sessionId, key);
+    bookingId = await findExactRoomBooking(roomId, key);
   } catch (error) {
     console.error("Exact-room hold recovery failed.", {
       code: error instanceof Error

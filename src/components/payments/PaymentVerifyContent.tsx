@@ -40,7 +40,7 @@ export default async function PaymentVerifyContent({
   }
 
   if (!reference) {
-    redirect("/account?message=Payment+reference+is+missing.");
+    redirect("/account/payments?message=Payment+reference+is+missing.");
   }
 
   let verificationMessage =
@@ -58,7 +58,7 @@ export default async function PaymentVerifyContent({
 
   if (!payment) {
     redirect(
-      "/account?message=This+payment+does+not+belong+to+your+student+account.",
+      "/account/payments?message=This+payment+does+not+belong+to+your+student+account.",
     );
   }
 
@@ -116,7 +116,7 @@ export default async function PaymentVerifyContent({
 
       <div className="mt-7 flex flex-wrap gap-3">
         <Link
-          href="/account"
+          href="/account/payments"
           className="rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-bold text-white"
         >
           Return to My Account
