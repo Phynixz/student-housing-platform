@@ -170,6 +170,35 @@ function reportActionFailure(
   );
 }
 
+export async function createInstitution(formData: FormData) {
+  await requireAdmin("/admin/inventory");
+
+  const name = textField(formData, "institutionName");
+  const city = textField(formData, "city");
+  const state = textField(formData, "state");
+  const slug = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
+  if (!name || name.length > 120 || !slug || !city || city.length > 120 || !state || state.length > 120) {
+    inventoryRedirect("error", "Enter an institution name, city and state, each up to 120 characters.", "sessions");
+  }
+
+  try {
+    await supabaseSecretRest("universities", {
+      method: "POST",
+      prefer: "return=representation",
+      body: JSON.stringify({ name, slug, city, state }),
+    });
+  } catch (error) {
+    if (readDatabaseError(error).code === "23505") {
+      inventoryRedirect("error", "An institution with this identifier already exists. Use a distinct name.", "sessions");
+    }
+    reportActionFailure(error, "Institution creation failed.", "The institution could not be saved. Check the entries and try again.", "sessions");
+  }
+
+  inventoryRedirect("message", "Institution added.", "sessions");
+}
+
 export async function createAcademicSession(formData: FormData) {
   await requireAdmin("/admin/inventory");
 

@@ -7,7 +7,7 @@ export async function getUniversities(): Promise<University[]> {
   return supabasePublicRest<University[]>(
     "universities?select=*&order=name.asc",
     {
-      cache: "force-cache",
+      cache: "no-store",
     },
   );
 }
@@ -18,7 +18,7 @@ export async function getUniversityBySlug(
   const rows = await supabasePublicRest<University[]>(
     `universities?slug=eq.${encodeURIComponent(slug)}&select=*&limit=1`,
     {
-      cache: "force-cache",
+      cache: "no-store",
     },
   );
 

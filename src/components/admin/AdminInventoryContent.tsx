@@ -6,6 +6,7 @@ import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
 import AdminDataUnavailable from "@/components/admin/AdminDataUnavailable";
 import {
   createAcademicSession,
+  createInstitution,
   registerPhysicalRoom,
   setAcademicSessionStatus,
   setPhysicalRoomStatus,
@@ -212,6 +213,7 @@ export default async function AdminInventoryContent({
           )}
         </div>
 
+        <div className="space-y-4">
         <form
           action={createAcademicSession}
           className="admin-card h-fit p-5"
@@ -284,6 +286,27 @@ export default async function AdminInventoryContent({
             </p>
           ) : null}
         </form>
+        <details className="admin-card p-5">
+          <summary className="cursor-pointer font-bold text-[var(--forest)]">Add an institution</summary>
+          <form action={createInstitution} className="mt-4">
+            <label className="block text-sm font-semibold text-[var(--forest)]">
+              Institution name
+              <input name="institutionName" required maxLength={120} className={fieldClassName} />
+            </label>
+            <label className="mt-3 block text-sm font-semibold text-[var(--forest)]">
+              City
+              <input name="city" required maxLength={120} className={fieldClassName} />
+            </label>
+            <label className="mt-3 block text-sm font-semibold text-[var(--forest)]">
+              State
+              <input name="state" required maxLength={120} className={fieldClassName} />
+            </label>
+            <ActionSubmitButton className={`${buttonClassName} mt-5 w-full`} pendingText="Adding institution…">
+              Add institution
+            </ActionSubmitButton>
+          </form>
+        </details>
+        </div>
       </section>
 
       <section
