@@ -3,6 +3,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 
 import { getAdminSession } from "@/lib/admin/admin-session";
+import type { PropertyDetailsStatus } from "@/lib/data/property-details";
 import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
 
 export interface AdminPropertyReport {
@@ -41,15 +42,15 @@ export interface PendingProviderVerification {
   created_at: string;
 }
 
-export interface PendingPropertyReview {
+export interface AdminPropertyEvidenceRecord {
   id: string;
   name: string;
   slug: string;
   description: string;
   area: string;
   distance_label: string | null;
-  publication_status: "pending_review";
-  verification_status: "pending";
+  publication_status: string;
+  verification_status: string;
   created_at: string;
   updated_at: string;
   providers: {
@@ -68,7 +69,27 @@ export interface PendingPropertyReview {
     alt_text: string;
     sort_order: number;
   }>;
+  room_types: Array<{
+    id: string;
+    name?: string;
+    annual_rent?: number;
+    property_fees?: { id: string; label: string; amount: number; required: boolean }[];
+  }>;
+  property_amenities?: { amenities: { name: string; category: string } | null }[];
 }
+
+export type PendingPropertyReview = AdminPropertyEvidenceRecord & {
+  publication_status: "pending_review";
+  verification_status: "pending";
+};
+
+interface ListingDetailStatus {
+  status: PropertyDetailsStatus;
+  photo_paths: string[];
+  photos_published_at: string | null;
+}
+
+const PROPERTY_EVIDENCE_SELECT = "id,name,slug,description,area,distance_label,publication_status,verification_status,created_at,updated_at,providers(id,display_name,provider_type,verification_status),universities(id,name),property_images(id,storage_path,alt_text,sort_order),room_types(id,name,annual_rent,property_fees(id,label,amount,required)),property_amenities(amenities(name,category))";
 
 export async function requireAdmin(nextPath = "/admin/reviews") {
   const session = await getAdminSession();
@@ -119,6 +140,50 @@ export async function getPendingPropertyReviews() {
   await requireAdmin();
 
   return supabaseSecretRest<PendingPropertyReview[]>(
-    "properties?publication_status=eq.pending_review&select=id,name,slug,description,area,distance_label,publication_status,verification_status,created_at,updated_at,providers(id,display_name,provider_type,verification_status),universities(id,name),property_images(id,storage_path,alt_text,sort_order)&order=updated_at.asc",
+    "properties?publication_status=eq.pending_review&select=" + PROPERTY_EVIDENCE_SELECT + "&order=updated_at.asc",
   );
+}
+
+export async function getListingDetailStatuses(propertyIds: string[]): Promise<Map<string, ListingDetailStatus | null>> {
+  await requireAdmin();
+  if (propertyIds.length === 0) return new Map();
+
+  const rows = await supabaseSecretRest<Array<{
+    id: string;
+    property_detail_submissions: ListingDetailStatus[];
+  }>>(
+    "properties?id=in.(" + propertyIds.map(encodeURIComponent).join(",") +
+    ")&select=id,property_detail_submissions(status,photo_paths,photos_published_at)" +
+    "&property_detail_submissions.order=updated_at.desc,id.desc&property_detail_submissions.limit=1",
+  );
+  return new Map(rows.map((row) => [row.id, row.property_detail_submissions[0] ?? null]));
+}
+
+export async function getAdminPropertyEvidence(propertyId: string) {
+  await requireAdmin("/admin/properties");
+  const rows = await supabaseSecretRest<AdminPropertyEvidenceRecord[]>(
+    "properties?id=eq." + encodeURIComponent(propertyId) + "&select=" + PROPERTY_EVIDENCE_SELECT + "&limit=1",
+  );
+  return rows[0] ?? null;
+}
+
+interface ListingActivity {
+  id: string;
+  action: string;
+  notes: string | null;
+  created_at: string;
+  properties: { name: string } | null;
+  providers: { display_name: string | null } | null;
+}
+
+export async function getRecentListingActivity() {
+  await requireAdmin("/admin/operations");
+  try {
+    return await supabaseSecretRest<ListingActivity[]>(
+      "verification_events?select=id,action,notes,created_at,properties(name),providers(display_name)&order=created_at.desc,id.desc&limit=20",
+    );
+  } catch (error) {
+    console.error("Unable to load moderation history.", error);
+    return null;
+  }
 }

@@ -9,8 +9,8 @@ import {
 } from "@/lib/admin/admin-session";
 import { safeAdminNextPath } from "@/lib/supabase/auth-shared";
 
-function signInRedirect(type: "error" | "message", message: string) {
-  const params = new URLSearchParams({ [type]: message });
+function signInError(message: string, next: string) {
+  const params = new URLSearchParams({ error: message, next });
   return `/admin/sign-in?${params.toString()}`;
 }
 
@@ -20,7 +20,7 @@ export async function adminSignIn(formData: FormData) {
   const nextPath = safeAdminNextPath(formData.get("next"));
 
   if (!email.trim() || !password) {
-    redirect(signInRedirect("error", "Enter your admin email and password."));
+    redirect(signInError("Enter your admin email and password.", nextPath));
   }
 
   if (!verifyAdminCredentials(email, password)) {
@@ -28,11 +28,11 @@ export async function adminSignIn(formData: FormData) {
       process.env.ADMIN_LOGIN_EMAIL?.trim() &&
       process.env.ADMIN_LOGIN_PASSWORD;
     redirect(
-      signInRedirect(
-        "error",
+      signInError(
         configured
           ? "Email or password is incorrect."
           : "Admin sign-in is not configured. Set ADMIN_LOGIN_EMAIL and ADMIN_LOGIN_PASSWORD in the hosting environment, then redeploy.",
+        nextPath,
       ),
     );
   }

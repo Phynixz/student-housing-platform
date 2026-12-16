@@ -2,8 +2,9 @@
 
 import { redirect } from "next/navigation";
 
-import { requireAdmin } from "@/lib/data/admin";
+import { getListingDetailStatuses, requireAdmin } from "@/lib/data/admin";
 import { getAdminSession } from "@/lib/admin/admin-session";
+import { listingReviewBlocker, listingSubmissionBlocker } from "@/lib/provider/listing-progress";
 import {
   PROPERTY_DETAIL_STAGING_BUCKET,
   PROPERTY_IMAGE_BUCKET,
@@ -13,13 +14,19 @@ import {
   getPrivateStorageObject,
   supabaseSecretRest,
 } from "@/lib/supabase/secret-rest";
+import { isMissingStorageObject } from "@/lib/supabase/storage-object-not-found";
 
-function adminRedirect(message: string, result: "message" | "error" = "message") {
-  redirect(`/admin/reviews?${result}=${encodeURIComponent(message)}`);
+function adminRedirect(
+  message: string,
+  result: "message" | "error" = "message",
+  returnPath: "/admin/reviews" | "/admin/operations" = "/admin/reviews",
+) {
+  const query = new URLSearchParams({ [result]: message });
+  redirect(returnPath + "?" + query + "#action-feedback");
 }
 
-function adminError(message: string) {
-  adminRedirect(message, "error");
+function adminError(message: string, returnPath?: "/admin/reviews" | "/admin/operations") {
+  adminRedirect(message, "error", returnPath);
 }
 
 async function publishApprovedPhotos(submissionId: string) {
@@ -48,7 +55,7 @@ async function publishApprovedPhotos(submissionId: string) {
       await existing.body?.cancel();
       continue;
     }
-    if (existing.status !== 404) {
+    if (!(await isMissingStorageObject(existing))) {
       throw new Error(`Could not check published photo (${existing.status}).`);
     }
     await copyStorageObject(PROPERTY_DETAIL_STAGING_BUCKET, PROPERTY_IMAGE_BUCKET, path);
@@ -67,21 +74,43 @@ export async function reviewPropertyDetails(formData: FormData) {
   const decision = String(formData.get("decision") ?? "").trim();
   const notes = String(formData.get("notes") ?? "").trim();
   const adminSession = await getAdminSession();
+  const detailStatus = String(formData.get("detailStatus") ?? "");
+  const detailOffset = String(formData.get("detailOffset") ?? "");
+  const propertyId = String(formData.get("propertyId") ?? "");
+  const reviewPropertyId = String(formData.get("reviewPropertyId") ?? "");
+
+  function returnToDetailQueue(
+    message: string,
+    kind: "message" | "error" = "error",
+    retryPhotos = false,
+  ): never {
+    const query = new URLSearchParams({ [kind]: message, feedbackSection: "property-details" });
+    const filterPropertyId = retryPhotos ? reviewPropertyId : propertyId;
+    if (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(filterPropertyId)) query.set("propertyId", filterPropertyId);
+    if (retryPhotos) {
+      query.set("detailStatus", "approved");
+      query.set("record", submissionId);
+    } else if (["pending_review", "approved", "changes_requested", "rejected"].includes(detailStatus)) {
+      query.set("detailStatus", detailStatus);
+    }
+    if (!retryPhotos && /^[1-9]\d{0,7}$/.test(detailOffset)) query.set("detailOffset", detailOffset);
+    redirect("/admin/reviews?" + query + "#action-feedback");
+  }
 
   if (!submissionId || !["approved", "changes_requested", "rejected", "retry_photos"].includes(decision)) {
-    adminError("Property details review could not be completed.");
+    returnToDetailQueue("Property details review could not be completed.");
   }
 
   if (["changes_requested", "rejected"].includes(decision) && notes.length < 5) {
-    adminError("Add at least five characters of feedback before returning this submission.");
+    returnToDetailQueue("Add at least five characters of feedback before returning this submission.");
   }
   if (notes.length > 2000) {
-    adminError("Feedback must be 2,000 characters or fewer.");
+    returnToDetailQueue("Feedback must be 2,000 characters or fewer.");
   }
 
   const reviewerEmail = adminSession?.email;
   if (!reviewerEmail) {
-    adminError("Your agency session has expired. Sign in again to review this submission.");
+    returnToDetailQueue("Your agency session has expired. Sign in again to review this submission.");
   }
 
   if (decision !== "retry_photos") {
@@ -97,7 +126,7 @@ export async function reviewPropertyDetails(formData: FormData) {
       });
     } catch (error) {
       console.error("Property details review failed.", error);
-      adminError(
+      returnToDetailQueue(
         "The property details could not be reviewed. Refresh the queue and try again.",
       );
     }
@@ -108,42 +137,45 @@ export async function reviewPropertyDetails(formData: FormData) {
       await publishApprovedPhotos(submissionId);
     } catch (error) {
       console.error("Approved property photo publication failed.", error);
-      adminError(
-        "Details are approved, but photo publication is incomplete. Retry publication from the review queue.",
+      returnToDetailQueue(
+        "Details are approved, but photo publication is incomplete. Retry publication from the review queue. Listing publication is a separate decision.",
+        "error",
+        true,
       );
     }
   }
 
-  adminRedirect(
+  returnToDetailQueue(
     decision === "approved" || decision === "retry_photos"
-      ? "Property details approved and photos published."
+      ? "Property details approved and photo processing completed. Listing publication is a separate decision."
       : decision === "changes_requested"
         ? "Changes requested. The landlord can now revise and resubmit."
         : "Property details submission rejected.",
+    "message",
   );
 }
 
-async function recordVerificationEvent(input: {
-  adminUserId: null;
-  action: string;
-  notes?: string | null;
-  propertyId?: string | null;
-  providerId?: string | null;
-}) {
-  await supabaseSecretRest<Array<{ id: string }>>(
-    "verification_events?select=id",
-    {
+async function recordListingReview(
+  action: "provider_verified" | "property_published" | "property_rejected",
+  targetId: string,
+  notes: string,
+) {
+  try {
+    const result = await supabaseSecretRest<string>("rpc/record_listing_review", {
       method: "POST",
-      prefer: "return=representation",
       body: JSON.stringify({
-        admin_user_id: input.adminUserId,
-        action: input.action,
-        notes: input.notes || null,
-        property_id: input.propertyId || null,
-        provider_id: input.providerId || null,
+        p_action: action,
+        p_target_id: targetId,
+        p_notes: notes,
       }),
-    },
-  );
+    });
+    if (typeof result !== "string" || result.toLowerCase() !== targetId.toLowerCase()) {
+      throw new Error("The review operation returned an unexpected target.");
+    }
+  } catch (error) {
+    console.error("Listing review outcome could not be confirmed.", error);
+    adminError("Could not confirm the review outcome. Check the status and audit history before retrying.");
+  }
 }
 
 export async function verifyProvider(formData: FormData) {
@@ -155,25 +187,7 @@ export async function verifyProvider(formData: FormData) {
     adminError("Provider could not be verified.");
   }
 
-  const rows = await supabaseSecretRest<Array<{ id: string }>>(
-    `providers?id=eq.${encodeURIComponent(providerId)}&select=id`,
-    {
-      method: "PATCH",
-      prefer: "return=representation",
-      body: JSON.stringify({ verification_status: "verified" }),
-    },
-  );
-
-  if (rows.length === 0) {
-    adminError("Provider could not be verified.");
-  }
-
-  await recordVerificationEvent({
-    adminUserId: null,
-    action: "provider_verified",
-    notes,
-    providerId,
-  });
+  await recordListingReview("provider_verified", providerId, notes);
 
   adminRedirect("Provider verified successfully.");
 }
@@ -188,15 +202,39 @@ export async function approveProperty(formData: FormData) {
   }
 
   const properties = await supabaseSecretRest<
-    Array<{ id: string; provider_id: string; publication_status: string }>
+    Array<{
+      id: string;
+      provider_id: string;
+      publication_status: string;
+      description: string;
+      property_images: Array<{ id: string }>;
+      room_types: Array<{ id: string }>;
+    }>
   >(
-    `properties?id=eq.${encodeURIComponent(propertyId)}&select=id,provider_id,publication_status&limit=1`,
+    `properties?id=eq.${encodeURIComponent(propertyId)}&select=id,provider_id,publication_status,description,property_images(id),room_types(id)&limit=1`,
   );
 
   const property = properties[0];
 
   if (!property || property.publication_status !== "pending_review") {
     adminError("This property is no longer awaiting review.");
+  }
+
+  const detailStatuses = await getListingDetailStatuses([propertyId]);
+  const details = detailStatuses.get(propertyId);
+  const detailBlocker = listingSubmissionBlocker({
+    detailsAvailable: detailStatuses.has(propertyId),
+    detailStatus: details?.status,
+    photoPublicationPending: Boolean(details?.photo_paths.length && !details.photos_published_at),
+  });
+  if (detailBlocker) adminError(detailBlocker);
+
+  const blocker = listingReviewBlocker(property.description, property.property_images.length);
+  if (blocker === "description") {
+    adminError("The listing needs a description of at least 20 characters. Return it to the landlord for correction.");
+  }
+  if (blocker === "photos") {
+    adminError("The listing needs at least one photo. Return it to the landlord for correction.");
   }
 
   const providers = await supabaseSecretRest<
@@ -209,31 +247,13 @@ export async function approveProperty(formData: FormData) {
     adminError("Verify the provider before publishing this property.");
   }
 
-  const rows = await supabaseSecretRest<Array<{ id: string }>>(
-    `properties?id=eq.${encodeURIComponent(propertyId)}&publication_status=eq.pending_review&select=id`,
-    {
-      method: "PATCH",
-      prefer: "return=representation",
-      body: JSON.stringify({
-        publication_status: "published",
-        verification_status: "verified",
-        published_at: new Date().toISOString(),
-      }),
-    },
+  await recordListingReview("property_published", propertyId, notes);
+
+  adminRedirect(
+    property.room_types.length
+      ? "Property approved and published."
+      : "Property published, but a room type is needed before students can find it.",
   );
-
-  if (rows.length === 0) {
-    adminError("Property could not be approved.");
-  }
-
-  await recordVerificationEvent({
-    adminUserId: null,
-    action: "property_published",
-    notes,
-    propertyId,
-  });
-
-  adminRedirect("Property approved and published.");
 }
 
 export async function rejectProperty(formData: FormData) {
@@ -249,29 +269,7 @@ export async function rejectProperty(formData: FormData) {
     adminError("Add a short reason before rejecting the property.");
   }
 
-  const rows = await supabaseSecretRest<Array<{ id: string }>>(
-    `properties?id=eq.${encodeURIComponent(propertyId)}&publication_status=eq.pending_review&select=id`,
-    {
-      method: "PATCH",
-      prefer: "return=representation",
-      body: JSON.stringify({
-        publication_status: "rejected",
-        verification_status: "rejected",
-        published_at: null,
-      }),
-    },
-  );
-
-  if (rows.length === 0) {
-    adminError("This property is no longer awaiting review.");
-  }
-
-  await recordVerificationEvent({
-    adminUserId: null,
-    action: "property_rejected",
-    notes,
-    propertyId,
-  });
+  await recordListingReview("property_rejected", propertyId, notes);
 
   adminRedirect("Property rejected. The provider can revise and resubmit it.");
 }
@@ -284,6 +282,10 @@ export async function updatePropertyReportStatus(formData: FormData) {
 
   const reportId = String(formData.get("reportId") ?? "").trim();
   const nextStatus = String(formData.get("status") ?? "").trim();
+  const returnPath =
+    String(formData.get("returnTo") ?? "") === "/admin/operations"
+      ? "/admin/operations"
+      : "/admin/reviews";
 
   if (
     !reportId ||
@@ -291,7 +293,7 @@ export async function updatePropertyReportStatus(formData: FormData) {
       nextStatus as (typeof allowedReportStatuses)[number],
     )
   ) {
-    adminError("Report status could not be updated.");
+    adminError("Report status could not be updated.", returnPath);
   }
 
   const reports = await supabaseSecretRest<
@@ -305,7 +307,7 @@ export async function updatePropertyReportStatus(formData: FormData) {
   const report = reports[0];
 
   if (!report || report.status === "resolved" || report.status === "dismissed") {
-    adminError("This report is no longer active.");
+    adminError("This report is no longer active.", returnPath);
   }
 
   const rows = await supabaseSecretRest<Array<{ id: string }>>(
@@ -321,7 +323,7 @@ export async function updatePropertyReportStatus(formData: FormData) {
   );
 
   if (rows.length === 0) {
-    adminError("Report status could not be updated.");
+    adminError("Report status could not be updated.", returnPath);
   }
 
   adminRedirect(
@@ -330,6 +332,8 @@ export async function updatePropertyReportStatus(formData: FormData) {
       : nextStatus === "resolved"
         ? "Report marked resolved."
         : "Report dismissed.",
+    "message",
+    returnPath,
   );
 }
 
@@ -340,6 +344,10 @@ export async function updateSupportRequestStatus(formData: FormData) {
 
   const requestId = String(formData.get("requestId") ?? "").trim();
   const nextStatus = String(formData.get("status") ?? "").trim();
+  const returnPath =
+    String(formData.get("returnTo") ?? "") === "/admin/operations"
+      ? "/admin/operations"
+      : "/admin/reviews";
 
   if (
     !requestId ||
@@ -347,7 +355,7 @@ export async function updateSupportRequestStatus(formData: FormData) {
       nextStatus as (typeof allowedSupportStatuses)[number],
     )
   ) {
-    adminError("Support request could not be updated.");
+    adminError("Support request could not be updated.", returnPath);
   }
 
   const requests = await supabaseSecretRest<
@@ -365,7 +373,7 @@ export async function updateSupportRequestStatus(formData: FormData) {
       (nextStatus === "resolved" || nextStatus === "dismissed"));
 
   if (!request || !canUpdate) {
-    adminError("This support request is no longer active.");
+    adminError("This support request is no longer active.", returnPath);
   }
 
   const updated = await supabaseSecretRest<Array<{ id: string }>>(
@@ -380,7 +388,7 @@ export async function updateSupportRequestStatus(formData: FormData) {
   );
 
   if (updated.length === 0) {
-    adminError("Support request could not be updated.");
+    adminError("Support request could not be updated.", returnPath);
   }
 
   adminRedirect(
@@ -389,5 +397,7 @@ export async function updateSupportRequestStatus(formData: FormData) {
       : nextStatus === "resolved"
         ? "Support request marked resolved."
         : "Support request dismissed.",
+    "message",
+    returnPath,
   );
 }

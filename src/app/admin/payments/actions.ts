@@ -6,8 +6,8 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/data/admin";
 import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
 
-function paymentsMessage(message: string) {
-  return `/admin/payments?message=${encodeURIComponent(message)}`;
+function paymentsMessage(message: string, outcome: "message" | "error" = "error") {
+  return "/admin/payments?" + new URLSearchParams({ [outcome]: message }) + "#action-feedback";
 }
 
 export async function configureProviderPaystackAccount(formData: FormData) {
@@ -97,5 +97,5 @@ export async function configureProviderPaystackAccount(formData: FormData) {
 
   revalidatePath("/admin/payments");
   revalidatePath("/account");
-  redirect(paymentsMessage("Provider payment account updated."));
+  redirect(paymentsMessage("Provider payment account updated.", "message"));
 }

@@ -12,7 +12,7 @@ interface AdminSignInPageProps {
 
 export const metadata = {
   title: "Admin sign in",
-  description: "Sign in to the Student Housing admin workspace.",
+  description: "Sign in to the De Crown Cottage admin workspace.",
 };
 
 export default function AdminSignInPage({

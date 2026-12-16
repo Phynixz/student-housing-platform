@@ -1,3 +1,7 @@
+import AdminStatus from "@/components/admin/AdminStatus";
+import AdminActionFeedback from "@/components/admin/AdminActionFeedback";
+import { requireAdmin } from "@/lib/data/admin";
+import AdminPageHeading from "@/components/admin/AdminPageHeading";
 import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
 import AdminDataUnavailable from "@/components/admin/AdminDataUnavailable";
 import {
@@ -16,6 +20,7 @@ interface AdminInventoryContentProps {
     roomTypeId?: string;
     message?: string;
     error?: string;
+    feedbackSection?: string;
   }>;
 }
 
@@ -60,6 +65,8 @@ function formatDate(value: string) {
 export default async function AdminInventoryContent({
   searchParams,
 }: AdminInventoryContentProps) {
+  await requireAdmin("/admin/inventory");
+
   if (!isSupabaseSecretKeyConfigured()) {
     return <AdminDataUnavailable section="Academic sessions and rooms" />;
   }
@@ -107,48 +114,18 @@ export default async function AdminInventoryContent({
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-10 lg:px-8 lg:py-14">
-      <header className="border-b border-[var(--border)] pb-7">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--emerald)]">
-          Agency operations
-        </p>
-        <div className="mt-2 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight text-[var(--forest)]">
-              Academic sessions &amp; rooms
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-              Set the accommodation periods and maintain the physical room
-              register. Landlords can submit room-type proposals, but only
-              agency staff manage live inventory.
-            </p>
-          </div>
-          <p className="text-sm text-[var(--muted)]">
-            {inventory.sessions.length} sessions
-            <span className="mx-2 text-[var(--border)]" aria-hidden="true">
-              /
-            </span>
-            {inventory.rooms.length} registered rooms
-          </p>
-        </div>
-      </header>
+    <div className="admin-page">
+      <AdminPageHeading title="Sessions & rooms" shortcuts={[
+        { href: "#sessions", label: "Academic sessions", count: inventory.sessions.length },
+        { href: "#rooms", label: "Room register", count: inventory.rooms.length },
+        { href: "#register-room", label: "Register a room" },
+        { href: "#capacity-checks", label: "Verify capacity", count: unverifiedRooms.length },
+      ]}>
+        Set accommodation dates and maintain the agency&apos;s physical room register.
+      </AdminPageHeading>
 
-      {params.message ? (
-        <div
-          role="status"
-          className="mt-5 border-l-4 border-emerald-600 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"
-        >
-          {params.message}
-        </div>
-      ) : null}
-      {params.error ? (
-        <div
-          role="alert"
-          className="mt-5 border-l-4 border-red-600 bg-red-50 px-4 py-3 text-sm font-medium text-red-900"
-        >
-          {params.error}
-        </div>
-      ) : null}
+
+      {params.feedbackSection !== "rooms" ? <AdminActionFeedback message={params.message} error={params.error} /> : null}
 
       <section
         id="sessions"
@@ -237,7 +214,7 @@ export default async function AdminInventoryContent({
 
         <form
           action={createAcademicSession}
-          className="h-fit border border-[var(--border)] bg-white p-5"
+          className="admin-card h-fit p-5"
         >
           <h3 className="font-bold text-[var(--forest)]">
             Create an academic session
@@ -336,12 +313,14 @@ export default async function AdminInventoryContent({
           </p>
         </div>
 
-        <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,0.7fr)]">
+        {params.feedbackSection === "rooms" ? <AdminActionFeedback message={params.message} error={params.error} /> : null}
+
+        <div className="mt-5 grid min-w-0 gap-6">
           <div className="min-w-0">
             <form
               method="get"
-              action="/admin/inventory"
-              className="grid gap-3 border-y border-[var(--border)] py-4 sm:grid-cols-[1fr_1fr_auto]"
+              action="/admin/inventory#rooms"
+              className="admin-card mb-3 grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
             >
               <label className="block text-sm font-semibold text-[var(--forest)]">
                 Property
@@ -350,7 +329,7 @@ export default async function AdminInventoryContent({
                   defaultValue={propertyId}
                   className={fieldClassName}
                 >
-                  <option value="">All approved properties</option>
+                  <option value="">All properties</option>
                   {inventory.properties.map((property) => (
                     <option key={property.id} value={property.id}>
                       {property.name}
@@ -380,7 +359,7 @@ export default async function AdminInventoryContent({
                 type="submit"
                 className={`${buttonClassName} self-end`}
               >
-                Filter
+                Apply filters
               </button>
             </form>
 
@@ -393,11 +372,11 @@ export default async function AdminInventoryContent({
                     : "No registered rooms match these filters."}
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[64rem] border-b border-[var(--border)] text-left text-sm">
-                  <thead>
+              <div className="admin-card overflow-x-auto" tabIndex={0} role="region" aria-label="Registered rooms table">
+                <table className="w-full min-w-[52rem] border-b border-[var(--border)] text-left text-sm">
+                  <thead className="bg-[var(--cream)]">
                     <tr className="border-b border-[var(--border)] text-xs uppercase tracking-wide text-[var(--muted)]">
-                      <th scope="col" className="py-3 pr-4 font-semibold">
+                      <th scope="col" className="py-3 pl-4 pr-4 font-semibold">
                         Room
                       </th>
                       <th scope="col" className="py-3 pr-4 font-semibold">
@@ -408,6 +387,9 @@ export default async function AdminInventoryContent({
                       </th>
                       <th scope="col" className="py-3 pr-4 font-semibold">
                         Occupancy
+                      </th>
+                      <th scope="col" className="py-3 pr-4 font-semibold">
+                        Capacity check
                       </th>
                       <th scope="col" className="py-3 pr-4 font-semibold">
                         Features
@@ -425,7 +407,7 @@ export default async function AdminInventoryContent({
                       <tr key={room.id}>
                         <th
                           scope="row"
-                          className="py-3 pr-4 font-semibold text-[var(--forest)]"
+                          className="py-3 pl-4 pr-4 font-semibold text-[var(--forest)]"
                         >
                           {room.room_code}
                         </th>
@@ -440,7 +422,12 @@ export default async function AdminInventoryContent({
                         <td className="py-3 pr-4 text-[var(--muted)]">
                           {room.capacity_verified_at
                             ? `${room.occupancy_arrangement} · ${room.max_occupancy} occupant${room.max_occupancy === 1 ? "" : "s"}`
-                            : "Unverified · not bookable"}
+                            : "Capacity not recorded"}
+                        </td>
+                        <td className="py-3 pr-4">
+                          <AdminStatus tone={room.capacity_verified_at ? "positive" : "pending"}>
+                            {room.capacity_verified_at ? "Verified" : "Needs verification"}
+                          </AdminStatus>
                         </td>
                         <td className="py-3 pr-4 text-[var(--muted)]">
                           {room.feature_keys.length > 0
@@ -493,10 +480,11 @@ export default async function AdminInventoryContent({
             )}
           </div>
 
-          <div className="grid content-start gap-5">
+          <div className="grid content-start items-start gap-5 md:grid-cols-2">
             <form
               action={registerPhysicalRoom}
-              className="h-fit border border-[var(--border)] bg-white p-5"
+              id="register-room"
+              className="admin-card h-fit p-5"
             >
               <h3 className="font-bold text-[var(--forest)]">
                 Register a physical room
@@ -630,7 +618,8 @@ export default async function AdminInventoryContent({
             {unverifiedRooms.length > 0 ? (
               <form
                 action={updatePhysicalRoomOccupancy}
-                className="h-fit border border-[var(--border)] bg-white p-5"
+                id="capacity-checks"
+                className="admin-card h-fit p-5"
               >
                 <h3 className="font-bold text-[var(--forest)]">
                   Verify an existing room
@@ -711,7 +700,12 @@ export default async function AdminInventoryContent({
                   Verify room occupancy
                 </button>
               </form>
-            ) : null}
+            ) : (
+              <div id="capacity-checks" className="admin-card p-5">
+                <h3 className="font-bold">Room capacity checks</h3>
+                <p className="mt-1 text-sm text-[var(--muted)]">No rooms in this view need capacity verification.</p>
+              </div>
+            )}
           </div>
         </div>
       </section>

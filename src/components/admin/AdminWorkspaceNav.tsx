@@ -1,104 +1,154 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 
 import { adminSignOut } from "@/app/admin/sign-in/actions";
+import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
 
-type AdminWorkspaceSection = "reviews" | "payments" | "inventory";
+const groups = [
+  {
+    label: "Workspace",
+    items: [{ href: "/admin", section: "overview", label: "Overview", icon: "overview" }],
+  },
+  {
+    label: "Properties & inventory",
+    items: [
+      { href: "/admin/properties", section: "properties", label: "Property register", icon: "property" },
+      { href: "/admin/reviews", section: "reviews", label: "Property review", icon: "review" },
+      { href: "/admin/inventory", section: "inventory", label: "Sessions & rooms", icon: "rooms" },
+    ],
+  },
+  {
+    label: "Operations & records",
+    items: [
+      { href: "/admin/operations", section: "operations", label: "Support & reports", icon: "support" },
+      { href: "/admin/payments", section: "payments", label: "Payments & allocations", icon: "payments" },
+      { href: "/admin/applications", section: "applications", label: "Student applications", icon: "file" },
+    ],
+  },
+] as const;
 
-interface AdminWorkspaceNavProps {
-  current: AdminWorkspaceSection;
+const iconPaths = {
+  overview: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  review: "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 9 2 2 4-4",
+  property: "M4 21V7l8-4 8 4v14H4Zm4-10h2m4 0h2m-8 4h2m4 0h2M10 21v-3h4v3",
+  rooms: "m3 10 9-7 9 7v10H3zM10 20v-7h4v7",
+  support: "M4 5h16v11H9l-5 4zM8 9h8m-8 3h5",
+  file: "M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6",
+  payments: "M3 5h18v14H3zM3 10h18m-14 5h4",
+  exit: "M10 4H4v16h6m4-12 4 4-4 4m4-4H9",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  close: "m5 5 14 14M19 5 5 19",
+  external: "M13 4h7v7m0-7-9 9m7 0v7H4V6h7",
+  brand: "m2 11 10-8 10 8M5 9v12h14V9M10 21v-7h4v7",
+};
+
+type Section = (typeof groups)[number]["items"][number]["section"];
+
+function Icon({ name }: { name: keyof typeof iconPaths }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="size-[1.15rem] shrink-0">
+      <path d={iconPaths[name]} />
+    </svg>
+  );
 }
-
-const reviewLanes = [
-  { href: "/admin/reviews#providers", label: "Providers" },
-  { href: "/admin/reviews#properties", label: "Listings" },
-  { href: "/admin/reviews#property-details", label: "Details" },
-  { href: "/admin/reviews#reports", label: "Reports" },
-  { href: "/admin/reviews#support", label: "Support" },
-];
 
 export default function AdminWorkspaceNav({
   current,
-}: AdminWorkspaceNavProps) {
-  return (
-    <header className="border-b border-[var(--border)] bg-white">
-      <div className="mx-auto max-w-7xl px-5 lg:px-8">
-        <div className="flex min-h-[76px] items-center justify-between gap-5">
-          <Link
-            href="/admin/reviews"
-            className="group flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--emerald)]"
-          >
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--forest)] text-xs font-black tracking-wide text-[var(--gold)]">
-              SH
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-bold text-[var(--forest)]">
-                Student Housing
-              </span>
-              <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-[0.17em] text-[var(--muted)]">
-                Operations desk
-              </span>
-            </span>
-          </Link>
+  children,
+}: {
+  current: Section;
+  children: React.ReactNode;
+}) {
+  const drawer = useRef<HTMLDialogElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const section = groups.flatMap((group) => [...group.items]).find((item) => item.section === current);
 
-          <form action={adminSignOut} className="shrink-0">
-            <button
-              type="submit"
-              className="rounded-xl border border-[var(--border)] px-3.5 py-2 text-sm font-semibold text-[var(--forest)] transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)] sm:px-4"
-            >
-              <span className="hidden sm:inline">Sign out</span>
-              <span className="sm:hidden">Exit</span>
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) drawer.current?.close();
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
+
+  function sidebar(mobile = false) {
+    const close = mobile ? () => drawer.current?.close() : undefined;
+
+    return (
+      <>
+        <div className="admin-brand">
+          <Link href="/admin" onClick={close}>
+            <span className="admin-brand-mark"><Icon name="brand" /></span>
+            <span>De Crown Cottage<small>Agency administration</small></span>
+          </Link>
+          {mobile ? (
+            <button type="button" className="admin-close" aria-label="Close navigation" onClick={close}>
+              <Icon name="close" />
             </button>
-          </form>
+          ) : null}
         </div>
 
-        <nav
-          aria-label="Admin workspace"
-          className="-mb-px flex gap-1 overflow-x-auto border-t border-[var(--border)]"
-        >
-          <Link
-            href="/admin/reviews"
-            aria-current={current === "reviews" ? "page" : undefined}
-            className={`shrink-0 border-b-2 px-4 py-3 text-sm font-bold transition ${
-              current === "reviews"
-                ? "border-[var(--gold)] text-[var(--forest)]"
-                : "border-transparent text-[var(--muted)] hover:text-[var(--forest)]"
-            }`}
-          >
-            Overview
-          </Link>
-          {reviewLanes.map((lane) => (
-            <Link
-              key={lane.href}
-              href={lane.href}
-              className="shrink-0 border-b-2 border-transparent px-3 py-3 text-sm font-medium text-[var(--muted)] transition hover:border-[var(--border)] hover:text-[var(--forest)] sm:px-4"
-            >
-              {lane.label}
-            </Link>
+        <nav aria-label="Admin navigation" className="admin-side-nav">
+          {groups.map((group) => (
+            <div key={group.label}>
+              <p>{group.label}</p>
+              {group.items.map((item) => (
+                <Link
+                  key={item.section}
+                  href={item.href}
+                  onClick={close}
+                  aria-current={current === item.section ? "page" : undefined}
+                >
+                  <Icon name={item.icon} />
+                  {item.label}
+                </Link>
+              ))}
+            </div>
           ))}
-          <Link
-            href="/admin/inventory"
-            aria-current={current === "inventory" ? "page" : undefined}
-            className={`shrink-0 border-b-2 px-3 py-3 text-sm font-bold transition sm:px-4 ${
-              current === "inventory"
-                ? "border-[var(--gold)] text-[var(--forest)]"
-                : "border-transparent text-[var(--muted)] hover:text-[var(--forest)]"
-            }`}
-          >
-            Sessions &amp; rooms
-          </Link>
-          <Link
-            href="/admin/payments"
-            aria-current={current === "payments" ? "page" : undefined}
-            className={`shrink-0 border-b-2 px-3 py-3 text-sm font-bold transition sm:px-4 ${
-              current === "payments"
-                ? "border-[var(--gold)] text-[var(--forest)]"
-                : "border-transparent text-[var(--muted)] hover:text-[var(--forest)]"
-            }`}
-          >
-            Payout setup
-          </Link>
         </nav>
+        <form action={adminSignOut} className="admin-sign-out">
+          <ActionSubmitButton pendingText="Signing out…" className="admin-sign-out-button">
+            <Icon name="exit" /> Sign out
+          </ActionSubmitButton>
+        </form>
+      </>
+    );
+  }
+
+  return (
+    <div className="admin-workspace">
+      <a className="admin-skip" href="#admin-content">Skip to content</a>
+      <aside className="admin-sidebar">{sidebar()}</aside>
+      <div className="admin-frame">
+        <header className="admin-topbar">
+          <div className="flex min-w-0 items-center gap-3">
+            <button ref={menuTrigger} type="button" className="admin-menu" aria-label="Open navigation" aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}>
+              <Icon name="menu" />
+            </button>
+            <div className="admin-breadcrumb">
+              <Link href="/admin">Admin</Link>
+              <span aria-hidden="true">/</span>
+              <span>{section?.label}</span>
+            </div>
+          </div>
+          <Link href="/" className="admin-public"><span>Public site</span><Icon name="external" /></Link>
+        </header>
+        <main id="admin-content" tabIndex={-1}>{children}</main>
       </div>
-    </header>
+      <dialog
+        ref={drawer}
+        className="admin-drawer"
+        aria-label="Admin navigation"
+        onClose={() => menuTrigger.current?.focus()}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) drawer.current?.close();
+        }}
+      >
+        <div className="admin-drawer-content">{sidebar(true)}</div>
+      </dialog>
+    </div>
   );
 }

@@ -61,3 +61,7 @@ Required state coverage: no applications; no available rooms; hold expired; paym
 - No tenant/landlord manual allocation or routine post-payment agency approval control.
 - Landlord sees founder-approved property oversight/basic occupant fields but cannot perform excluded operational controls.
 - No bedspace/group booking, monthly billing, instalments, agreement upload/signing, or unapproved refund promises.
+
+### Current agency workspace
+
+The administrator starts at `/admin`, where listing, support, room capacity and payment exception queues link to their records. The property register shows publication and verification states. The review workspace separates its listing, property update and provider queues. Opening a record brings its evidence and decision actions into one view. Payments show checkout attempts and exact allocations, with the existing provider payout setup on the same page. Operations shows moderated listings and provider decisions alongside its case queues. See the [workspace audit and capability assessment](../SUPER_ADMIN_WORKSPACE.md).

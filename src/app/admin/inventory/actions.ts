@@ -19,8 +19,8 @@ function inventoryRedirect(
   message: string,
   section: InventorySection,
 ): never {
-  const query = new URLSearchParams({ [kind]: message });
-  redirect(`/admin/inventory?${query.toString()}#${section}`);
+  const query = new URLSearchParams({ [kind]: message, feedbackSection: section });
+  redirect(`/admin/inventory?${query.toString()}#action-feedback`);
 }
 
 function textField(formData: FormData, name: string) {
