@@ -28,4 +28,8 @@ jobs:
         run: npm run lint
 
       - name: Production build
+        env:
+          # Build-only placeholders keep the Supabase endpoint on loopback.
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:9
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-build-placeholder
         run: npm run build
