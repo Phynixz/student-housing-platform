@@ -128,10 +128,10 @@ export default function PropertyDetailPhotoManager({
   }
 
   return (
-    <section id="property-photos" aria-busy={busy} className="rounded-2xl border border-[var(--portal-line)] bg-[var(--portal-paper)] p-5">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+    <section id="property-photos" aria-busy={busy} className="min-w-0 rounded-xl border border-[var(--portal-line)] bg-[var(--portal-paper)] p-4 sm:p-5">
+      <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="text-[0.65rem] font-bold uppercase tracking-[0.14em] text-[var(--portal-orange)]">
+          <p className="text-[0.65rem] font-bold uppercase tracking-[0.14em] text-[var(--orange-ink)]">
             Property photographs
           </p>
           <h2 className="mt-1 font-serif text-xl font-semibold text-[var(--portal-navy)]">
@@ -155,7 +155,7 @@ export default function PropertyDetailPhotoManager({
         <input key={path} type="hidden" name="photoPaths" value={path} />
       ))}
       {!readOnly ? (
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+        <div className="mt-4 flex flex-wrap items-center gap-3">
         <input
           ref={inputRef}
           type="file"
@@ -168,7 +168,7 @@ export default function PropertyDetailPhotoManager({
             if (uploadOnSelect && count) void uploadPhotos();
           }}
           aria-label="Choose property photos"
-          className="min-w-0 flex-1 rounded-xl border border-[var(--portal-line)] bg-white px-3 py-2 text-sm text-[var(--portal-ink)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--portal-paper)] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[var(--portal-navy)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-navy)] disabled:opacity-50"
+          className="min-w-0 max-w-full flex-[1_1_16rem] rounded-lg border border-[var(--control-border)] bg-white px-3 py-2 text-sm text-[var(--portal-ink)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--portal-paper)] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[var(--portal-navy)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-navy)] disabled:opacity-50"
         />
         {(!uploadOnSelect || busy || error) ? <button
           type="button"
@@ -220,7 +220,7 @@ export default function PropertyDetailPhotoManager({
                   className="object-cover"
                 />
               </div>
-              <div className="flex items-center justify-between gap-2 px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-1">
                 <span className="text-xs font-medium text-[var(--portal-muted)]">
                   {readOnly ? "Submitted photo" : "Awaiting review"}
                 </span>
@@ -229,7 +229,7 @@ export default function PropertyDetailPhotoManager({
                     type="button"
                     disabled={busy}
                     onClick={() => void removePhoto(path)}
-                    className="text-xs font-semibold text-red-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-50"
+                    className="inline-flex min-h-11 items-center text-xs font-semibold text-red-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-50"
                   >
                     Remove
                     <span className="sr-only"> photo {index + 1}</span>

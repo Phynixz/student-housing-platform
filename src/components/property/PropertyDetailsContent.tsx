@@ -97,7 +97,7 @@ export default async function PropertyDetailsContent({
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <Link
           href="/explore"
-          className="inline-flex min-h-8 items-center text-sm font-semibold text-[#102a56] underline decoration-[#e8622c] underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#102a56]"
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-[#102a56] underline decoration-[#e8622c] underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#102a56]"
         >
           ← Back to Explore
         </Link>
@@ -109,27 +109,27 @@ export default async function PropertyDetailsContent({
               {" · "}{property.area}
               {property.distanceFromCampus !== "Distance not provided" ? ` · ${property.distanceFromCampus}` : ""}
             </p>
-            <h1 className="mt-2 break-words font-serif text-4xl font-medium leading-tight tracking-tight text-[var(--ink)] sm:text-6xl">{property.name}</h1>
+            <h1 className="mt-2 break-words font-serif text-[clamp(2rem,5vw,3.75rem)] font-medium leading-tight tracking-tight text-[var(--ink)]">{property.name}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <SavePropertyButton propertyId={property.id} propertySlug={property.slug} propertyName={property.name} initiallySaved={initiallySaved ?? false} variant="light" presentation="compact" />
             <ComparePropertyButton property={property} presentation="label" />
           </div>
         </header>
-        <nav aria-label="Property sections" className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-[var(--border)] pb-3 text-sm font-semibold text-[var(--ink)]">
-          <a href="#availability" className="inline-flex min-h-9 items-center underline-offset-4 hover:underline">Rooms & availability</a>
-          <a href="#annual-costs-heading" className="inline-flex min-h-9 items-center underline-offset-4 hover:underline">Annual costs</a>
-          <a href="#residence-overview" className="inline-flex min-h-9 items-center underline-offset-4 hover:underline">About the residence</a>
-          <a href="#property-inspection" className="inline-flex min-h-9 items-center underline-offset-4 hover:underline">Inspection</a>
+        <nav aria-label="Property sections" className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-0 border-b border-[var(--border)] pb-3 text-sm font-semibold text-[var(--ink)]">
+          <a href="#availability" className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">Rooms & availability</a>
+          <a href="#annual-costs-heading" className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">Annual costs</a>
+          <a href="#residence-overview" className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">About the residence</a>
+          <a href="#property-inspection" className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">Inspection</a>
         </nav>
 
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(19rem,0.6fr)] lg:gap-8">
+        <div className="grid items-start gap-5 min-[820px]:grid-cols-[minmax(0,1fr)_minmax(16rem,.57fr)] lg:gap-8">
           <PropertyGallery images={property.images.slice(0, 5)} propertyName={property.name} />
           <aside id="availability" aria-label="Cost and room availability" className="scroll-mt-24 overflow-hidden rounded-xl border border-[var(--border)] bg-white">
-            <div className="bg-[#102a56] px-5 py-5 text-white sm:px-6">
+            <div className="bg-[var(--midnight)] px-5 py-5 text-white sm:px-6">
               <p className="text-xs font-semibold text-[#f2c572]">Required annual cost from</p>
               <p className="mt-1 font-serif text-3xl font-medium tabular-nums">{currencyFormatter.format(lowestRequiredTotal)}</p>
-              <a href="#annual-costs-heading" className="mt-2 inline-flex min-h-9 items-center text-sm font-semibold text-white underline decoration-white/45 underline-offset-4">See rent and fees</a>
+              <a href="#annual-costs-heading" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-white underline decoration-white/45 underline-offset-4">See rent and fees</a>
             </div>
             <div className="p-5 sm:p-6">
             <div>
@@ -251,7 +251,7 @@ export default async function PropertyDetailsContent({
           </div>
         </section>
 
-        <div className="mt-10 grid items-start gap-10 border-t border-[#e2dccf] pt-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="mt-10 grid items-start gap-6 border-t border-[#e2dccf] pt-8 lg:gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div>
             <section aria-labelledby="annual-costs-heading">
               <h2

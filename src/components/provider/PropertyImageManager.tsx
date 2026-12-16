@@ -226,8 +226,8 @@ export default function PropertyImageManager({
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[0.85fr_1.15fr]">
-      <section className="rounded-3xl border border-[var(--border)] bg-white p-6">
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] lg:gap-7">
+      <section className="min-w-0 rounded-xl border border-[var(--border)] bg-white p-4 sm:p-6">
         <h2 className="font-serif text-2xl font-semibold text-[var(--forest)]">
           Add listing photos
         </h2>
@@ -267,7 +267,7 @@ export default function PropertyImageManager({
               onChange={(event) =>
                 setSelectedFileCount(event.target.files?.length ?? 0)
               }
-              className="block w-full rounded-xl border border-[var(--border)] bg-white px-3 py-3 text-sm text-[var(--muted)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--cream)] file:px-3 file:py-2 file:font-semibold file:text-[var(--forest)]"
+              className="block w-full min-w-0 rounded-lg border border-[var(--control-border)] bg-white px-3 py-3 text-sm text-[var(--muted)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--cream)] file:px-3 file:py-2 file:font-semibold file:text-[var(--forest)]"
             />
             {selectedFileCount > 0 ? (
               <span className="mt-2 block text-xs font-semibold text-[var(--emerald)]">
@@ -348,7 +348,7 @@ export default function PropertyImageManager({
       </section>
 
       <section>
-        <div className="flex items-end justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
               Property gallery

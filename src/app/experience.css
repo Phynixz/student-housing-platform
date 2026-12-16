@@ -1,20 +1,18 @@
 :root {
-  --dc-navy: #102a43;
-  --dc-action: #193c64;
+  --dc-navy: var(--forest);
+  --dc-action: var(--dark-blue);
   --dc-highlight: #f2c572;
   --dc-mist: #eaf0f7;
-  --dc-canvas: #f4f6f9;
-  --dc-line: #d9e1eb;
+  --dc-canvas: #f7f4ec;
+  --dc-line: #e2dccf;
   --dc-muted: #52647a;
-  --dc-shadow: 0 16px 44px -32px rgb(16 42 67 / 38%);
 }
 
 .dc-journey,
 .tenant-workspace {
   --paper: var(--dc-canvas);
-  --cream: var(--dc-mist);
+  --cream: #f1e9dc;
   --border: var(--dc-line);
-  --forest: var(--dc-navy);
   --ink: var(--dc-navy);
   --emerald: var(--dc-action);
   --muted: var(--dc-muted);
@@ -66,7 +64,7 @@
   color: white;
 }
 
-.dc-button:hover { background: #102a43; }
+.dc-button:hover { background: var(--midnight); }
 
 .dc-button-outline {
   border-color: var(--dc-line);
@@ -87,8 +85,8 @@
   width: 100%;
   min-width: 0;
   min-height: 2.75rem;
-  border: 1px solid var(--dc-line);
-  border-radius: .65rem;
+  border: 1px solid var(--control-border);
+  border-radius: .5rem;
   background-color: white;
   padding: .55rem .7rem;
   color: var(--dc-navy);
@@ -98,10 +96,9 @@
 .dc-panel {
   min-width: 0;
   border: 1px solid var(--dc-line);
-  border-radius: 1rem;
+  border-radius: .75rem;
   background: white;
   padding: clamp(1rem, 3vw, 1.75rem);
-  box-shadow: var(--dc-shadow);
 }
 
 .booking-stage {
@@ -115,7 +112,7 @@
 }
 
 .booking-stage[aria-current="step"] {
-  background: var(--dc-navy);
+  background: var(--midnight);
   color: white;
 }
 

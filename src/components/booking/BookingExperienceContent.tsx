@@ -1152,7 +1152,7 @@ function ReviewStep({
           </p>
         </div>
 
-        <aside className="dc-panel lg:sticky lg:top-24">
+        <aside className="dc-panel xl:sticky xl:top-24">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
             Annual cost breakdown
           </p>

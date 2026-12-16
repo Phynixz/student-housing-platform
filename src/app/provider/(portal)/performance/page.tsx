@@ -135,7 +135,7 @@ async function PerformanceContent({ searchParams }: PerformancePageProps) {
             bodyClassName="p-0"
           >
             <div className="hidden md:block">
-              <div className="portal-table-wrap">
+              <div className="portal-table-wrap" role="region" aria-label="Occupancy by property" tabIndex={0}>
                 <table className="w-full min-w-[680px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-[var(--portal-line)] bg-[var(--portal-paper)] text-[0.6rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
@@ -237,7 +237,7 @@ async function PerformanceContent({ searchParams }: PerformancePageProps) {
             description="Only payments verified through the platform are counted as revenue."
             bodyClassName="p-0"
           >
-            <div className="portal-table-wrap">
+            <div className="portal-table-wrap" role="region" aria-label="Revenue by property" tabIndex={0}>
               <table className="w-full min-w-[600px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-[var(--portal-line)] bg-[var(--portal-paper)] text-[0.6rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">

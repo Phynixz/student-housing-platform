@@ -330,11 +330,12 @@ export default function LandlordShell({
 
   return (
     <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-[var(--portal-line)] bg-white text-[#102a56] lg:flex">
+      <a className="skip-to-content" href="#landlord-content">Skip to content</a>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-[var(--portal-line)] bg-white text-[#102a56] min-[1200px]:flex">
         {sidebarBody()}
       </aside>
 
-      <header className="border-b border-[var(--portal-line)] bg-[var(--portal-paper)] lg:hidden">
+      <header className="border-b border-[var(--portal-line)] bg-[var(--portal-paper)] min-[1200px]:hidden">
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <Link href="/provider" className="flex min-w-0 items-center gap-2.5">
             <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[var(--portal-navy)] text-xs font-bold text-white">DC</span>
@@ -388,7 +389,7 @@ export default function LandlordShell({
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close portal menu"
-              className="flex h-9 w-9 items-center justify-center rounded-md border border-[var(--portal-line)] text-[#102a56]/70 transition hover:bg-[var(--portal-paper)] hover:text-[#102a56]"
+              className="flex size-11 items-center justify-center rounded-md border border-[var(--portal-line)] text-[#102a56]/70 transition hover:bg-[var(--portal-paper)] hover:text-[#102a56]"
             >
               <svg
                 aria-hidden="true"
@@ -406,8 +407,8 @@ export default function LandlordShell({
           {sidebarBody(() => setOpen(false))}
       </dialog>
 
-      <div className="lg:pl-[264px]">
-        <main className="mx-auto w-full max-w-6xl px-4 py-7 sm:px-6 lg:px-10 lg:py-10">
+      <div className="min-[1200px]:pl-[264px]">
+        <main id="landlord-content" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 xl:px-10 xl:py-10">
           {children}
         </main>
       </div>

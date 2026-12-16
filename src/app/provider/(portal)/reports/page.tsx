@@ -244,7 +244,7 @@ async function ReportsContent({ searchParams }: ReportsPageProps) {
                 No payments have been recorded for this scope.
               </p>
             ) : (
-              <div className="portal-table-wrap">
+              <div className="portal-table-wrap" role="region" aria-label="Payment history" tabIndex={0}>
                 <table className="w-full min-w-[760px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-[var(--portal-line)] bg-[var(--portal-paper)] text-[0.6rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
@@ -326,7 +326,7 @@ async function ReportsContent({ searchParams }: ReportsPageProps) {
                 No room types have been recorded for this scope.
               </p>
             ) : (
-              <div className="portal-table-wrap">
+              <div className="portal-table-wrap" role="region" aria-label="Occupancy by room type" tabIndex={0}>
                 <table className="w-full min-w-[720px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-[var(--portal-line)] bg-[var(--portal-paper)] text-[0.6rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">

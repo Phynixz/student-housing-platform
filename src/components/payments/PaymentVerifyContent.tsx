@@ -66,18 +66,18 @@ export default async function PaymentVerifyContent({
   const paid = payment.status === "paid";
 
   return (
-    <section className="rounded-3xl border border-[var(--border)] bg-white p-7 sm:p-9">
-      <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
+    <section className="dc-panel">
+      <p className="dc-kicker">
         Payment status
       </p>
-      <h1 className="mt-3 text-4xl font-bold tracking-tight text-[var(--forest)]">
+      <h1 className="dc-display mt-3 text-[clamp(2rem,5vw,3rem)] text-[var(--forest)]">
         {paid ? "Payment verified." : "Payment not completed yet."}
       </h1>
       <p className="mt-4 leading-7 text-[var(--muted)]">
         {verificationMessage}
       </p>
 
-      <div className="mt-7 rounded-2xl bg-[var(--cream)] p-5">
+      <div className="mt-6 rounded-lg border border-[var(--dc-line)] bg-[var(--paper)] p-4 sm:p-5">
         <dl className="grid gap-4 sm:grid-cols-2">
           <div>
             <dt className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
@@ -99,7 +99,7 @@ export default async function PaymentVerifyContent({
             <dt className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
               Reference
             </dt>
-            <dd className="mt-1 break-all font-mono text-sm text-[var(--forest)]">
+            <dd className="mt-1 font-mono text-sm [overflow-wrap:anywhere] text-[var(--forest)]">
               {payment.reference}
             </dd>
           </div>
@@ -117,14 +117,14 @@ export default async function PaymentVerifyContent({
       <div className="mt-7 flex flex-wrap gap-3">
         <Link
           href="/account/payments"
-          className="rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-bold text-white"
+          className="dc-button"
         >
           Return to My Account
         </Link>
         {payment.properties ? (
           <Link
             href={`/properties/${payment.properties.slug}`}
-            className="rounded-xl border border-[var(--border)] px-5 py-3 text-sm font-bold text-[var(--forest)]"
+            className="dc-button-outline"
           >
             View property
           </Link>

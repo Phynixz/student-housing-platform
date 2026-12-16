@@ -56,12 +56,9 @@ export default function SavedHomesCompareContent({
           </Link>
         </section>
       ) : (
-        <div className="mt-5 overflow-x-auto pb-4">
+        <div className="mt-5">
           <div
-            className="grid min-w-[760px] gap-4"
-            style={{
-              gridTemplateColumns: `repeat(${homes.length}, minmax(220px, 1fr))`,
-            }}
+            className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-4"
           >
             {homes.map((item) => {
               const property = item.properties!;
@@ -93,11 +90,11 @@ export default function SavedHomesCompareContent({
                   </div>
 
                   <div className="p-5">
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <h2 className="text-xl font-bold text-[var(--forest)]">
+                        <h3 className="text-xl font-bold text-[var(--forest)]">
                           {property.name}
-                        </h2>
+                        </h3>
                         <p className="mt-1 text-sm text-[var(--muted)]">
                           {property.area}
                         </p>

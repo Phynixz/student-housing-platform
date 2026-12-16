@@ -158,7 +158,8 @@ export default async function StudentAccountContent({
 
   return (
     <div className="tenant-workspace min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-[#102a56] text-white lg:flex">
+      <a className="skip-to-content" href="#student-content">Skip to content</a>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-[var(--midnight)] text-white min-[1200px]:flex">
         <div className="border-b border-white/20 px-5 pb-5 pt-6">
           <Link href="/account" className="flex items-center gap-3">
             <span className="grid size-10 place-items-center rounded-md bg-[#f2c572] text-xs font-black tracking-wide text-[#102a56]">
@@ -228,10 +229,10 @@ export default async function StudentAccountContent({
         </div>
       </aside>
 
-      <div className="lg:pl-64">
+      <div className="min-[1200px]:pl-64">
         <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-[#dce3ec] bg-white/95 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <details className="relative lg:hidden">
+            <details className="relative min-[1200px]:hidden">
               <summary className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-md border border-[#e2dccf] bg-white text-[#102a56] [&::-webkit-details-marker]:hidden">
                 <span className="sr-only">Open student dashboard navigation</span>
                 <svg
@@ -248,7 +249,7 @@ export default async function StudentAccountContent({
               </summary>
               <nav
                 aria-label="Student dashboard sections"
-                className="absolute left-0 top-full z-50 mt-2 w-64 rounded-lg border border-[#e2dccf] bg-white p-2 shadow-lg"
+                className="navigation-popover absolute left-0 top-full z-50 mt-2 w-[min(18rem,calc(100vw-2rem))] rounded-lg border border-[#e2dccf] bg-white p-2 shadow-lg"
               >
                 {accountSections.map(({ href, label, id }) => (
                   <Link
@@ -289,12 +290,12 @@ export default async function StudentAccountContent({
           </div>
           <Link
             href="/explore"
-            className="inline-flex min-h-10 shrink-0 items-center rounded-md bg-[#102a56] px-4 text-sm font-semibold text-white transition hover:bg-[#1a3a70] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8622c]"
+            className="inline-flex min-h-11 shrink-0 items-center rounded-md bg-[var(--dark-blue)] px-3 sm:px-4 text-sm font-semibold text-white transition hover:bg-[#1a3a70] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8622c]"
           >
             Explore homes
           </Link>
         </header>
-        <nav aria-label="Main student sections" className="grid grid-cols-2 border-b border-[var(--border)] bg-white px-2 min-[360px]:grid-cols-4 lg:hidden">
+        <nav aria-label="Main student sections" className="grid grid-cols-2 border-b border-[var(--border)] bg-white px-2 min-[360px]:grid-cols-4 min-[1200px]:hidden">
           {accountSections.slice(0, 4).map(({ href, label, id }) => (
             <Link
               key={id}
@@ -307,7 +308,7 @@ export default async function StudentAccountContent({
           ))}
         </nav>
 
-        <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
+        <main id="student-content" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 xl:px-10 xl:py-10">
           <div className="min-w-0">
       {section === "overview" ? (
         <StudentAccountOverview

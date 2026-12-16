@@ -122,9 +122,9 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
           Details review status is temporarily unavailable.
         </p>
       ) : null}
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.6fr)]">
+      <div className="grid items-start gap-4 min-[820px]:grid-cols-[minmax(0,1.6fr)_minmax(15rem,1fr)]">
         <section aria-labelledby="landlord-next-action" className="overflow-hidden rounded-xl border border-[var(--portal-line)] bg-white">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--portal-line)] bg-[var(--portal-navy)] px-5 py-4 text-white sm:px-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--portal-line)] bg-[var(--midnight)] px-5 py-4 text-white sm:px-6">
             <h2 id="landlord-next-action" className="font-serif text-2xl font-medium">Needs your attention</h2>
             {primary ? <span className="text-xs font-semibold text-[#f2c572]">{nextActions.length} {nextActions.length === 1 ? "property" : "properties"}</span> : null}
           </div>

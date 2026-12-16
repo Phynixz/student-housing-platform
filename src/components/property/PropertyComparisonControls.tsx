@@ -313,8 +313,8 @@ export function ComparePropertyButton({
         title={selected ? "In comparison" : "Compare"}
         className={[
           presentation === "icon"
-            ? "inline-flex size-10 items-center justify-center rounded-full border shadow-sm"
-            : "inline-flex min-h-10 items-center gap-2 rounded-md border px-3 py-2 text-sm font-semibold",
+            ? "inline-flex size-11 items-center justify-center rounded-full border shadow-sm"
+            : "inline-flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-sm font-semibold",
           buttonStyle,
           "transition disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8622c]",
         ].join(" ")}
@@ -350,16 +350,16 @@ export function PropertyComparisonTray() {
   }
 
   return (
-    <div className="fixed inset-x-3 bottom-3 z-[60] mx-auto flex max-w-xl items-center justify-between gap-4 border border-[#102a56] bg-[#102a56] px-4 py-3 text-white shadow-xl sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[min(34rem,calc(100vw-3rem))]">
-      <div className="flex min-w-0 items-center gap-3">
+    <div className="comparison-tray fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-[60] mx-auto flex max-w-xl items-center justify-between gap-2 rounded-lg border border-white/20 bg-[var(--midnight)] px-2.5 py-2 text-white shadow-lg sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[min(29rem,calc(100vw-3rem))] sm:gap-4 sm:px-4">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <ScaleIcon className="size-5 shrink-0 text-[#f2b36f]" />
-        <p className="truncate text-sm font-semibold">
+        <p className="text-sm font-semibold leading-snug">
           {comparison.properties.length} of {MAX_COMPARISON_PROPERTIES} homes selected
         </p>
       </div>
       <Link
         href="/compare"
-        className="inline-flex min-h-10 shrink-0 items-center justify-center bg-white px-4 text-sm font-bold text-[#102a56] transition hover:bg-[#f1e9dc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8622c]"
+        className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md bg-white px-2.5 sm:px-4 text-sm font-bold text-[#102a56] transition hover:bg-[#f1e9dc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8622c]"
       >
         Compare homes
       </Link>
@@ -436,14 +436,14 @@ export function ComparedProperties() {
       ) : null}
 
       <div tabIndex={0} role="region" aria-label="Residence comparison table" className="overflow-x-auto rounded-xl border border-[var(--border)] bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]">
-        <table className="w-full min-w-[720px] text-left text-sm">
+        <table className="w-full min-w-[26rem] text-left text-sm">
           <thead>
             <tr className="border-b border-[var(--border)] bg-[var(--cream)]">
-              <th scope="col" className="w-44 p-4 text-xs font-semibold text-[var(--muted)]">
+              <th scope="col" className="w-32 p-3 text-xs sm:w-40 sm:p-4 font-semibold text-[var(--muted)]">
                 Feature
               </th>
               {properties.map((property) => (
-                <th scope="col" key={property.id} className="min-w-56 p-4">
+                <th scope="col" key={property.id} className="min-w-40 p-3 sm:min-w-48 sm:p-4">
                   <div className="flex items-start justify-between gap-3">
                     <Link
                       href={`/properties/${property.slug}`}
@@ -455,7 +455,7 @@ export function ComparedProperties() {
                       type="button"
                       onClick={() => remove(property.id)}
                       aria-label={`Remove ${property.name} from comparison`}
-                      className="inline-flex size-8 shrink-0 items-center justify-center text-[var(--muted)] hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-[#e8622c]"
+                      className="inline-flex size-11 shrink-0 items-center justify-center text-[var(--muted)] hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-[#e8622c]"
                     >
                       <CloseIcon className="size-4" />
                     </button>

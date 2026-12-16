@@ -12,12 +12,12 @@ export default function StudentSiteFooter({
   const markClass =
     variant === "landing"
       ? "bg-white text-[#102a56]"
-      : "bg-[#e8622c] text-white";
+      : "bg-[#e8622c] text-[var(--midnight)]";
   const linkClass =
     "text-sm text-white/80 transition-colors hover:text-[#ffba96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 
   return (
-    <footer className="mt-12 border-t border-white/10 bg-[#102a56] text-[#f7f4ec]">
+    <footer className="mt-12 border-t border-white/10 bg-[var(--midnight)] text-[#f7f4ec]">
       <div className="mx-auto grid max-w-7xl grid-cols-2 gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1.3fr)_repeat(2,minmax(0,1fr))] lg:px-8">
         <div className="col-span-2 space-y-3 lg:col-span-1">
           <Link href="/" className="flex w-fit items-center gap-3">

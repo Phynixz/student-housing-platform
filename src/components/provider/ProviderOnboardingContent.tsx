@@ -63,7 +63,7 @@ export default async function ProviderOnboardingContent({
   }
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-20">
+    <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:px-6 md:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)] lg:gap-10 lg:px-8 lg:py-14">
       <div>
         <p className="text-sm font-bold uppercase tracking-wider text-[var(--emerald)]">
           Landlord setup

@@ -21,8 +21,8 @@ export default function AuthShell({
   secondaryLinkLabel,
 }: AuthShellProps) {
   return (
-    <div className="auth-shell mx-auto grid w-full max-w-6xl overflow-hidden rounded-lg border border-[var(--auth-line)] bg-white shadow-[0_24px_80px_-40px_rgba(16,42,86,0.24)] lg:min-h-[690px] lg:grid-cols-[1.4fr_1fr]">
-      <aside className="auth-story order-2 relative isolate flex min-h-64 flex-col justify-between overflow-hidden bg-[var(--auth-pine)] px-7 py-7 text-white sm:px-10 sm:py-9 lg:order-2 lg:min-h-full lg:px-12 lg:py-12">
+    <div className="auth-shell mx-auto grid w-full max-w-6xl overflow-hidden rounded-lg border border-[var(--auth-line)] bg-white shadow-[0_24px_80px_-40px_rgba(16,42,86,0.24)] md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:min-h-[620px]">
+      <aside className="auth-story order-2 relative isolate flex min-h-64 flex-col justify-between overflow-hidden bg-[var(--auth-pine)] min-w-0 px-5 py-6 text-white sm:px-8 sm:py-8 md:min-h-full lg:px-11 lg:py-11">
         <div
           aria-hidden="true"
           className="auth-story-grid absolute inset-0 -z-10 opacity-60"
@@ -37,7 +37,7 @@ export default function AuthShell({
         </div>
 
         <div className="relative mt-8 lg:mt-16">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--auth-citrus)]">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#ffaf86]">
             {eyebrow}
           </p>
           <h1 className="mt-4 max-w-md font-serif text-4xl font-medium leading-[1.08] tracking-tight sm:text-5xl">
@@ -92,12 +92,12 @@ export default function AuthShell({
           </div>
         </div>
 
-        <p className="mt-8 text-xs text-white/50">
+        <p className="mt-8 text-xs text-white/70">
           Browse available homes before you decide.
         </p>
       </aside>
 
-      <section className="order-1 flex flex-col justify-center px-6 py-9 sm:px-10 sm:py-12 lg:order-1 lg:px-14 lg:py-14">
+      <section className="order-1 flex min-w-0 flex-col justify-center px-5 py-7 sm:px-8 sm:py-9 lg:px-12 lg:py-12">
         <div className="ui-enter mx-auto w-full max-w-md">
           {children}
           <p className="mt-8 border-t border-[var(--auth-line)] pt-5 text-sm text-[var(--auth-muted)]">

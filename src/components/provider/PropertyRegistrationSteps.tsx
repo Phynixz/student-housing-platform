@@ -86,7 +86,7 @@ export default function PropertyRegistrationSteps({
       {fields}
       <div className="rounded-t-xl border-b border-[var(--portal-line)] bg-[var(--portal-paper)] px-4 py-4 sm:px-6">
         <p className="text-sm font-semibold text-[var(--portal-navy)]">Step {current + 1} of {stages.length}</p>
-        <ol aria-label="Registration progress" className="mt-3 grid grid-cols-3 gap-x-3 gap-y-2 sm:grid-cols-6">
+        <ol aria-label="Registration progress" className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 min-[360px]:grid-cols-3 sm:grid-cols-6">
           {stages.map((label, index) => (
             <li key={label} aria-current={index === current ? "step" : undefined} className={
               "border-t-2 pt-1.5 text-xs leading-4 " +
@@ -111,7 +111,7 @@ export default function PropertyRegistrationSteps({
           </section>
         ))}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--portal-line)] px-4 py-4 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--portal-line)] px-4 py-4 sm:px-6">
         {step > 0 ? <button type="button" disabled={pending} onClick={() => moveTo(step - 1)} className="min-h-11 rounded-lg border border-[var(--portal-line)] px-4 text-sm font-semibold text-[var(--portal-navy)]">Back</button> : <span />}
         {step === last ? <fieldset disabled={pending}>{actions}</fieldset> : (
           <button type="button" onClick={advance} className="min-h-11 rounded-lg bg-[var(--portal-navy)] px-4 text-sm font-semibold text-white hover:bg-[var(--portal-blue)]">

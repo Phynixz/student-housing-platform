@@ -53,7 +53,7 @@ export default function AdminRoomPayments({
             ],
             detail: (
               <div className="space-y-3">
-                <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
                   {[
                     ["Reference", payment.reference],
                     ["Attempt status", payment.payment_status.replaceAll("_", " ")],
@@ -62,7 +62,7 @@ export default function AdminRoomPayments({
                   ].map(([label, value]) => (
                     <div key={label} className="min-w-0">
                       <dt className="font-semibold">{label}</dt>
-                      <dd className="break-all text-[var(--muted)]">{value}</dd>
+                      <dd className="text-[var(--muted)] [overflow-wrap:anywhere]">{value}</dd>
                     </div>
                   ))}
                 </dl>

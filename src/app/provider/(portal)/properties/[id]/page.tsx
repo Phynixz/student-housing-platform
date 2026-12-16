@@ -497,7 +497,7 @@ async function PropertyDetailContent({
         ) : (
           <>
             <div className="hidden md:block">
-              <div className="portal-table-wrap">
+              <div className="portal-table-wrap" role="region" aria-label="Property room types" tabIndex={0}>
                 <table className="w-full min-w-[720px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-[var(--portal-line)] bg-[var(--portal-paper)] text-[0.6rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">

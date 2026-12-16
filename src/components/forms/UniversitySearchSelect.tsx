@@ -192,7 +192,7 @@ export default function UniversitySearchSelect({
           id={listId}
           role="listbox"
           aria-label="University search results"
-          className="absolute z-40 mt-2 max-h-72 w-full overflow-y-auto rounded-2xl border border-[var(--border)] bg-white p-2 shadow-xl shadow-black/10"
+          className="absolute z-40 mt-2 max-h-[min(18rem,36dvh)] w-full overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border)] bg-white p-2 shadow-xl shadow-black/10"
         >
           {matches.length > 0 ? (
             matches.map((university, index) => {

@@ -1,6 +1,6 @@
 .portal {
   --portal-navy: #102a56;
-  --portal-navy-deep: #0a1c3b;
+  --portal-navy-deep: var(--midnight);
   --portal-blue: #2f5f96;
   --portal-ink: #16233a;
   --portal-muted: #5c6a7d;
@@ -68,11 +68,8 @@
   background: rgb(16 42 86 / 20%);
 }
 
-.portal a:focus-visible,
-.portal button:focus-visible,
-.portal select:focus-visible,
-.portal summary:focus-visible {
-  outline: 2px solid var(--portal-orange);
+.portal :is(a, button, input, select, summary, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
 
@@ -85,8 +82,12 @@
 }
 
 .portal-table-wrap {
+  max-width: 100%;
   overflow-x: auto;
+  overscroll-behavior-inline: contain;
 }
+
+.portal .portal-table-wrap:focus-visible { outline-offset: -2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .portal-skeleton {

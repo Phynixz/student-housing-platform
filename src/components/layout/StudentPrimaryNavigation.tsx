@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 const links = [
   { href: "/explore", label: "Explore" },
@@ -16,25 +16,25 @@ export function StudentPrimaryNavigationFallback() {
     <div className="flex items-center">
       <nav
         aria-label="Primary navigation"
-        className="hidden items-center gap-7 text-sm font-medium text-[#102a56]/75 md:flex"
+        className="hidden items-center gap-5 text-sm font-medium text-[var(--dark-blue)] lg:flex xl:gap-7"
       >
         {links.map((link) => (
           <Link
             key={link.href}
             href={link.href}
-            className="border-b-2 border-transparent py-1 hover:border-[#102a56]/25 hover:text-[#102a56]"
+            className="flex min-h-11 items-center border-b-2 border-transparent hover:border-[#102a56]/25 hover:text-[#102a56]"
           >
             {link.label}
           </Link>
         ))}
       </nav>
-      <details className="relative md:hidden">
+      <details className="lg:hidden">
         <summary className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-md text-[#102a56] hover:bg-[#f1e9dc] [&::-webkit-details-marker]:hidden">
           Menu
         </summary>
         <nav
           aria-label="Mobile navigation"
-          className="absolute right-0 top-full z-[60] mt-2 w-56 border border-[#e2dccf] bg-[#f7f4ec] p-2 shadow-lg"
+          className="navigation-popover absolute inset-x-0 top-full z-[60] border-t border-[#e2dccf] bg-[#f7f4ec] p-2 shadow-lg"
         >
           {links.map((link) => (
             <Link
@@ -62,12 +62,18 @@ function isLinkActive(pathname: string, href: string) {
 export default function StudentPrimaryNavigation() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   return (
-    <div className="flex items-center">
+    <div className="flex items-center" onKeyDown={(event) => {
+      if (event.key === "Escape" && mobileOpen) {
+        setMobileOpen(false);
+        trigger.current?.focus();
+      }
+    }}>
       <nav
         aria-label="Primary navigation"
-        className="hidden items-center gap-7 text-sm font-medium text-[#102a56]/75 md:flex"
+        className="hidden items-center gap-5 text-sm font-medium text-[var(--dark-blue)] lg:flex xl:gap-7"
       >
         {links.map((link) => {
           const active = isLinkActive(pathname, link.href);
@@ -77,7 +83,7 @@ export default function StudentPrimaryNavigation() {
               key={link.href}
               href={link.href}
               aria-current={active ? "page" : undefined}
-              className={`border-b-2 py-1 transition-colors hover:text-[#102a56] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e8622c] ${
+              className={`flex min-h-11 items-center border-b-2 transition-colors hover:text-[#102a56] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e8622c] ${
                 active
                   ? "border-[#e8622c] text-[#102a56]"
                   : "border-transparent hover:border-[#102a56]/25"
@@ -90,12 +96,13 @@ export default function StudentPrimaryNavigation() {
       </nav>
 
       <button
+        ref={trigger}
         type="button"
         aria-expanded={mobileOpen}
         aria-controls="student-mobile-navigation"
         aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
         onClick={() => setMobileOpen((open) => !open)}
-        className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-[#102a56] hover:bg-[#f1e9dc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8622c] md:hidden"
+        className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-[#102a56] hover:bg-[#f1e9dc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8622c] lg:hidden"
       >
         <svg
           aria-hidden="true"
@@ -118,7 +125,7 @@ export default function StudentPrimaryNavigation() {
         id="student-mobile-navigation"
         aria-label="Mobile navigation"
         hidden={!mobileOpen}
-        className="absolute inset-x-0 top-full border-t border-[#e2dccf] bg-[#f7f4ec] px-4 py-3 shadow-lg md:hidden"
+        className="navigation-popover absolute inset-x-0 top-full border-t border-[#e2dccf] bg-[#f7f4ec] px-4 py-3 shadow-lg lg:hidden"
       >
         {links.map((link) => {
           const active = isLinkActive(pathname, link.href);

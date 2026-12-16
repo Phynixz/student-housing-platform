@@ -14,10 +14,10 @@ export default function PageHeader({
   actions,
 }: PageHeaderProps) {
   return (
-    <header className="flex flex-col gap-5 border-b border-[var(--portal-line)] pb-6 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
+    <header className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3 border-b border-[var(--portal-line)] pb-5">
+      <div className="min-w-0 flex-[1_1_22rem]">
         {eyebrow ? (
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--portal-orange)]">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--orange-ink)]">
             {eyebrow}
           </p>
         ) : null}
@@ -31,7 +31,7 @@ export default function PageHeader({
         ) : null}
       </div>
       {actions ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           {actions}
         </div>
       ) : null}

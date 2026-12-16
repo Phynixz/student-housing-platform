@@ -44,11 +44,11 @@ export default function PropertyGallery({
       ))}
       {visibleImages.map((image, index) => (
         <div key={image.id} className={`relative col-span-5 hidden aspect-[16/10] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--cream)] ${photoStyles[index].image}`}>
-          <Image src={image.url} alt={image.altText || `${propertyName} accommodation`} fill loading={index === 0 ? "eager" : undefined} sizes="(min-width: 1024px) 60vw, 100vw" className="object-cover" />
+          <Image src={image.url} alt={image.altText || `${propertyName} accommodation`} fill loading={index === 0 ? "eager" : undefined} sizes="(min-width: 820px) 60vw, 100vw" className="object-cover" />
         </div>
       ))}
       {visibleImages.length > 1 ? visibleImages.map((image, index) => (
-        <label key={image.id} htmlFor={`${groupId}-${index}`} className={`relative aspect-[4/3] cursor-pointer overflow-hidden rounded-xl border-2 border-transparent outline-offset-2 ${photoStyles[index].label}`}>
+        <label key={image.id} htmlFor={`${groupId}-${index}`} className={`relative min-h-11 aspect-[4/3] cursor-pointer overflow-hidden rounded-xl border-2 border-transparent outline-offset-2 ${photoStyles[index].label}`}>
           <Image src={image.url} alt="" fill sizes="(min-width: 1024px) 14vw, 25vw" className="object-cover" />
         </label>
       )) : null}
