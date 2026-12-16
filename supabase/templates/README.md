@@ -17,18 +17,22 @@ The HTML file in this repository does not automatically replace the hosted proje
 6. Save the template.
 7. Send a test signup to an address you control and check the rendered email on desktop and mobile.
 
-The template uses Supabase's `{{ .ConfirmationURL }}` variable. Keep this variable intact.
+Deploy the application callback before changing the hosted template. The template uses `{{ .RedirectTo }}` and `{{ .TokenHash }}`; keep both variables intact. It appends the signup token in the URL fragment so it is not included in the initial HTTP request. The app forwards it to Supabase's verification endpoint and removes it from browser history.
 
 ## Configure redirect URLs
 
 In **Authentication → URL Configuration**:
 
 - Set **Site URL** to the deployed app origin, for example `https://YOUR-DOMAIN` (do not include `/login`).
-- Add the deployed app origin and callback routes to **Redirect URLs**, for example `https://YOUR-DOMAIN/**`. Keep `http://localhost:3000/**` for local desktop development only.
+- Add the deployed app origin and callback routes to **Redirect URLs**, for example `https://YOUR-DOMAIN/**`. A root-only URL does not cover `/auth/confirm` or `/auth/recover`. Add authorized preview origins separately. Keep `http://localhost:3000/**` for local desktop development only.
 
 Do not use `localhost` as the production Site URL. A confirmation link opened on a phone cannot reach the developer's computer through `localhost`.
 
-The application constructs confirmation and recovery redirects using `NEXT_PUBLIC_SITE_URL`. For each deployed environment, set it to that deployment's HTTPS origin in the hosting provider's environment settings, such as `https://YOUR-DOMAIN` (not `https://YOUR-DOMAIN/login`). Production sign-up and password recovery fail with a configuration message rather than sending a localhost link if this value is missing or invalid.
+In **Authentication → Providers → Email**, enable **Confirm email**. The application refuses new registrations when it cannot verify that confirmation is enabled; it cannot change the hosted setting or repair accounts that were already confirmed.
+
+The application constructs confirmation and recovery redirects using `NEXT_PUBLIC_SITE_URL`. For each deployed environment, set it to that deployment's HTTPS origin in the hosting provider's environment settings, such as `https://YOUR-DOMAIN` (not `https://YOUR-DOMAIN/login`). Production sign-up and password recovery fail with a configuration message rather than sending a localhost link if this value is missing or invalid. Signup and resend no longer create PKCE challenges, so new links can be opened on another device. Existing implicit links and unexpired PKCE links remain supported; PKCE links still require their original browser and verifier. Requesting a new email may invalidate earlier links.
+
+The template relies on `RedirectTo` being the callback supplied by this app, including its `next` query parameter. Configure the exact deployment origin and allow `/auth/confirm` in Supabase before sending email. Verify the rendered link and a fresh signup in a separate test environment. If the hosted template still uses `{{ .ConfirmationURL }}`, new verifier-free signups use the legacy implicit callback until the template is updated.
 
 The application reads the Supabase project settings using these exact variable names:
 

@@ -52,8 +52,9 @@ export default async function CheckEmailContent({
               <>
                 Open the message and select{" "}
                 <strong>Confirm email address</strong>. We&apos;ll verify your
-                address and take you to the next step in your Student Housing
-                account. Delivery can take a few minutes.
+                address and take you to the next step in your De Crown Cottage
+                account. You can open the link on another device. Delivery can
+                take a few minutes.
               </>
             )}
       </p>

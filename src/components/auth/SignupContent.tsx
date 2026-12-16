@@ -15,6 +15,10 @@ export default async function SignupContent({
 }: SignupContentProps) {
   const params = await searchParams;
   const nextPath = safeNextPath(params.next);
+  const isProviderJourney =
+    params.accountType === "provider" ||
+    (params.accountType !== "student" &&
+      /^\/(?:list-property|provider)(?:\/|\?|$)/.test(nextPath));
   const isStudentJourney =
     params.accountType === "student" ||
     (params.accountType !== "provider" &&
@@ -23,15 +27,25 @@ export default async function SignupContent({
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 lg:py-16">
       <AuthShell
-        eyebrow={isStudentJourney ? "Student account" : "Your housing journey"}
+        eyebrow={
+          isStudentJourney
+            ? "Student account"
+            : isProviderJourney
+              ? "Landlord account"
+              : "Your housing journey"
+        }
         title={
           isStudentJourney
             ? "Continue with your room selection."
-            : "Start with the right role."
+            : isProviderJourney
+              ? "Continue with your property submission."
+              : "Start with the right role."
         }
         description={
           isStudentJourney
             ? "Create your student account to return to the exact residence and room you selected."
+            : isProviderJourney
+              ? "Create your landlord account to submit a property for De Crown Agency review."
             : "Choose Tenant to find and track a place, or Landlord to manage student accommodation. Your workspace will match your choice."
         }
         secondaryText="Already have an account?"
@@ -40,7 +54,7 @@ export default async function SignupContent({
       >
         <SignupForm
           initialAccountType={
-            params.accountType === "provider"
+            isProviderJourney
               ? "provider"
               : isStudentJourney
                 ? "student"
@@ -48,7 +62,9 @@ export default async function SignupContent({
           }
           nextPath={nextPath}
           error={params.error}
-          startAtDetails={Boolean(params.error) || isStudentJourney}
+          startAtDetails={
+            Boolean(params.error) || isStudentJourney || isProviderJourney
+          }
         />
       </AuthShell>
     </div>

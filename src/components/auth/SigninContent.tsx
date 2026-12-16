@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { login, resendConfirmation } from "@/app/login/actions";
 import AuthShell from "@/components/auth/AuthShell";
 import PasswordField from "@/components/auth/PasswordField";
 import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
-import { safeNextPath } from "@/lib/supabase/auth-shared";
+import { getCurrentAccount } from "@/lib/data/account";
+import { loginDestination, safeLoginNextPath } from "@/lib/supabase/auth-shared";
 
 interface SigninContentProps {
   searchParams: Promise<{
@@ -18,26 +20,45 @@ export default async function SigninContent({
   searchParams,
 }: SigninContentProps) {
   const params = await searchParams;
-  const nextPath = safeNextPath(params.next);
+  const nextPath = safeLoginNextPath(params.next);
+  if (!params.error) {
+    const { user, profile } = await getCurrentAccount();
+    if (user) {
+      const accountType = user.user_metadata?.account_type === "provider" ? "provider" : "student";
+      redirect(loginDestination(nextPath, profile?.role ?? null, accountType));
+    }
+  }
   const isStudentJourney = /^\/(?:book|account|properties)(?:\/|\?|$)/.test(
+    nextPath,
+  );
+  const isProviderJourney = /^\/(?:list-property|provider)(?:\/|\?|$)/.test(
     nextPath,
   );
   const signupParams = new URLSearchParams({ next: nextPath });
   if (isStudentJourney) signupParams.set("accountType", "student");
+  if (isProviderJourney) signupParams.set("accountType", "provider");
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 lg:py-16">
       <AuthShell
-        eyebrow="Welcome back"
-        title="Pick up where your search left off."
+        eyebrow={isProviderJourney ? "Landlord sign in" : "Welcome back"}
+        title={
+          isProviderJourney
+            ? "Continue to your landlord workspace."
+            : "Pick up where your search left off."
+        }
         description={
           isStudentJourney
             ? "Sign in to continue with your selected residence and exact physical room."
+            : isProviderJourney
+              ? "Sign in to continue to your landlord workspace and follow your property submissions."
             : "Sign in to revisit saved homes, manage inspection requests, or continue to your workspace."
         }
-        secondaryText={isStudentJourney ? "New to De Crown Cottage?" : "New to Student Housing?"}
+        secondaryText="New to De Crown Cottage?"
         secondaryHref={`/signup?${signupParams.toString()}`}
-        secondaryLinkLabel="Create an account"
+        secondaryLinkLabel={
+          isProviderJourney ? "Create a landlord account" : "Create an account"
+        }
       >
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--auth-green)]">
           Sign in
@@ -93,7 +114,7 @@ export default async function SigninContent({
 
           <div className="-mt-1 text-right">
             <Link
-              href="/auth/forgot-password"
+              href="/auth/recovery"
               className="text-sm font-semibold text-[var(--auth-green)] underline decoration-[var(--auth-citrus)] decoration-2 underline-offset-4 transition hover:text-[var(--auth-pine)]"
             >
               Forgot password?

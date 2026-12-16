@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { confirmationDestination } from "@/lib/supabase/auth-shared";
+
 type ConfirmationState = "working" | "error";
 
 export default function ConfirmEmailPage() {
@@ -18,10 +20,21 @@ export default function ConfirmEmailPage() {
         ? currentUrl.hash.slice(1)
         : currentUrl.hash;
       const params = new URLSearchParams(hash);
-      const errorDescription = params.get("error_description");
+      const code = currentUrl.searchParams.get("code");
+      const tokenHash = params.get("token_hash") ?? currentUrl.searchParams.get("token_hash");
+      const tokenType = params.get("token_hash") !== null
+        ? params.get("type")
+        : currentUrl.searchParams.get("type");
+      const errorDescription = params.get("error_description") ?? currentUrl.searchParams.get("error_description");
 
       // Remove tokens and auth error details from the visible URL/history as soon
       // as they have been read. URLSearchParams has already decoded the value.
+      currentUrl.searchParams.delete("code");
+      currentUrl.searchParams.delete("token_hash");
+      currentUrl.searchParams.delete("type");
+      currentUrl.searchParams.delete("error");
+      currentUrl.searchParams.delete("error_code");
+      currentUrl.searchParams.delete("error_description");
       window.history.replaceState(
         {},
         "",
@@ -41,10 +54,12 @@ export default function ConfirmEmailPage() {
       const expiresIn = Number(params.get("expires_in"));
 
       if (
-        !accessToken ||
-        !refreshToken ||
-        !Number.isFinite(expiresIn) ||
-        expiresIn <= 0
+        !tokenHash && !code && (
+          !accessToken ||
+          !refreshToken ||
+          !Number.isFinite(expiresIn) ||
+          expiresIn <= 0
+        )
       ) {
         setState("error");
         setMessage(
@@ -59,17 +74,19 @@ export default function ConfirmEmailPage() {
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            accessToken,
-            refreshToken,
-            expiresIn,
-          }),
+          body: JSON.stringify(tokenHash
+            ? { tokenHash, type: tokenType, flow: "confirmation" }
+            : code
+              ? { code, flow: "confirmation" }
+              : { accessToken, refreshToken, expiresIn, flow: "confirmation" }),
         });
 
         if (!response.ok) {
           setState("error");
           setMessage(
-            "We could not verify your email confirmation. The link may have expired, or your email address is not confirmed. Request a new link and try again.",
+            response.status === 503
+              ? "We could not finish confirmation right now. Try again, or sign in if your email is already confirmed."
+              : "We could not verify your email confirmation. The link may be invalid, expired or already used. Request a new link, or sign in if your email is already confirmed.",
           );
           return;
         }
@@ -78,19 +95,12 @@ export default function ConfirmEmailPage() {
           accountType?: "student" | "provider";
         } | null;
 
-        const requestedNext = currentUrl.searchParams.get("next");
-        const fallbackPath =
-          result?.accountType === "provider"
-            ? "/provider/onboarding?next=/list-property"
-            : "/account";
-        const nextPath =
-          requestedNext &&
-          requestedNext.startsWith("/") &&
-          !requestedNext.startsWith("//")
-            ? requestedNext
-            : fallbackPath;
-
-        window.location.replace(nextPath);
+        window.location.replace(
+          confirmationDestination(
+            result?.accountType === "provider" ? "provider" : "student",
+            currentUrl.searchParams.get("next"),
+          ),
+        );
       } catch {
         setState("error");
         setMessage(

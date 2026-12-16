@@ -19,8 +19,10 @@ import {
   updateCurrentUserPassword,
 } from "@/lib/supabase/auth-server";
 import {
-  type AccountType,
+  loginDestination,
+  safeLoginNextPath,
   safeNextPath,
+  signupDestination,
 } from "@/lib/supabase/auth-shared";
 
 function loginRedirectUrl(
@@ -77,84 +79,6 @@ function checkEmailRedirectUrl(
   return `/auth/check-email?${params.toString()}`;
 }
 
-function dashboardForRole(role: "student" | "provider" | "admin" | null) {
-  if (role === "admin") {
-    return "/admin/reviews";
-  }
-
-  if (role === "provider") {
-    return "/list-property";
-  }
-
-  return "/account";
-}
-
-function isProviderPath(path: string) {
-  return path === "/list-property" ||
-    path.startsWith("/list-property/") ||
-    path === "/provider" ||
-    path.startsWith("/provider/");
-}
-
-function signupDestination(
-  accountType: AccountType,
-  requestedPath: string,
-) {
-  if (accountType === "student") {
-    if (isProviderPath(requestedPath)) {
-      return "/account";
-    }
-
-    return requestedPath === "/explore" ? "/account" : requestedPath;
-  }
-
-  if (requestedPath.startsWith("/provider/onboarding")) {
-    return requestedPath;
-  }
-
-  if (isProviderPath(requestedPath)) {
-    return `/provider/onboarding?next=${encodeURIComponent(requestedPath)}`;
-  }
-
-  if (requestedPath === "/explore" || requestedPath === "/account") {
-    return "/provider/onboarding?next=/list-property";
-  }
-
-  return requestedPath;
-}
-
-function loginDestination(
-  nextPath: string,
-  role: "student" | "provider" | "admin" | null,
-  accountType: AccountType,
-) {
-  if (role === "admin") {
-    return nextPath === "/explore" || nextPath === "/account"
-      ? dashboardForRole(role)
-      : nextPath;
-  }
-
-  if (role === "provider") {
-    return nextPath === "/explore" || nextPath === "/account"
-      ? dashboardForRole(role)
-      : nextPath;
-  }
-
-  if (accountType === "provider") {
-    return signupDestination(accountType, nextPath);
-  }
-
-  if (isProviderPath(nextPath)) {
-    return "/account";
-  }
-
-  if (nextPath !== "/explore" && nextPath !== "/account") {
-    return nextPath;
-  }
-
-  return dashboardForRole(role);
-}
-
 async function requestOrigin(): Promise<string | null> {
   const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
 
@@ -167,8 +91,18 @@ async function requestOrigin(): Promise<string | null> {
       }
 
       // A production email link must point at a publicly reachable https origin.
-      if (process.env.NODE_ENV === "production" && siteUrl.protocol !== "https:") {
-        return null;
+      if (process.env.NODE_ENV === "production") {
+        const host = siteUrl.hostname.toLowerCase();
+        if (
+          siteUrl.protocol !== "https:" ||
+          host === "localhost" ||
+          host.endsWith(".localhost") ||
+          host.startsWith("127.") ||
+          host === "[::1]" ||
+          host === "0.0.0.0"
+        ) {
+          return null;
+        }
       }
 
       return siteUrl.origin;
@@ -177,8 +111,11 @@ async function requestOrigin(): Promise<string | null> {
     }
   }
 
-  // Fall back to the origin that served this request so preview deployments and
-  // other temporary hosts still send confirmation links to the right place.
+  if (process.env.NODE_ENV === "production") {
+    return null;
+  }
+
+  // Development can use the origin serving the request.
   const requestHeaders = await headers();
   const forwardedHost = requestHeaders
     .get("x-forwarded-host")
@@ -195,10 +132,6 @@ async function requestOrigin(): Promise<string | null> {
     host.startsWith("localhost") ||
     host.startsWith("127.0.0.1") ||
     host.startsWith("[::1]");
-
-  if (process.env.NODE_ENV === "production" && isLocalHost) {
-    return null;
-  }
 
   const forwardedProtocol = requestHeaders
     .get("x-forwarded-proto")
@@ -294,7 +227,7 @@ function friendlyAuthError(
 export async function login(formData: FormData) {
   const email = normalizeEmail(formData.get("email"));
   const password = String(formData.get("password") ?? "");
-  const nextPath = safeNextPath(formData.get("next"));
+  const nextPath = safeLoginNextPath(formData.get("next"));
   const emailError = submittedEmailError(email);
 
   if (emailError) {
@@ -405,11 +338,13 @@ export async function signup(formData: FormData) {
     );
   }
 
-  if (authSettings?.mailer_autoconfirm) {
+  if (authSettings?.mailer_autoconfirm !== false) {
     redirect(
       signupRedirectUrl(
         "error",
-        "Email verification is not enabled for this deployment, so new accounts cannot be created safely. The site administrator must enable Confirm email in Supabase.",
+        authSettings?.mailer_autoconfirm
+          ? "Email verification is not enabled for this deployment, so new accounts cannot be created safely. The site administrator must enable Confirm email in Supabase."
+          : "Email verification settings could not be checked. Try again later or contact the site administrator.",
         nextPath,
         accountType,
       ),
@@ -447,6 +382,8 @@ export async function signup(formData: FormData) {
       ),
     );
   }
+
+  await clearAuthSession();
 
   if (session || user?.email_confirmed_at) {
     redirect(

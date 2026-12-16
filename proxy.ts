@@ -68,6 +68,13 @@ function redirectToLogin(request: NextRequest) {
 }
 
 export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const requiresPublicSession = pathname === "/list-property" ||
+    pathname === "/account" || pathname.startsWith("/account/") ||
+    pathname === "/provider" || pathname.startsWith("/provider/");
+
+  if (!requiresPublicSession) return NextResponse.next();
+
   const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
 

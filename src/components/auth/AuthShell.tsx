@@ -21,18 +21,18 @@ export default function AuthShell({
   secondaryLinkLabel,
 }: AuthShellProps) {
   return (
-    <div className="auth-shell mx-auto grid w-full max-w-6xl overflow-hidden rounded-[2rem] border border-[var(--auth-line)] bg-white shadow-[0_24px_80px_-40px_rgba(20,54,49,0.28)] lg:min-h-[690px] lg:grid-cols-[0.92fr_1.08fr]">
-      <aside className="auth-story relative isolate flex min-h-64 flex-col justify-between overflow-hidden bg-[var(--auth-pine)] px-7 py-7 text-white sm:px-10 sm:py-9 lg:min-h-full lg:px-12 lg:py-12">
+    <div className="auth-shell mx-auto grid w-full max-w-6xl overflow-hidden rounded-lg border border-[var(--auth-line)] bg-white shadow-[0_24px_80px_-40px_rgba(16,42,86,0.24)] lg:min-h-[690px] lg:grid-cols-[1.4fr_1fr]">
+      <aside className="auth-story order-2 relative isolate flex min-h-64 flex-col justify-between overflow-hidden bg-[var(--auth-pine)] px-7 py-7 text-white sm:px-10 sm:py-9 lg:order-2 lg:min-h-full lg:px-12 lg:py-12">
         <div
           aria-hidden="true"
           className="auth-story-grid absolute inset-0 -z-10 opacity-60"
         />
         <div className="flex items-center gap-3">
           <span className="grid size-10 place-items-center rounded-xl border border-white/20 bg-white/10 text-xs font-black tracking-wide text-[var(--auth-citrus)]">
-            SH
+            DC
           </span>
-          <span className="text-sm font-bold tracking-wide">
-            Student Housing
+          <span className="font-serif text-sm font-semibold tracking-wide">
+            De Crown Cottage
           </span>
         </div>
 
@@ -97,7 +97,7 @@ export default function AuthShell({
         </p>
       </aside>
 
-      <section className="flex flex-col justify-center px-6 py-9 sm:px-10 sm:py-12 lg:px-14 lg:py-14">
+      <section className="order-1 flex flex-col justify-center px-6 py-9 sm:px-10 sm:py-12 lg:order-1 lg:px-14 lg:py-14">
         <div className="ui-enter mx-auto w-full max-w-md">
           {children}
           <p className="mt-8 border-t border-[var(--auth-line)] pt-5 text-sm text-[var(--auth-muted)]">

@@ -52,13 +52,67 @@ interface AuthTokens {
   expires_in: number;
 }
 
+const SIGNUP_VERIFIER_COOKIE = "student-housing-signup-verifier";
+
+export async function storeSignupVerifier(verifier: string) {
+  const cookieStore = await cookies();
+  cookieStore.set(SIGNUP_VERIFIER_COOKIE, verifier, cookieOptions(60 * 60 * 24));
+}
+
+export async function exchangeSignupCode(code: string) {
+  const cookieStore = await cookies();
+  const verifier = cookieStore.get(SIGNUP_VERIFIER_COOKIE)?.value;
+  if (!verifier) return { user: null, error: "Open this link in the browser where you registered." };
+
+  const response = await fetch(`${supabasePublicConfig.url}/auth/v1/token?grant_type=pkce`, {
+    method: "POST",
+    headers: { apikey: supabasePublicConfig.publishableKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ auth_code: code, code_verifier: verifier }),
+    cache: "no-store",
+  });
+  const result = await adoptConfirmationResponse(response);
+  if (result.user) cookieStore.set(SIGNUP_VERIFIER_COOKIE, "", cookieOptions(0));
+  return result;
+}
+
+export async function verifySignupTokenHash(tokenHash: string) {
+  const response = await fetch(`${supabasePublicConfig.url}/auth/v1/verify`, {
+    method: "POST",
+    headers: { apikey: supabasePublicConfig.publishableKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ type: "signup", token_hash: tokenHash }),
+    cache: "no-store",
+  });
+  return adoptConfirmationResponse(response);
+}
+
+async function adoptConfirmationResponse(response: Response) {
+  if (!response.ok) {
+    if (response.status === 429 || response.status >= 500) {
+      console.error("Supabase confirmation service failed.", { status: response.status });
+      throw new Error("Confirmation service is temporarily unavailable.");
+    }
+    return { user: null, error: "This confirmation link is invalid, expired or already used." };
+  }
+  const session: Partial<SupabaseAuthSession> = await response.json();
+  if (
+    typeof session.access_token !== "string" || !session.access_token ||
+    typeof session.refresh_token !== "string" || !session.refresh_token ||
+    typeof session.expires_in !== "number" || !Number.isFinite(session.expires_in) ||
+    session.expires_in <= 0 || session.expires_in > 60 * 60 * 24 * 7
+  ) {
+    console.error("Supabase returned an invalid confirmation session.");
+    return { user: null, error: "We could not verify the confirmation session." };
+  }
+  return adoptAuthTokens(session.access_token, session.refresh_token, session.expires_in);
+}
+
 async function storeAuthTokens(session: AuthTokens) {
   const cookieStore = await cookies();
 
   cookieStore.set(
     ACCESS_TOKEN_COOKIE,
     session.access_token,
-    cookieOptions(session.expires_in),
+    cookieOptions(Math.max(1, Math.floor(session.expires_in) - 30)),
   );
 
   cookieStore.set(
@@ -167,11 +221,13 @@ export async function getAuthSettings(): Promise<SupabaseAuthSettings | null> {
     });
 
     if (!response.ok) {
+      console.error("Could not read Supabase Auth settings.", { status: response.status });
       return null;
     }
 
     return (await response.json()) as SupabaseAuthSettings;
-  } catch {
+  } catch (error) {
+    console.error("Could not read Supabase Auth settings.", error);
     return null;
   }
 }
@@ -284,7 +340,11 @@ export async function resendSignupConfirmation(
   email: string,
   emailRedirectTo?: string,
 ) {
-  const response = await fetch(`${supabasePublicConfig.url}/auth/v1/resend`, {
+  const resendUrl = new URL(`${supabasePublicConfig.url}/auth/v1/resend`);
+  if (emailRedirectTo) {
+    resendUrl.searchParams.set("redirect_to", emailRedirectTo);
+  }
+  const response = await fetch(resendUrl, {
     method: "POST",
     headers: {
       apikey: supabasePublicConfig.publishableKey,
@@ -293,9 +353,6 @@ export async function resendSignupConfirmation(
     body: JSON.stringify({
       type: "signup",
       email,
-      ...(emailRedirectTo
-        ? { options: { emailRedirectTo } }
-        : {}),
     }),
     cache: "no-store",
   });

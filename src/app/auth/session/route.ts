@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
 
-import { adoptAuthTokens } from "@/lib/supabase/auth-server";
+import { getCurrentAccount } from "@/lib/data/account";
+import { adoptAuthTokens, clearAuthSession, exchangeSignupCode, verifySignupTokenHash } from "@/lib/supabase/auth-server";
 
 interface SessionRequestBody {
   accessToken?: unknown;
   refreshToken?: unknown;
   expiresIn?: unknown;
+  flow?: unknown;
+  code?: unknown;
+  tokenHash?: unknown;
+  type?: unknown;
 }
 
 export async function POST(request: Request) {
@@ -20,35 +25,72 @@ export async function POST(request: Request) {
     );
   }
 
-  const { accessToken, refreshToken, expiresIn } = payload;
-
-  if (
-    typeof accessToken !== "string" ||
-    typeof refreshToken !== "string" ||
-    typeof expiresIn !== "number" ||
-    !Number.isFinite(expiresIn) ||
-    expiresIn <= 0 ||
-    expiresIn > 60 * 60 * 24 * 7
-  ) {
-    return NextResponse.json(
-      { error: "Invalid confirmation session." },
-      { status: 400 },
-    );
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return NextResponse.json({ error: "Invalid confirmation payload." }, { status: 400 });
   }
 
-  const { user, error } = await adoptAuthTokens(
-    accessToken,
-    refreshToken,
-    Math.floor(expiresIn),
-  );
+  const { accessToken, refreshToken, expiresIn } = payload;
+
+  let result: Awaited<ReturnType<typeof adoptAuthTokens>>;
+  try {
+    if (payload.flow === "confirmation" && payload.tokenHash !== undefined) {
+      if (typeof payload.tokenHash !== "string" || payload.tokenHash.length === 0 || payload.tokenHash.length > 2048 || payload.type !== "signup") {
+        return NextResponse.json({ error: "Invalid confirmation token." }, { status: 400 });
+      }
+      result = await verifySignupTokenHash(payload.tokenHash);
+    } else if (payload.flow === "confirmation" && typeof payload.code === "string" && payload.code.length > 0 && payload.code.length <= 2048) {
+      result = await exchangeSignupCode(payload.code);
+    } else {
+      if (
+        typeof accessToken !== "string" ||
+        typeof refreshToken !== "string" ||
+        typeof expiresIn !== "number" ||
+        !Number.isFinite(expiresIn) ||
+        expiresIn <= 0 ||
+        expiresIn > 60 * 60 * 24 * 7
+      ) {
+        return NextResponse.json({ error: "Invalid confirmation session." }, { status: 400 });
+      }
+      result = await adoptAuthTokens(accessToken, refreshToken, Math.floor(expiresIn));
+    }
+  } catch (error) {
+    console.error("Could not reach the confirmation service.", error);
+    return NextResponse.json({ error: "Confirmation is temporarily unavailable." }, { status: 503 });
+  }
+  const { user, error } = result;
 
   if (error || !user) {
     return NextResponse.json({ error: error ?? "Unauthorized" }, { status: 401 });
   }
 
+  if (payload.flow !== "confirmation") {
+    return NextResponse.json({
+      ok: true,
+      accountType: user.user_metadata?.account_type === "provider" ? "provider" : "student",
+    });
+  }
+
+  let account: Awaited<ReturnType<typeof getCurrentAccount>>;
+  try {
+    account = await getCurrentAccount();
+  } catch (accountError) {
+    console.error("Could not load the confirmed account.", accountError);
+    await clearAuthSession();
+    return NextResponse.json({ error: "Could not load your account." }, { status: 503 });
+  }
+
+  if (account.user?.id !== user.id || account.profile?.id !== user.id) {
+    console.error("Confirmed account profile is unavailable.");
+    await clearAuthSession();
+    return NextResponse.json({ error: "Could not load your account." }, { status: 503 });
+  }
+
   return NextResponse.json({
     ok: true,
     accountType:
-      user.user_metadata?.account_type === "provider" ? "provider" : "student",
+      account.profile.role === "provider" ||
+      user.user_metadata?.account_type === "provider"
+        ? "provider"
+        : "student",
   });
 }

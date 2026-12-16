@@ -30,14 +30,14 @@
                 <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;">
                   <tr>
                     <td align="center" bgcolor="#153e35" style="border-radius:9px;">
-                      <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 22px;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;border-radius:9px;">Confirm email address</a>
+                      <a href="{{ .RedirectTo }}#token_hash={{ .TokenHash }}&amp;type=signup" style="display:inline-block;padding:14px 22px;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;border-radius:9px;">Confirm email address</a>
                     </td>
                   </tr>
                 </table>
 
                 <p style="margin:0 0 12px;color:#52645e;font-size:13px;line-height:1.7;">
                   If the button does not open, use this link:
-                  <a href="{{ .ConfirmationURL }}" style="color:#1f6b57;word-break:break-all;">Confirm your email</a>
+                  <a href="{{ .RedirectTo }}#token_hash={{ .TokenHash }}&amp;type=signup" style="color:#1f6b57;word-break:break-all;">Confirm your email</a>
                 </p>
 
                 <p style="margin:0;color:#52645e;font-size:13px;line-height:1.7;">
