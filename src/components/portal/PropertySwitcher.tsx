@@ -39,7 +39,7 @@ export default function PropertySwitcher({
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
       <label htmlFor={selectId} className="sr-only">
         Filter by property
       </label>
@@ -57,7 +57,7 @@ export default function PropertySwitcher({
             );
           });
         }}
-        className="portal-select w-full min-w-[13rem] rounded-xl border border-[var(--portal-line)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--portal-ink)] transition disabled:opacity-60 sm:w-auto"
+        className="portal-select min-h-11 w-full min-w-0 rounded-lg border border-[var(--portal-line)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--portal-ink)] transition disabled:opacity-60 sm:w-auto sm:min-w-[13rem]"
       >
         <option value="">All properties ({properties.length})</option>
         {properties.map((property) => (

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 
 import { createLandlordProfile } from "@/app/provider/onboarding/actions";
 import { getCurrentProvider } from "@/lib/data/providers";
-import { safeNextPath } from "@/lib/supabase/auth-shared";
+import { canStartProviderOnboarding, safeNextPath } from "@/lib/supabase/auth-shared";
 
 interface ProviderOnboardingContentProps {
   searchParams: Promise<{
@@ -15,7 +15,7 @@ interface ProviderOnboardingContentProps {
 export default async function ProviderOnboardingContent({
   searchParams,
 }: ProviderOnboardingContentProps) {
-  const [{ user, provider }, params] = await Promise.all([
+  const [{ user, profile, provider }, params] = await Promise.all([
     getCurrentProvider(),
     searchParams,
   ]);
@@ -27,7 +27,15 @@ export default async function ProviderOnboardingContent({
     redirect(`/login?next=${encodeURIComponent(`/provider/onboarding?next=${nextPath}`)}`);
   }
 
+  if (!canStartProviderOnboarding(user, profile?.role)) {
+    redirect("/list-property");
+  }
+
   if (provider) {
+    if (!["landlord", "property_manager"].includes(provider.provider_type)) {
+      redirect("/");
+    }
+
     return (
       <div className="mx-auto max-w-3xl px-5 py-14 lg:px-8 lg:py-20">
         <div className="rounded-3xl border border-[var(--border)] bg-white p-8">

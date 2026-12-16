@@ -5,10 +5,7 @@ import { Suspense } from "react";
 
 import ActivityFeed from "@/components/portal/ActivityFeed";
 import DataWarning from "@/components/portal/DataWarning";
-import EmptyState from "@/components/portal/EmptyState";
-import PageHeader from "@/components/portal/PageHeader";
 import PortalLoading from "@/components/portal/PortalLoading";
-import ReadOnlyNotice from "@/components/portal/ReadOnlyNotice";
 import PropertySwitcher from "@/components/portal/PropertySwitcher";
 import StatusPill from "@/components/portal/StatusPill";
 import { requireLandlord } from "@/lib/data/landlord-auth";
@@ -20,27 +17,14 @@ import {
   scopeLandlordWorkspace,
   toPropertyOptions,
 } from "@/lib/data/landlord-portal";
-import {
-  getLatestPropertyDetailsStatuses,
-  type PropertyDetailsStatus,
-} from "@/lib/data/property-details";
+import { getLatestPropertyDetailsStatuses } from "@/lib/data/property-details";
 import { formatCurrency, formatNumber } from "@/lib/format";
-import { publicationStatusMeta } from "@/lib/portal-status";
+import { isPubliclyLive, publicationStatusMeta } from "@/lib/portal-status";
 import { propertyImagePublicUrl } from "@/lib/property-images";
+import { detailsReviewMeta, getPropertyNextAction } from "@/lib/provider/listing-progress";
 
 export const metadata: Metadata = {
   title: "Dashboard",
-};
-
-const reviewStatusMeta: Record<
-  PropertyDetailsStatus,
-  { label: string; tone: "neutral" | "positive" | "warning" | "danger" | "info" }
-> = {
-  draft: { label: "Draft", tone: "neutral" },
-  pending_review: { label: "Pending review", tone: "info" },
-  changes_requested: { label: "Changes requested", tone: "warning" },
-  approved: { label: "Details approved", tone: "positive" },
-  rejected: { label: "Details rejected", tone: "danger" },
 };
 
 interface DashboardPageProps {
@@ -50,7 +34,7 @@ interface DashboardPageProps {
 }
 
 async function DashboardContent({ searchParams }: DashboardPageProps) {
-  const [{ user, profile, provider }, query] = await Promise.all([
+  const [{ provider }, query] = await Promise.all([
     requireLandlord(),
     searchParams,
   ]);
@@ -77,11 +61,26 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
     scoped.inspections,
   );
   const activity = buildActivityEvents(scoped).slice(0, 5);
-  const firstName = (
-    profile?.full_name?.trim() ||
-    user.email?.split("@")[0] ||
-    "there"
-  ).split(/\s+/)[0];
+  const nextActions = scoped.properties.flatMap((property) => {
+    const details = latestDetailsByProperty.get(property.id);
+    const action = getPropertyNextAction(
+      property,
+      detailStatusesResult.status === "available" ? details?.status ?? null : undefined,
+      details?.status === "approved" && Boolean(details.photo_paths?.length) && !details.photos_published_at,
+    );
+    return action ? [{ property, action }] : [];
+  }).sort((a, b) => a.action.priority - b.action.priority);
+  const primary = nextActions[0];
+  const paymentsAvailable = !workspace.warnings.includes("payments");
+  const inspectionsAvailable = !workspace.warnings.includes("inspections");
+  const publishedCount = scoped.properties.filter((property) => isPubliclyLive(property) && property.room_types.length > 0).length;
+  const listingReviewCount = scoped.properties.filter((property) => property.publication_status === "pending_review").length;
+  const detailsReviewCount = [...latestDetailsByProperty.values()].filter(({ status }) => status === "pending_review").length;
+  const statusRows = [
+    { label: "Public listings", value: publishedCount },
+    { label: "Listings under review", value: listingReviewCount },
+    { label: "Details under review", value: detailStatusesResult.status === "available" ? detailsReviewCount : null },
+  ];
 
   const activityHref = scopedId
     ? `/provider/activity?property=${encodeURIComponent(scopedId)}`
@@ -92,64 +91,88 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
 
   return (
     <div className="space-y-8">
-      <PageHeader
-        eyebrow="Dashboard"
-        title={`Welcome back, ${firstName}`}
-        description={
-          scopedProperty
-            ? `Monitoring ${scopedProperty.name}. Switch back to all properties to see the full portfolio.`
-            : "A read-only view of the properties De Crown Agency manages for you."
-        }
-        actions={
-          <PropertySwitcher
-            properties={toPropertyOptions(workspace.properties)}
-            selectedId={scopedId}
-            basePath="/provider"
-          />
-        }
-      />
+      <header className="rounded-xl border border-[#cbd8e8] bg-[#eaf1f8] p-5 sm:p-7">
+        <p className="font-mono text-xs font-semibold uppercase tracking-[0.15em] text-[var(--portal-blue)]">
+          {provider.display_name?.trim() || "Landlord portal"}
+        </p>
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="break-words font-serif text-4xl font-medium tracking-tight text-[var(--portal-navy)] sm:text-5xl">Listing workspace</h1>
+            <p className="mt-2 text-sm leading-6 text-[var(--portal-muted)]">
+              {scopedProperty ? `Showing agency reviews and records for ${scopedProperty.name}.` : "Prepare listings, respond to agency feedback and monitor your properties."}
+            </p>
+          </div>
+          {workspace.properties.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {workspace.properties.length > 1 ? (
+                <PropertySwitcher properties={toPropertyOptions(workspace.properties)} selectedId={scopedId} basePath="/provider" />
+              ) : null}
+              <Link href="/provider/properties/new" className="inline-flex min-h-11 items-center rounded-lg bg-[var(--portal-navy)] px-4 text-sm font-bold text-white hover:bg-[var(--portal-blue)]">Register a hostel</Link>
+            </div>
+          ) : null}
+        </div>
+      </header>
 
-      <ReadOnlyNotice />
       <DataWarning warnings={workspace.warnings} />
       {detailStatusesResult.status === "unavailable" ? (
         <p
           role="status"
           className="border-l-4 border-[var(--portal-amber)] bg-[var(--portal-amber-soft)] px-4 py-3 text-sm leading-6 text-[var(--portal-amber)]"
         >
-          Agency review status is unavailable until property-detail submissions
-          are configured. Your existing property data has not changed.
+          Details review status is temporarily unavailable.
         </p>
       ) : null}
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.6fr)]">
+        <section aria-labelledby="landlord-next-action" className="overflow-hidden rounded-xl border border-[var(--portal-line)] bg-white">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--portal-line)] bg-[var(--portal-navy)] px-5 py-4 text-white sm:px-6">
+            <h2 id="landlord-next-action" className="font-serif text-2xl font-medium">Needs your attention</h2>
+            {primary ? <span className="text-xs font-semibold text-[#f2c572]">{nextActions.length} {nextActions.length === 1 ? "property" : "properties"}</span> : null}
+          </div>
+          {primary ? (
+            <ul className="divide-y divide-[var(--portal-line)] px-5 sm:px-6">
+              {nextActions.slice(0, 5).map(({ property, action }) => (
+                <li key={property.id}>
+                  <Link href={action.href} className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 text-sm text-[var(--portal-navy)] hover:underline">
+                    <span className="min-w-0">
+                      <strong className="block break-words">{property.name}</strong>
+                      <span className="mt-1 block leading-5 text-[var(--portal-muted)]">{action.label}</span>
+                    </span>
+                    <span aria-hidden="true" className="grid size-8 place-items-center rounded-md bg-[var(--portal-blue-soft)] font-bold">→</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="px-5 py-6 sm:px-6">
+              <h3 className="font-serif text-xl text-[var(--portal-navy)]">{metrics.propertyCount ? "No open listing tasks" : "Register your first hostel"}</h3>
+              <p className="mt-2 text-sm leading-6 text-[var(--portal-muted)]">{metrics.propertyCount ? "Check agency activity for updates on submitted listings." : "Save the hostel information, propose rent and add photos before sending your listing to De Crown Agency."}</p>
+              <Link href={metrics.propertyCount ? activityHref : "/provider/properties/new"} className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-[var(--portal-navy)] px-4 text-sm font-semibold text-white">
+                {metrics.propertyCount ? "View agency activity" : "Register a hostel"}
+              </Link>
+            </div>
+          )}
+        </section>
+        {metrics.propertyCount > 0 ? (
+          <section aria-labelledby="listing-status-summary" className="rounded-xl border border-[var(--portal-line)] bg-white px-5 py-4 sm:px-6">
+            <h2 id="listing-status-summary" className="font-serif text-2xl text-[var(--portal-navy)]">Listing status</h2>
+            <dl className="mt-2 divide-y divide-[var(--portal-line)]">
+              {statusRows.map(({ label, value }) => (
+                <div key={label} className="flex items-center justify-between gap-3 py-3">
+                  <dt className="text-sm text-[var(--portal-muted)]">{label}</dt>
+                  <dd className="font-mono text-sm font-bold text-[var(--portal-navy)]">{value === null ? "Unavailable" : formatNumber(value)}</dd>
+                </div>
+              ))}
+            </dl>
+            <Link href={propertiesHref} className="inline-flex min-h-10 items-center text-sm font-semibold text-[var(--portal-navy)] underline decoration-[var(--portal-orange)] underline-offset-4">{scopedId ? "Open property" : "Open property directory"}</Link>
+          </section>
+        ) : null}
+      </div>
       {metrics.propertyCount > 0 ? (
-        <ReadOnlyNotice>
-          Occupancy and availability figures are based on legacy room-type
-          aggregates, not agency-verified physical-room records.
-        </ReadOnlyNotice>
-      ) : null}
-
-      {metrics.propertyCount === 0 ? (
-        <EmptyState
-          title="Your portfolio is empty"
-          description="Register your hostel for De Crown Agency review. The agency manages room inventory, availability and operations."
-          action={
-            <Link
-              href="/provider/properties/new"
-              className="inline-flex rounded-xl bg-[var(--portal-navy)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--portal-blue)]"
-            >
-              Register a hostel
-            </Link>
-          }
-          footnote="Landlords can monitor their own properties. Room registration, pricing approval, allocation, payments and maintenance operations stay with De Crown Agency."
-        />
-      ) : (
         <>
-          <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1.5fr)_minmax(260px,0.7fr)]">
-            <section aria-labelledby="portfolio-title">
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.6fr)]">
+            <section aria-labelledby="portfolio-title" className="rounded-xl border border-[var(--portal-line)] bg-white p-5 sm:p-6">
               <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--portal-line)] pb-3">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--portal-orange)]">
-                    Your properties
-                  </p>
                   <h2
                     id="portfolio-title"
                     className="mt-1 font-serif text-2xl font-semibold text-[var(--portal-navy)]"
@@ -212,12 +235,14 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
                             <StatusPill
                               label={
                                 detailsReview
-                                  ? reviewStatusMeta[detailsReview.status].label
-                                  : "Details not submitted"
+                                  ? detailsReviewMeta[detailsReview.status].label
+                                  : detailStatusesResult.status === "available"
+                                    ? "Details not submitted"
+                                    : "Details status unavailable"
                               }
                               tone={
                                 detailsReview
-                                  ? reviewStatusMeta[detailsReview.status].tone
+                                  ? detailsReviewMeta[detailsReview.status].tone
                                   : "neutral"
                               }
                             />
@@ -233,7 +258,7 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
                           ) : null}
                         </span>
                         <span className="hidden text-sm font-semibold text-[var(--portal-navy)] sm:block">
-                          Open dossier
+                          Open property
                         </span>
                       </Link>
                     </li>
@@ -251,12 +276,9 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
               ) : null}
             </section>
 
-            <aside className="space-y-8">
-              <section aria-labelledby="activity-title">
+            <aside className="space-y-5">
+              <section aria-labelledby="activity-title" className="rounded-xl border border-[var(--portal-line)] bg-white p-5">
                 <div className="border-b border-[var(--portal-line)] pb-3">
-                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--portal-orange)]">
-                    Latest updates
-                  </p>
                   <h2
                     id="activity-title"
                     className="mt-1 font-serif text-xl font-semibold text-[var(--portal-navy)]"
@@ -278,16 +300,13 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
                 </div>
               </section>
 
-              <section aria-labelledby="accounting-title">
+              <section aria-labelledby="accounting-title" className="rounded-xl border border-[var(--portal-line)] bg-white p-5">
                 <div className="border-b border-[var(--portal-line)] pb-3">
-                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--portal-orange)]">
-                    Platform records
-                  </p>
                   <h2
                     id="accounting-title"
                     className="mt-1 font-serif text-xl font-semibold text-[var(--portal-navy)]"
                   >
-                    Payment summary
+                    Payments and inspections
                   </h2>
                 </div>
                 <dl className="divide-y divide-[var(--portal-line)] text-sm">
@@ -296,10 +315,12 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
                       Verified payments
                     </dt>
                     <dd className="portal-tabular text-right font-semibold text-[var(--portal-ink)]">
-                      {formatCurrency(metrics.verifiedRevenue)}
-                      <span className="mt-0.5 block text-xs font-normal text-[var(--portal-muted)]">
-                        {formatNumber(metrics.verifiedPaymentCount)} recorded
-                      </span>
+                      {paymentsAvailable ? formatCurrency(metrics.verifiedRevenue) : "Unavailable"}
+                      {paymentsAvailable ? (
+                        <span className="mt-0.5 block text-xs font-normal text-[var(--portal-muted)]">
+                          {formatNumber(metrics.verifiedPaymentCount)} recorded
+                        </span>
+                      ) : null}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-3">
@@ -307,7 +328,7 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
                       Pending payments
                     </dt>
                     <dd className="portal-tabular text-right font-semibold text-[var(--portal-ink)]">
-                      {formatCurrency(metrics.pendingRevenue)}
+                      {paymentsAvailable ? formatCurrency(metrics.pendingRevenue) : "Unavailable"}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-3">
@@ -315,7 +336,7 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
                       Open inspections
                     </dt>
                     <dd className="portal-tabular font-semibold text-[var(--portal-ink)]">
-                      {formatNumber(metrics.openInspections)}
+                      {inspectionsAvailable ? formatNumber(metrics.openInspections) : "Unavailable"}
                     </dd>
                   </div>
                 </dl>
@@ -327,7 +348,7 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
             </aside>
           </div>
         </>
-      )}
+      ) : null}
     </div>
   );
 }

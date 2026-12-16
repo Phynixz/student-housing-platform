@@ -1,22 +1,29 @@
-import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
-import UniversitySearchSelect from "@/components/forms/UniversitySearchSelect";
-import ActionStateForm from "@/components/provider/ActionStateForm";
 import { createPropertyDraft } from "@/app/provider/properties/new/actions";
 import { updatePropertyDraft } from "@/app/provider/properties/edit-actions";
+import UniversitySearchSelect from "@/components/forms/UniversitySearchSelect";
+import ActionStateForm from "@/components/provider/ActionStateForm";
 import AmenitySelector from "@/components/provider/AmenitySelector";
+import PropertyRegistrationSteps from "@/components/provider/PropertyRegistrationSteps";
 import RequiredFeeFields from "@/components/provider/RequiredFeeFields";
+import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
 import type { Amenity } from "@/lib/data/amenities";
 import type { University } from "@/lib/data/universities";
+
+const fieldClass = "w-full rounded-lg border border-[var(--portal-line)] bg-white px-3 py-2.5 text-sm text-[var(--portal-ink)] focus:border-[var(--portal-navy)]";
+const labelClass = "mb-1.5 block text-sm font-semibold text-[var(--portal-ink)]";
+const submitClass = "min-h-11 rounded-lg bg-[var(--portal-navy)] px-4 text-sm font-semibold text-white hover:bg-[var(--portal-blue)]";
 
 export default function HostelRegistrationForm({
   universities,
   amenities,
   mode = "register",
   property,
+  roomCountAvailable = true,
 }: {
   universities: University[];
   amenities: Amenity[];
   mode?: "register" | "edit";
+  roomCountAvailable?: boolean;
   property?: {
     id: string;
     name: string;
@@ -26,169 +33,81 @@ export default function HostelRegistrationForm({
     distance_label: string | null;
   };
 }) {
-  const isEditing = mode === "edit";
+  const basics = (
+    <div className="grid gap-4">
+      <label>
+        <span className={labelClass}>Hostel name (required)</span>
+        <input name="name" defaultValue={property?.name} autoComplete="organization" required minLength={3} maxLength={120} className={fieldClass} />
+      </label>
+      <label>
+        <span className={labelClass}>Description (optional for the draft)</span>
+        <textarea name="description" defaultValue={property?.description} maxLength={4000} rows={4} className={fieldClass} />
+        <span className="mt-1 block text-xs text-[var(--portal-muted)]">The final listing needs a description of at least 20 characters.</span>
+      </label>
+    </div>
+  );
+
+  const location = (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <label>
+        <span className={labelClass}>University served (required)</span>
+        <UniversitySearchSelect universities={universities} name="universityId" valueMode="id"
+          value={property?.university_id} required inputClassName={fieldClass} />
+      </label>
+      <label>
+        <span className={labelClass}>Area or neighbourhood (required)</span>
+        <input name="area" defaultValue={property?.area} autoComplete="address-level2" required minLength={2} maxLength={160} className={fieldClass} />
+      </label>
+      <label className="sm:col-span-2">
+        <span className={labelClass}>Location note (optional)</span>
+        <input name="distanceLabel" defaultValue={property?.distance_label ?? ""} maxLength={160}
+          placeholder="For example, near the north campus gate" className={fieldClass} />
+      </label>
+    </div>
+  );
+
+  if (mode === "edit") {
+    return (
+      <ActionStateForm action={updatePropertyDraft} className="space-y-6">
+        <input type="hidden" name="propertyId" value={property?.id} />
+        {basics}
+        {location}
+        <ActionSubmitButton pendingText="Saving changes…" className={submitClass}>Save property information</ActionSubmitButton>
+      </ActionStateForm>
+    );
+  }
 
   return (
-    <ActionStateForm
-      action={isEditing ? updatePropertyDraft : createPropertyDraft}
-      className="space-y-8"
-    >
-      {property ? (
-        <input type="hidden" name="propertyId" value={property.id} />
-      ) : null}
-      <section className="border-b border-[var(--portal-line)] pb-8">
-        <h2 className="font-serif text-xl font-semibold text-[var(--portal-navy)]">
-          Property basics
-        </h2>
-        <p className="mt-1 text-sm leading-6 text-[var(--portal-muted)]">
-          Share the property information De Crown Agency needs to review your
-          submission. Do not enter room counts or availability; the agency
-          registers and manages physical rooms.
-        </p>
-
-        <div className="mt-6 grid gap-5 sm:grid-cols-2">
-          <label className="sm:col-span-2">
-            <span className="mb-1.5 block text-xs font-semibold text-[var(--portal-ink)]">
-              Hostel name
-            </span>
-            <input
-              required
-              minLength={3}
-              maxLength={120}
-              name="name"
-              defaultValue={property?.name}
-              autoComplete="organization"
-              className="w-full rounded-xl border border-[var(--portal-line)] bg-white px-3.5 py-3 text-sm text-[var(--portal-ink)] outline-none transition focus:border-[var(--portal-navy)] focus:ring-2 focus:ring-[var(--portal-blue-soft)]"
-            />
-          </label>
-
-          <label>
-            <span className="mb-1.5 block text-xs font-semibold text-[var(--portal-ink)]">
-              University served
-            </span>
-            <UniversitySearchSelect
-              universities={universities}
-              name="universityId"
-              valueMode="id"
-              value={property?.university_id}
-              required
-              inputClassName="w-full rounded-xl border border-[var(--portal-line)] bg-white px-3.5 py-3 text-sm text-[var(--portal-ink)] outline-none transition focus:border-[var(--portal-navy)] focus:ring-2 focus:ring-[var(--portal-blue-soft)]"
-            />
-          </label>
-
-          <label>
-            <span className="mb-1.5 block text-xs font-semibold text-[var(--portal-ink)]">
-              Area or neighbourhood
-            </span>
-            <input
-              required
-              minLength={2}
-              maxLength={160}
-              name="area"
-              defaultValue={property?.area}
-              autoComplete="address-level2"
-              className="w-full rounded-xl border border-[var(--portal-line)] bg-white px-3.5 py-3 text-sm text-[var(--portal-ink)] outline-none transition focus:border-[var(--portal-navy)] focus:ring-2 focus:ring-[var(--portal-blue-soft)]"
-            />
-          </label>
-
-          <label className="sm:col-span-2">
-            <span className="mb-1.5 block text-xs font-semibold text-[var(--portal-ink)]">
-              Property description
-              <span className="ml-1 font-normal text-[var(--portal-muted)]">
-                (optional)
-              </span>
-            </span>
-            <textarea
-              maxLength={4000}
-              name="description"
-              rows={5}
-              defaultValue={property?.description}
-              className="w-full resize-y rounded-xl border border-[var(--portal-line)] bg-white px-3.5 py-3 text-sm leading-6 text-[var(--portal-ink)] outline-none transition focus:border-[var(--portal-navy)] focus:ring-2 focus:ring-[var(--portal-blue-soft)]"
-            />
-          </label>
-
-          <label className="sm:col-span-2">
-            <span className="mb-1.5 block text-xs font-semibold text-[var(--portal-ink)]">
-              Distance or location note{" "}
-              <span className="ml-1 font-normal text-[var(--portal-muted)]">
-                (optional)
-              </span>
-            </span>
-            <input
-              maxLength={160}
-              name="distanceLabel"
-              defaultValue={property?.distance_label ?? ""}
-              placeholder="For example, near the north campus gate"
-              className="w-full rounded-xl border border-[var(--portal-line)] bg-white px-3.5 py-3 text-sm text-[var(--portal-ink)] outline-none transition focus:border-[var(--portal-navy)] focus:ring-2 focus:ring-[var(--portal-blue-soft)]"
-            />
-          </label>
-        </div>
-      </section>
-
-      {!isEditing ? (
-        <section className="border-b border-[var(--portal-line)] pb-8">
-        <h2 className="font-serif text-xl font-semibold text-[var(--portal-navy)]">
-          Room type proposal
-        </h2>
-        <p className="mt-1 text-sm leading-6 text-[var(--portal-muted)]">
-          Suggest a room type and annual rent for agency review. Do not enter
-          room counts or availability; the agency registers and manages physical
-          rooms.
-        </p>
-        <div className="mt-5 grid gap-5 sm:grid-cols-2">
-          <label>
-            <span className="mb-1.5 block text-xs font-semibold text-[var(--portal-ink)]">
-              Room type
-            </span>
-            <input
-              required
-              minLength={2}
-              maxLength={120}
-              name="roomTypeName"
-              placeholder="Self-contained room"
-              className="w-full rounded-xl border border-[var(--portal-line)] bg-white px-3.5 py-3 text-sm text-[var(--portal-ink)] outline-none focus:border-[var(--portal-navy)]"
-            />
-          </label>
-          <label>
-            <span className="mb-1.5 block text-xs font-semibold text-[var(--portal-ink)]">
-              Proposed annual rent (₦)
-            </span>
-            <input
-              required
-              type="number"
-              min="0.01"
-              step="0.01"
-              name="annualRent"
-              placeholder="250000"
-              className="w-full rounded-xl border border-[var(--portal-line)] bg-white px-3.5 py-3 text-sm text-[var(--portal-ink)] outline-none focus:border-[var(--portal-navy)]"
-            />
-          </label>
-        </div>
-        <div className="mt-6 border-t border-[var(--portal-line)] pt-5">
-          <RequiredFeeFields />
-        </div>
-        </section>
-      ) : null}
-
-      {!isEditing ? (
-        <section className="border-b border-[var(--portal-line)] pb-8">
-          <AmenitySelector amenities={amenities} />
-        </section>
-      ) : null}
-
-      <div className="flex flex-col gap-3 border-t border-[var(--portal-line)] pt-5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-xl text-xs leading-5 text-[var(--portal-muted)]">
-          {isEditing
-            ? "Property information can be edited only while this submission is a draft or has been returned. Agency approval is still required before publication."
-            : "Your details, room and fee proposals, and selected amenities are saved for De Crown Agency review. Nothing is published or activated until the agency approves it."}
-        </p>
-        <ActionSubmitButton
-          pendingText={isEditing ? "Saving changes…" : "Registering…"}
-          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--portal-navy)] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[var(--portal-blue)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-navy)]"
-        >
-          {isEditing ? "Save property information" : "Register hostel"}
-        </ActionSubmitButton>
-      </div>
-    </ActionStateForm>
+    <PropertyRegistrationSteps action={createPropertyDraft} steps={[
+      { title: "Start with your hostel", content: basics },
+      { title: "Where is it?", content: location },
+      { title: "What does it offer?", description: "Select the amenities available to students. You can leave this step blank.", content: <AmenitySelector amenities={amenities} /> },
+      {
+        title: "Report rooms and propose rent",
+        description: "Report your total number of rooms and propose a room type. De Crown Agency registers the individual rooms and manages availability.",
+        content: (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="sm:col-span-2">
+                <span className={labelClass}>Total physical rooms (required)</span>
+                <input name="reportedPhysicalRoomCount" type="number" min={1} max={2147483647} step={1} inputMode="numeric" required
+                  aria-describedby="room-count-help" className={fieldClass} />
+                <span id="room-count-help" className="mt-1 block text-xs text-[var(--portal-muted)]">Count actual rooms in the building. Each shared room counts once.</span>
+              </label>
+              <label>
+                <span className={labelClass}>Proposed room type (required)</span>
+                <input name="roomTypeName" required minLength={2} maxLength={120} placeholder="Self-contained room" className={fieldClass} />
+              </label>
+              <label>
+                <span className={labelClass}>Proposed annual rent in naira (required)</span>
+                <input name="annualRent" type="number" min={0.01} step={0.01} required className={fieldClass} />
+              </label>
+            </div>
+            <RequiredFeeFields />
+            <p className="text-sm text-[var(--portal-muted)]">Save your draft to add photos now or finish later from My Properties.</p>
+          </>
+        ),
+      },
+    ]} actions={<ActionSubmitButton pendingText="Saving draft…" disabled={!roomCountAvailable} className={submitClass}>Save draft and add photos</ActionSubmitButton>} />
   );
 }

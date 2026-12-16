@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 
 import {
@@ -33,6 +34,7 @@ export default function PropertyImageManager({
   publicationStatus,
   initialImages,
 }: PropertyImageManagerProps) {
+  const router = useRouter();
   const [images, setImages] = useState(
     [...initialImages].sort((a, b) => a.sort_order - b.sort_order),
   );
@@ -126,6 +128,7 @@ export default function PropertyImageManager({
           ? `${result.images.length} ${result.images.length === 1 ? "photo" : "photos"} uploaded. The first is now the cover.`
           : `${result.images.length} ${result.images.length === 1 ? "photo" : "photos"} uploaded.`,
       );
+      router.refresh();
     } catch (error) {
       setIsError(true);
       setMessage(
@@ -163,6 +166,7 @@ export default function PropertyImageManager({
       });
       setIsError(false);
       setMessage("Photo removed.");
+      router.refresh();
     } catch (error) {
       setIsError(true);
       setMessage(
@@ -208,6 +212,7 @@ export default function PropertyImageManager({
       });
       setIsError(false);
       setMessage("Cover photo updated.");
+      router.refresh();
     } catch (error) {
       setIsError(true);
       setMessage(
@@ -223,11 +228,8 @@ export default function PropertyImageManager({
   return (
     <div className="grid gap-8 lg:grid-cols-[0.85fr_1.15fr]">
       <section className="rounded-3xl border border-[var(--border)] bg-white p-6">
-        <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
-          Upload property photos
-        </p>
-        <h2 className="mt-3 text-2xl font-bold text-[var(--forest)]">
-          Show students what they are considering.
+        <h2 className="font-serif text-2xl font-semibold text-[var(--forest)]">
+          Add listing photos
         </h2>
         <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
           Use clear, recent photos of the room, bathroom, compound and important
@@ -321,11 +323,19 @@ export default function PropertyImageManager({
 
         <div className="mt-6 flex flex-wrap gap-3">
           <Link
-            href="/list-property"
+            href={`/provider/properties/${encodeURIComponent(propertyId)}`}
             className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-semibold text-[var(--forest)]"
           >
-            Back to workspace
+            Back to property
           </Link>
+          {canUpload && images.length > 0 ? (
+            <Link
+              href={`/provider/properties/${encodeURIComponent(propertyId)}#agency-review`}
+              className="rounded-xl bg-[var(--forest)] px-4 py-2.5 text-sm font-semibold text-white"
+            >
+              Continue to listing review
+            </Link>
+          ) : null}
           {publicationStatus === "published" ? (
             <Link
               href={`/properties/${propertySlug}`}

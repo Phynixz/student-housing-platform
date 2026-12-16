@@ -44,9 +44,8 @@ export default async function EditPropertyPage({
       </Link>
 
       <PageHeader
-        eyebrow="Property submission"
         title="Edit property information"
-        description="Update the property basics requested by De Crown Agency. Room counts, availability, pricing approval and operations remain agency-managed."
+        description="Update the hostel name, location and listing description."
       />
 
       <HostelRegistrationForm

@@ -49,7 +49,7 @@ async function ProviderSettingsContent({
         <p className="mt-4 max-w-2xl leading-7 text-[var(--muted)]">
           Keep the contact details students and the platform use to reach you up
           to date. Business verification and payout configuration are reviewed
-          by the Student Housing team.
+          by the De Crown Cottage team.
         </p>
       </div>
 
@@ -158,7 +158,7 @@ async function ProviderSettingsContent({
               {provider.verification_status}
             </dd>
             <dd className="mt-1 text-xs leading-5 text-[var(--muted)]">
-              Managed by the Student Housing review team.
+              Managed by the De Crown Cottage review team.
             </dd>
           </div>
 

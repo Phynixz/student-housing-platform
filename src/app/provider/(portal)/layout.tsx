@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { Suspense } from "react";
 
 import LandlordShell from "@/components/portal/LandlordShell";
+import PortalLoading from "@/components/portal/PortalLoading";
 import { requireLandlord } from "@/lib/data/landlord-auth";
 
 import "./portal.css";
@@ -14,7 +16,7 @@ export const metadata: Metadata = {
     "Monitor your property portfolio, verified revenue and the activity De Crown Agency performs on your behalf.",
 };
 
-export default async function LandlordPortalLayout({
+async function LandlordWorkspace({
   children,
 }: {
   children: ReactNode;
@@ -43,5 +45,13 @@ export default async function LandlordPortalLayout({
         {children}
       </LandlordShell>
     </div>
+  );
+}
+
+export default function LandlordPortalLayout({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<div className="portal px-5 py-8"><PortalLoading /></div>}>
+      <LandlordWorkspace>{children}</LandlordWorkspace>
+    </Suspense>
   );
 }

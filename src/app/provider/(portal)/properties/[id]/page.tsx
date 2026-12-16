@@ -15,6 +15,11 @@ import PortalLoading from "@/components/portal/PortalLoading";
 import ReadOnlyNotice from "@/components/portal/ReadOnlyNotice";
 import SectionCard from "@/components/portal/SectionCard";
 import StatusPill from "@/components/portal/StatusPill";
+import PropertySubmissionProgress from "@/components/provider/PropertySubmissionProgress";
+import {
+  listingReviewBlocker,
+  listingSubmissionBlocker,
+} from "@/lib/provider/listing-progress";
 import { submitPropertyForReview } from "@/app/provider/properties/actions";
 import { requireLandlord } from "@/lib/data/landlord-auth";
 import {
@@ -94,10 +99,23 @@ async function PropertyDetailContent({
   );
   const publication = publicationStatusMeta(property.publication_status);
   const verification = verificationStatusMeta(property.verification_status);
-  const live = isPubliclyLive(property);
+  const live = isPubliclyLive(property) && property.room_types.length > 0;
   const cover = property.property_images[0];
+  const canSubmit = ["draft", "rejected"].includes(property.publication_status);
+  const listingBlocker = listingReviewBlocker(property.description, property.property_images.length);
+  const photoPublicationPending = latestDetails?.status === "approved" &&
+    latestDetails.photo_paths.length > 0 && !latestDetails.photos_published_at;
+  const listingSubmissionStatusBlocker = listingSubmissionBlocker({
+    detailsAvailable: detailsResult.status === "available",
+    detailStatus:
+      detailsResult.status === "available"
+        ? latestDetails?.status ?? null
+        : undefined,
+    photoPublicationPending,
+  });
+  const propertyHref = `/provider/properties/${encodeURIComponent(property.id)}`;
   const rentLabel =
-    metrics.totalRooms === 0
+    metrics.roomTypeCount === 0
       ? "Not set"
       : metrics.rentFrom === metrics.rentTo
         ? `${formatCurrency(metrics.rentFrom)} / year`
@@ -111,6 +129,17 @@ async function PropertyDetailContent({
       value: property.universities?.name ?? "Not set",
     },
     { label: "Area", value: property.area },
+    {
+      label: "Landlord-reported physical rooms",
+      value:
+        detailsResult.status === "unavailable"
+          ? "Property details unavailable"
+          : !detailsResult.roomCountAvailable
+            ? "Unavailable until the room-count database update is configured"
+            : latestDetails?.reported_physical_room_count == null
+              ? "Not provided"
+              : `${latestDetails.reported_physical_room_count.toLocaleString("en-NG")} (for agency review)`,
+    },
     {
       label: "Distance",
       value: property.distance_label?.trim() || "Not set",
@@ -170,21 +199,9 @@ async function PropertyDetailContent({
         title={property.name}
         description={`${property.area} · ${
           property.room_types.length
-        } room ${property.room_types.length === 1 ? "type" : "types"} · Read-only operational record`}
+        } room ${property.room_types.length === 1 ? "type" : "types"}`}
         actions={
           <>
-            <Link
-              href={`/provider/properties/${encodeURIComponent(property.id)}/details`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--portal-line)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--portal-navy)] transition hover:bg-[var(--portal-paper)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-navy)]"
-            >
-              {latestDetails?.status === "pending_review"
-                ? "View submission status"
-                : latestDetails
-                  ? "Edit details & amenities"
-                  : "Add details & amenities"}
-            </Link>
-            <StatusPill label={publication.label} tone={publication.tone} />
-            <StatusPill label={verification.label} tone={verification.tone} />
             {live ? (
               <Link
                 href={`/properties/${property.slug}`}
@@ -229,56 +246,48 @@ async function PropertyDetailContent({
         </p>
       ) : null}
 
-      <ReadOnlyNotice>
-        Legacy room-type counts are informational and may not represent
-        agency-verified physical-room inventory. De Crown Agency controls room
-        registration, pricing approval, availability and allocation.
-      </ReadOnlyNotice>
+      <PropertySubmissionProgress
+        propertyId={property.id}
+        description={property.description}
+        detailStatus={
+          detailsResult.status === "available"
+            ? latestDetails?.status ?? null
+            : undefined
+        }
+        photoCount={property.property_images.length}
+        photoPublicationPending={photoPublicationPending}
+        publicationStatus={property.publication_status}
+        verificationStatus={property.verification_status}
+        roomTypeCount={property.room_types.length}
+        listingAction={canSubmit && !listingBlocker && !listingSubmissionStatusBlocker ? (
+          <ActionStateForm action={submitPropertyForReview}>
+            <input type="hidden" name="propertyId" value={property.id} />
+            <ActionSubmitButton pendingText="Sending listing…" className="min-h-10 rounded-lg bg-[var(--portal-navy)] px-4 text-sm font-semibold text-white hover:bg-[var(--portal-blue)]">
+              Submit listing for review
+            </ActionSubmitButton>
+          </ActionStateForm>
+        ) : null}
+      />
 
-      {["draft", "rejected"].includes(property.publication_status) ? (
-        <section className="border-l-4 border-[var(--portal-orange)] bg-white py-4 pl-5 pr-4">
-          <h2 className="font-serif text-xl font-semibold text-[var(--portal-navy)]">
-            Agency review
-          </h2>
-          <p className="mt-1 max-w-3xl text-sm leading-6 text-[var(--portal-muted)]">
-            Submit this hostel registration to De Crown Agency. It remains
-            unpublished until an authorized agency administrator approves it.
-            Property information submissions are reviewed separately.
-          </p>
-          {property.publication_status === "rejected" &&
-          propertyReviewFeedback?.notes ? (
-            <p className="mt-3 whitespace-pre-line text-sm leading-6 text-[var(--portal-ink)]">
-              <span className="font-semibold">Agency feedback: </span>
-              {propertyReviewFeedback.notes}
-            </p>
-          ) : null}
-          <div className="mt-4 flex flex-wrap gap-3">
-            <ActionStateForm action={submitPropertyForReview}>
-              <input type="hidden" name="propertyId" value={property.id} />
-              <ActionSubmitButton
-                pendingText="Submitting…"
-                className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[var(--portal-navy)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--portal-blue)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-navy)]"
-              >
-                Submit for agency review
-              </ActionSubmitButton>
-            </ActionStateForm>
-            <Link
-              href={`/provider/properties/${encodeURIComponent(property.id)}/edit`}
-              className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[var(--portal-line)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--portal-navy)] transition hover:bg-[var(--portal-paper)]"
-            >
-              Edit property information
-            </Link>
-            <Link
-              href={`/provider/properties/${property.id}/images`}
-              className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[var(--portal-line)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--portal-navy)] transition hover:bg-[var(--portal-paper)]"
-            >
-              Manage hostel photos
-            </Link>
-          </div>
+      {property.publication_status === "rejected" ? (
+        <section id="listing-feedback" className="scroll-mt-6 rounded-lg border border-[var(--portal-line)] bg-[var(--portal-amber-soft)] p-4 text-sm">
+          <h2 className="font-semibold text-[var(--portal-navy)]">Listing feedback</h2>
+          <p className="mt-1 whitespace-pre-line text-[var(--portal-ink)]">{propertyReviewFeedback?.notes?.trim() || "The listing was returned. Contact De Crown Agency for the review notes."}</p>
+          {listingBlocker ? <Link className="mt-2 inline-flex font-semibold underline" href={propertyHref + (listingBlocker === "description" ? "/edit" : latestDetails ? "/details#property-photos" : "/images")}>
+            {listingBlocker === "description" ? "Add the required description" : "Review the photo requirement"}
+          </Link> : null}
         </section>
       ) : null}
+      <nav aria-label="Manage this property" className="flex flex-wrap gap-2">
+        {[
+          { href: "#property-information", label: "Information" },
+          { href: propertyHref + "/details", label: "Details and photos" },
+          { href: "#property-rooms", label: "Rooms and rent" },
+          { href: "#property-activity", label: "Activity" },
+        ].map(({ href, label }) => <Link key={href} href={href} className="inline-flex min-h-10 items-center rounded-lg border border-[var(--portal-line)] bg-white px-3 text-sm font-semibold text-[var(--portal-navy)] hover:bg-[var(--portal-paper)]">{label}</Link>)}
+      </nav>
 
-      <section className="border-y border-[var(--portal-line)] py-5">
+      <section id="property-information" className="scroll-mt-6 border-y border-[var(--portal-line)] py-5">
         <div className="flex flex-col gap-3 border-b border-[var(--portal-line)] pb-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--portal-orange)]">
@@ -295,12 +304,9 @@ async function PropertyDetailContent({
             href={`/provider/properties/${encodeURIComponent(property.id)}/details`}
             className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[var(--portal-navy)] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[var(--portal-blue)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-navy)]"
           >
-            {latestDetails?.status === "pending_review"
-              ? "View submission status"
-              : latestDetails
-                ? "Edit details & amenities"
-                : "Add details & amenities"}
+            {latestDetails?.status === "pending_review" ? "View submitted details" : "Open details and photos"}
           </Link>
+          {canSubmit ? <Link href={propertyHref + "/edit"} className="inline-flex min-h-10 items-center rounded-lg border border-[var(--portal-line)] px-3 text-sm font-semibold text-[var(--portal-navy)]">Edit name and location</Link> : null}
         </div>
         <div className="pt-4">
         {detailsResult.status === "unavailable" ? (
@@ -478,6 +484,7 @@ async function PropertyDetailContent({
         ))}
       </dl>
 
+      <div id="property-rooms" className="scroll-mt-6">
       <SectionCard
         title="Room types"
         description="Legacy aggregate room-type figures only; they are not an authoritative physical-room inventory."
@@ -619,6 +626,7 @@ async function PropertyDetailContent({
           </>
         )}
       </SectionCard>
+      </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
         <SectionCard
@@ -696,6 +704,7 @@ async function PropertyDetailContent({
         </SectionCard>
       </div>
 
+      <div id="property-activity" className="scroll-mt-6">
       <SectionCard
         title="Recent activity for this property"
         description="Derived from inspections, payments, listing decisions and agency assignments."
@@ -717,6 +726,7 @@ async function PropertyDetailContent({
         />
       </SectionCard>
 
+      </div>
       <ReadOnlyNotice />
     </div>
   );

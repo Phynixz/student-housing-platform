@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { signOut } from "@/app/auth/actions";
@@ -15,6 +15,7 @@ import {
 type NavIconName =
   | "dashboard"
   | "properties"
+  | "submit"
   | "performance"
   | "activity"
   | "reports"
@@ -31,26 +32,25 @@ interface NavItem {
 }
 
 const MONITORING_NAV: NavItem[] = [
-  { href: "/provider", label: "Dashboard", icon: "dashboard", exact: true },
-  { href: "/provider/properties", label: "My Properties", icon: "properties" },
+  { href: "/provider", label: "Overview", icon: "dashboard", exact: true },
+  { href: "/provider/properties", label: "Properties", icon: "properties" },
+  {
+    href: "/provider/properties/new",
+    label: "Register a hostel",
+    icon: "submit",
+    exact: true,
+  },
   {
     href: "/provider/performance",
-    label: "Property Performance",
+    label: "Performance",
     icon: "performance",
   },
   {
     href: "/provider/activity",
-    label: "Agency Activities",
+    label: "Agency activity",
     icon: "activity",
   },
-  { href: "/provider/reports", label: "Reports", icon: "reports" },
-  { href: "/provider/documents", label: "Documents", icon: "documents" },
-];
-
-const ACCOUNT_NAV: NavItem[] = [
   { href: "/provider/settings", label: "Settings", icon: "settings" },
-  { href: "/support", label: "Contact support", icon: "support" },
-  { href: "/explore", label: "Marketplace", icon: "marketplace" },
 ];
 
 function NavIcon({ name }: { name: NavIconName }) {
@@ -66,6 +66,13 @@ function NavIcon({ name }: { name: NavIconName }) {
   };
 
   switch (name) {
+    case "submit":
+      return (
+        <svg {...common}>
+          <path d="M12 5v14M5 12h14" />
+          <path d="M4 4h16v16H4z" />
+        </svg>
+      );
     case "properties":
       return (
         <svg {...common}>
@@ -158,7 +165,7 @@ function initials(name: string, email: string) {
     return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
   }
 
-  return source.slice(0, 2).toUpperCase() || "SH";
+  return source.slice(0, 2).toUpperCase() || "DC";
 }
 
 export default function LandlordShell({
@@ -168,68 +175,57 @@ export default function LandlordShell({
 }: LandlordShellProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDialogElement>(null);
   const verification = verificationStatusMeta(provider.verificationStatus);
   const avatar = initials(account.name, account.email);
 
-  const closeDrawer = useCallback(() => {
-    setOpen(false);
-  }, []);
-
   useEffect(() => {
-    if (open) {
-      closeButtonRef.current?.focus();
-    }
-  }, [open]);
-
-  useEffect(() => {
+    const drawer = drawerRef.current;
     if (!open) {
+      drawer?.close();
       return;
     }
 
+    drawer?.showModal();
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        closeDrawer();
-      }
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) drawerRef.current?.close();
     };
-
-    window.addEventListener("keydown", onKeyDown);
+    desktop.addEventListener("change", closeOnDesktop);
 
     return () => {
       document.body.style.overflow = previous;
-      window.removeEventListener("keydown", onKeyDown);
+      desktop.removeEventListener("change", closeOnDesktop);
     };
-  }, [open, closeDrawer]);
+  }, [open]);
 
-  const isActive = (item: NavItem) =>
-    item.exact
-      ? pathname === item.href
-      : pathname === item.href || pathname.startsWith(`${item.href}/`);
+  const activeHref = MONITORING_NAV.filter((item) =>
+    pathname === item.href || (!item.exact && pathname.startsWith(`${item.href}/`)),
+  ).sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
   const navLink = (item: NavItem, onNavigate?: () => void) => {
-    const active = isActive(item);
+    const active = activeHref === item.href;
 
     return (
       <Link
         key={item.href}
         href={item.href}
-        onClick={onNavigate}
+        onNavigate={onNavigate}
         aria-current={active ? "page" : undefined}
         className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
           active
-            ? "bg-white/[0.13] text-white"
-            : "text-white/60 hover:bg-white/[0.07] hover:text-white"
+            ? "bg-[#102a56] text-white"
+            : "text-[#102a56]/65 hover:bg-[#f1e9dc] hover:text-[#102a56]"
         }`}
       >
         <span
           className={
             active
-              ? "text-[var(--portal-gold)]"
-              : "text-white/40 group-hover:text-white/75"
+              ? "text-[#f2c572]"
+              : "text-[#5c6a7d]/65 group-hover:text-[#102a56]"
           }
         >
           <NavIcon name={item.icon} />
@@ -247,30 +243,30 @@ export default function LandlordShell({
 
   const sidebarBody = (onNavigate?: () => void) => (
     <>
-      <div className="px-5 pb-5 pt-6">
+      <div className="border-b border-[var(--portal-line)] px-5 pb-5 pt-6">
         <Link
           href="/provider"
-          onClick={onNavigate}
-          className="flex items-center gap-3"
+          onNavigate={onNavigate}
+          className="flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--portal-orange)]"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--portal-gold)] text-sm font-black tracking-tight text-[var(--portal-navy)]">
-            SH
+          <span className="flex h-10 w-10 items-center justify-center bg-[#e8622c] text-sm font-black tracking-tight text-white">
+            DC
           </span>
           <span className="min-w-0">
-            <span className="block truncate text-sm font-semibold tracking-tight text-white">
-              Student Housing
+            <span className="block truncate font-serif text-sm font-semibold tracking-tight text-[#102a56]">
+              De Crown Cottage
             </span>
-            <span className="block text-[0.62rem] font-bold uppercase tracking-[0.18em] text-white/45">
+            <span className="block text-[0.62rem] font-bold uppercase tracking-[0.18em] text-[#5c6a7d]">
               Landlord portal
             </span>
           </span>
         </Link>
 
-        <div className="mt-5 rounded-xl border border-white/10 bg-white/[0.06] px-3.5 py-3">
-          <p className="truncate text-xs font-semibold text-white">
+        <div className="mt-5 rounded-lg border border-[var(--portal-line)] bg-[var(--portal-paper)] px-3.5 py-3">
+          <p className="truncate text-xs font-semibold text-[#102a56]">
             {provider.displayName || "Your portfolio"}
           </p>
-          <p className="mt-0.5 text-[0.62rem] font-bold uppercase tracking-[0.14em] text-white/45">
+          <p className="mt-0.5 text-[0.62rem] font-bold uppercase tracking-[0.14em] text-[#5c6a7d]">
             {providerTypeLabel(provider.type)}
           </p>
           <div className="mt-2.5">
@@ -280,74 +276,77 @@ export default function LandlordShell({
       </div>
 
       <nav
-        className="portal-scroll flex-1 overflow-y-auto px-3 pb-5"
+        className="portal-scroll flex-1 overflow-y-auto px-3 py-4"
         aria-label="Landlord portal"
       >
-        <p className="px-3 pb-2 pt-1 text-[0.58rem] font-bold uppercase tracking-[0.2em] text-white/35">
-          Monitoring
-        </p>
         <ul className="space-y-1">
           {MONITORING_NAV.map((item) => (
             <li key={item.href}>{navLink(item, onNavigate)}</li>
           ))}
         </ul>
-
-        <p className="px-3 pb-2 pt-6 text-[0.58rem] font-bold uppercase tracking-[0.2em] text-white/35">
-          Account
-        </p>
-        <ul className="space-y-1">
-          {ACCOUNT_NAV.map((item) => (
-            <li key={item.href}>{navLink(item, onNavigate)}</li>
-          ))}
-        </ul>
       </nav>
 
-      <div className="border-t border-white/10 p-3">
-        <div className="rounded-xl bg-white/[0.06] p-3">
+      <div className="border-t border-[var(--portal-line)] p-3">
+        <div className="rounded-lg bg-[var(--portal-paper)] p-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-[0.65rem] font-bold text-white">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#102a56] text-[0.65rem] font-bold text-white">
               {avatar}
             </span>
             <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-white">
+              <p className="truncate text-xs font-semibold text-[#102a56]">
                 {account.name}
               </p>
-              <p className="truncate text-[0.65rem] text-white/45">
+              <p className="truncate text-[0.65rem] text-[#5c6a7d]">
                 {account.email}
               </p>
             </div>
           </div>
-          <form action={signOut} className="mt-3">
-            <button
-              type="submit"
-              className="w-full rounded-lg border border-white/15 px-3 py-2 text-[0.7rem] font-semibold text-white/75 transition hover:bg-white/10 hover:text-white"
+          <div className="mt-3 flex gap-2">
+            <Link
+              href="/explore"
+              className="flex-1 rounded-md border border-[var(--portal-line-strong)] px-3 py-2 text-center text-[0.7rem] font-semibold text-[#102a56] transition hover:border-[#102a56]/30 hover:bg-white"
             >
-              Sign out
-            </button>
-          </form>
+              Listings
+            </Link>
+            <form action={signOut} className="flex-1">
+              <button
+                type="submit"
+                className="w-full rounded-md border border-[var(--portal-line-strong)] px-3 py-2 text-[0.7rem] font-semibold text-[#102a56] transition hover:border-[#102a56]/30 hover:bg-white"
+              >
+                Sign out
+              </button>
+            </form>
+          </div>
+          <Link
+            href="/support"
+            className="mt-2 block rounded-md border border-[var(--portal-line-strong)] px-3 py-2 text-center text-[0.7rem] font-semibold text-[#102a56] transition hover:border-[#102a56]/30 hover:bg-white"
+          >
+            Contact support
+          </Link>
         </div>
-        <p className="mt-3 px-1 text-[0.58rem] leading-4 text-white/35">
-          Read-only monitoring. De Crown Agency manages operations.
-        </p>
       </div>
     </>
   );
 
   return (
     <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col bg-[var(--portal-navy)] lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-[var(--portal-line)] bg-white text-[#102a56] lg:flex">
         {sidebarBody()}
       </aside>
 
-      <header className="sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-[var(--portal-line)] bg-[var(--portal-paper)]/95 px-4 py-3 backdrop-blur lg:hidden">
+      <header className="border-b border-[var(--portal-line)] bg-[var(--portal-paper)] lg:hidden">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <Link href="/provider" className="flex min-w-0 items-center gap-2.5">
+            <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[var(--portal-navy)] text-xs font-bold text-white">DC</span>
+            <span className="truncate text-sm font-semibold text-[var(--portal-navy)]">Landlord portal</span>
+          </Link>
         <button
           type="button"
-          ref={menuButtonRef}
           onClick={() => setOpen(true)}
           aria-expanded={open}
           aria-controls="portal-drawer"
           aria-label="Open portal menu"
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--portal-line)] bg-white text-[var(--portal-navy)]"
+          className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--portal-line)] bg-white px-3 text-sm font-semibold text-[var(--portal-navy)]"
         >
           <svg
             aria-hidden="true"
@@ -360,59 +359,36 @@ export default function LandlordShell({
           >
             <path d="M4 7h16M4 12h16M4 17h16" />
           </svg>
+          Menu
         </button>
-
-        <Link href="/provider" className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--portal-navy)] text-[0.6rem] font-black text-white">
-            SH
-          </span>
-          <span className="text-sm font-semibold tracking-tight text-[var(--portal-navy)]">
-            Landlord portal
-          </span>
-        </Link>
-
-        <span className="rounded-full border border-[var(--portal-line)] bg-white px-2 py-1 text-[0.56rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
-          Read-only
-        </span>
+        </div>
+        <nav aria-label="Main landlord sections" className="grid grid-cols-2 border-t border-[var(--portal-line)] bg-white px-2 min-[380px]:grid-cols-4">
+          {MONITORING_NAV.filter(({ icon }) => ["dashboard", "properties", "performance", "activity"].includes(icon)).map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={activeHref === item.href ? "page" : undefined}
+              className="flex min-h-11 items-center justify-center border-b-2 border-transparent px-1.5 text-center text-xs font-semibold text-[var(--portal-navy)] hover:bg-[var(--portal-paper)] aria-[current=page]:border-[var(--portal-orange)] aria-[current=page]:bg-[var(--portal-paper)]"
+            >
+              {item.icon === "activity" ? "Activity" : item.label}
+            </Link>
+          ))}
+        </nav>
       </header>
 
-      <div
-        className={`fixed inset-0 z-50 lg:hidden ${
-          open ? "visible" : "invisible pointer-events-none"
-        }`}
-        aria-hidden={!open}
+      <dialog
+        id="portal-drawer"
+        ref={drawerRef}
+        aria-label="Portal menu"
+        onClose={() => setOpen(false)}
+        className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[86%] max-w-[320px] bg-white text-[var(--portal-navy)] shadow-2xl backdrop:bg-[var(--portal-navy-deep)]/55 open:flex open:flex-col"
       >
-        <button
-          type="button"
-          aria-label="Close portal menu"
-          onClick={() => {
-            closeDrawer();
-            menuButtonRef.current?.focus();
-          }}
-          tabIndex={open ? 0 : -1}
-          className={`absolute inset-0 bg-[var(--portal-navy-deep)]/55 transition-opacity duration-300 ${
-            open ? "opacity-100" : "opacity-0"
-          }`}
-        />
-        <div
-          id="portal-drawer"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Portal menu"
-          className={`absolute inset-y-0 left-0 flex w-[86%] max-w-[320px] flex-col bg-[var(--portal-navy)] text-white shadow-2xl transition-transform duration-300 ${
-            open ? "translate-x-0" : "-translate-x-full"
-          }`}
-        >
           <div className="flex justify-end px-3 pt-3">
             <button
               type="button"
-              ref={closeButtonRef}
-              onClick={() => {
-                closeDrawer();
-                menuButtonRef.current?.focus();
-              }}
+              onClick={() => setOpen(false)}
               aria-label="Close portal menu"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 text-white/70 transition hover:bg-white/10 hover:text-white"
+              className="flex h-9 w-9 items-center justify-center rounded-md border border-[var(--portal-line)] text-[#102a56]/70 transition hover:bg-[var(--portal-paper)] hover:text-[#102a56]"
             >
               <svg
                 aria-hidden="true"
@@ -427,9 +403,8 @@ export default function LandlordShell({
               </svg>
             </button>
           </div>
-          {sidebarBody(closeDrawer)}
-        </div>
-      </div>
+          {sidebarBody(() => setOpen(false))}
+      </dialog>
 
       <div className="lg:pl-[264px]">
         <main className="mx-auto w-full max-w-6xl px-4 py-7 sm:px-6 lg:px-10 lg:py-10">

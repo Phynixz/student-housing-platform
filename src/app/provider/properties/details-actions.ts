@@ -4,7 +4,11 @@ import { redirect } from "next/navigation";
 
 import type { FormActionState } from "@/components/provider/ActionStateForm";
 import { requireLandlord } from "@/lib/data/landlord-auth";
-import { getEditablePropertyDetailSubmission } from "@/lib/data/property-details";
+import {
+  getEditablePropertyDetailSubmission,
+  isReportedPhysicalRoomCountAvailable,
+} from "@/lib/data/property-details";
+import { parseLandlordReportedPhysicalRoomCount } from "@/lib/provider/physical-room-count";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 
 const uuidPattern =
@@ -53,6 +57,9 @@ export async function savePropertyDetails(
   }
 
   const values = valuesFrom(formData);
+  const reportedPhysicalRoomCount = parseLandlordReportedPhysicalRoomCount(
+    formData.get("reportedPhysicalRoomCount"),
+  );
   const annualRent = Number(values.annualRentText);
   const requiredFees = values.feeLabels.flatMap((label, index) => {
     const amountText = values.feeAmounts[index] ?? "";
@@ -89,6 +96,7 @@ export async function savePropertyDetails(
     invalidAmenities ||
     values.amenityIds.length > 100 ||
     new Set(values.amenityIds).size !== values.amenityIds.length ||
+    reportedPhysicalRoomCount === null ||
     values.roomTypeName.length < 2 ||
     values.roomTypeName.length > 120 ||
     !values.annualRentText ||
@@ -107,7 +115,13 @@ export async function savePropertyDetails(
   ) {
     return {
       error:
-        "Check the field lengths, room proposal, required fees, and selected amenities before saving.",
+        "Check the physical-room count, field lengths, room proposal, required fees, and selected amenities before saving.",
+    };
+  }
+
+  if (!(await isReportedPhysicalRoomCountAvailable(provider.id))) {
+    return {
+      error: "Property details cannot be saved until the physical-room count database update is configured. Contact De Crown Agency.",
     };
   }
 
@@ -123,7 +137,8 @@ export async function savePropertyDetails(
         provider.id,
         submissionId,
       );
-    } catch {
+    } catch (error) {
+      console.error("Saved property photos could not be loaded.", error);
       return {
         error: "The saved property photos could not be loaded. Please try again.",
       };
@@ -167,10 +182,21 @@ export async function savePropertyDetails(
           p_room_type_name: values.roomTypeName,
           p_annual_rent: annualRent,
           p_required_fees: requiredFees,
+          p_reported_physical_room_count: reportedPhysicalRoomCount,
         }),
       },
     );
-  } catch {
+  } catch (error) {
+    console.error("Property details draft could not be saved.", error);
+    if (
+      error instanceof Error &&
+      /"code"\s*:\s*"PGRST202"/.test(error.message) &&
+      error.message.includes("save_property_details_draft_with_proposal")
+    ) {
+      return {
+        error: "Property details cannot be saved until the physical-room count database update is configured. Contact De Crown Agency.",
+      };
+    }
     return {
       error: "Property details could not be saved. Check your entries and try again.",
     };

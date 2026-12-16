@@ -15,7 +15,7 @@ export default function ProviderOnboardingPage({
   searchParams,
 }: ProviderOnboardingPageProps) {
   return (
-    <>
+    <div className="cottage-experience">
       <SiteHeader />
       <main className="min-h-[70vh] bg-[var(--paper)]">
         <Suspense
@@ -29,6 +29,6 @@ export default function ProviderOnboardingPage({
         </Suspense>
       </main>
       <SiteFooter />
-    </>
+    </div>
   );
 }

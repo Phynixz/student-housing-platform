@@ -4,6 +4,11 @@ import { redirect } from "next/navigation";
 
 import type { FormActionState } from "@/components/provider/ActionStateForm";
 import { requireLandlord } from "@/lib/data/landlord-auth";
+import { getLatestPropertyDetailsStatuses } from "@/lib/data/property-details";
+import {
+  listingReviewBlocker,
+  listingSubmissionBlocker,
+} from "@/lib/provider/listing-progress";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 
 export async function submitPropertyForReview(
@@ -47,14 +52,47 @@ export async function submitPropertyForReview(
     };
   }
 
-  if (draft[0].description.trim().length < 20) {
+  let detailsResult: Awaited<ReturnType<typeof getLatestPropertyDetailsStatuses>>;
+  try {
+    detailsResult = await getLatestPropertyDetailsStatuses(
+      [propertyId],
+      provider.id,
+    );
+  } catch {
+    return {
+      error: "Property details review status could not be checked. Please try again.",
+    };
+  }
+
+  const latestDetails =
+    detailsResult.status === "available"
+      ? detailsResult.submissions[0] ?? null
+      : null;
+  const detailsBlocker = listingSubmissionBlocker({
+    detailsAvailable: detailsResult.status === "available",
+    detailStatus:
+      detailsResult.status === "available"
+        ? latestDetails?.status ?? null
+        : undefined,
+    photoPublicationPending: Boolean(
+      latestDetails?.status === "approved" &&
+        latestDetails.photo_paths.length > 0 &&
+        !latestDetails.photos_published_at,
+    ),
+  });
+  if (detailsBlocker) {
+    return { error: detailsBlocker };
+  }
+
+  const blocker = listingReviewBlocker(draft[0].description, draft[0].property_images.length);
+  if (blocker === "description") {
     return {
       error:
         "Add a property description of at least 20 characters before submitting.",
     };
   }
 
-  if (draft[0].property_images.length === 0) {
+  if (blocker === "photos") {
     return {
       error:
         "Add at least one property photograph before submitting this listing for agency review.",

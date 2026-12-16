@@ -47,6 +47,9 @@ async function PerformanceContent({ searchParams }: PerformancePageProps) {
     scoped.inspections,
   );
   const liveCount = scoped.properties.filter(isPubliclyLive).length;
+  const reportsHref = scopedId
+    ? `/provider/reports?property=${encodeURIComponent(scopedId)}`
+    : "/provider/reports";
 
   return (
     <div className="space-y-6">
@@ -59,11 +62,19 @@ async function PerformanceContent({ searchParams }: PerformancePageProps) {
             : "Occupancy and verified revenue across your portfolio, calculated only from recorded platform data."
         }
         actions={
-          <PropertySwitcher
-            properties={toPropertyOptions(workspace.properties)}
-            selectedId={scopedId}
-            basePath="/provider/performance"
-          />
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <PropertySwitcher
+              properties={toPropertyOptions(workspace.properties)}
+              selectedId={scopedId}
+              basePath="/provider/performance"
+            />
+            <Link
+              href={reportsHref}
+              className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[var(--portal-line)] bg-white px-4 text-sm font-semibold text-[var(--portal-navy)] transition hover:border-[var(--portal-line-strong)]"
+            >
+              Open reports
+            </Link>
+          </div>
         }
       />
 

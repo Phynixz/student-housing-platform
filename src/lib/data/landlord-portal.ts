@@ -95,9 +95,7 @@ export interface LandlordInspection {
   room_type_id: string | null;
   status: InspectionStatus;
   preferred_date: string;
-  contact_phone: string;
   occupant_group_size: string;
-  note: string | null;
   created_at: string;
   updated_at: string;
   properties: { id: string; name: string; slug: string } | null;
@@ -140,7 +138,7 @@ const PAYMENT_SELECT =
   "id,status,amount_kobo,currency,reference,property_id,room_type_id,paid_at,verified_at,created_at,properties(name,slug),room_types(name)";
 
 const INSPECTION_SELECT =
-  "id,property_id,room_type_id,status,preferred_date,contact_phone,occupant_group_size,note,created_at,updated_at,properties(id,name,slug),room_types(name)";
+  "id,property_id,room_type_id,status,preferred_date,occupant_group_size,created_at,updated_at,properties(id,name,slug),room_types(name)";
 
 function propertyFilter(propertyIds: string[]) {
   return propertyIds

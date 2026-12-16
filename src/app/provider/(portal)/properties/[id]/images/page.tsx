@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
 
 import PageHeader from "@/components/portal/PageHeader";
+import PortalLoading from "@/components/portal/PortalLoading";
 import PropertyImageManager from "@/components/provider/PropertyImageManager";
 import { requireLandlord } from "@/lib/data/landlord-auth";
 import {
@@ -18,7 +20,7 @@ interface ProviderPropertyImagesPageProps {
   }>;
 }
 
-export default async function ProviderPropertyImagesPage({
+async function PropertyImagesContent({
   params,
   searchParams,
 }: ProviderPropertyImagesPageProps) {
@@ -47,9 +49,8 @@ export default async function ProviderPropertyImagesPage({
       </Link>
 
       <PageHeader
-        eyebrow="Property submission"
-        title="Hostel photos"
-        description="Photos can be managed while your hostel is a draft or has been returned for changes. De Crown Agency reviews submissions before publication."
+        title="Listing photos"
+        description={`Add photos for ${property.name}. Your first photo is the cover students see when the listing is published.`}
       />
 
       {query.message ? (
@@ -69,5 +70,13 @@ export default async function ProviderPropertyImagesPage({
         initialImages={serializePropertyImages(property.property_images)}
       />
     </div>
+  );
+}
+
+export default function ProviderPropertyImagesPage(props: ProviderPropertyImagesPageProps) {
+  return (
+    <Suspense fallback={<PortalLoading />}>
+      <PropertyImagesContent {...props} />
+    </Suspense>
   );
 }

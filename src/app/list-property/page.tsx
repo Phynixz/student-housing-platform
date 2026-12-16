@@ -1,13 +1,13 @@
 import { Suspense } from "react";
 
 import ListPropertyContent from "@/components/provider/ListPropertyContent";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
+import StudentSiteFooter from "@/components/layout/StudentSiteFooter";
+import StudentSiteHeader from "@/components/layout/StudentSiteHeader";
 
 export default function ListPropertyPage() {
   return (
-    <>
-      <SiteHeader />
+    <div className="cottage-experience">
+      <StudentSiteHeader />
       <main className="min-h-[70vh] bg-[var(--paper)]">
         <Suspense
           fallback={
@@ -35,7 +35,7 @@ export default function ListPropertyPage() {
           <ListPropertyContent />
         </Suspense>
       </main>
-      <SiteFooter />
-    </>
+      <StudentSiteFooter />
+    </div>
   );
 }

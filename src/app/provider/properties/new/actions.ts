@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 
 import type { FormActionState } from "@/components/provider/ActionStateForm";
 import { requireLandlord } from "@/lib/data/landlord-auth";
+import { isReportedPhysicalRoomCountAvailable } from "@/lib/data/property-details";
+import { parseLandlordReportedPhysicalRoomCount } from "@/lib/provider/physical-room-count";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 
 const uuidPattern =
@@ -25,12 +27,15 @@ export async function createPropertyDraft(
   _previousState: FormActionState,
   formData: FormData,
 ): Promise<FormActionState> {
-  await requireLandlord();
+  const { provider } = await requireLandlord();
   const name = String(formData.get("name") ?? "").trim();
   const universityId = String(formData.get("universityId") ?? "").trim();
   const area = String(formData.get("area") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
   const distanceLabel = String(formData.get("distanceLabel") ?? "").trim();
+  const reportedPhysicalRoomCount = parseLandlordReportedPhysicalRoomCount(
+    formData.get("reportedPhysicalRoomCount"),
+  );
   const roomTypeName = String(formData.get("roomTypeName") ?? "").trim();
   const annualRentText = String(formData.get("annualRent") ?? "").trim();
   const annualRent = Number(annualRentText);
@@ -65,6 +70,12 @@ export async function createPropertyDraft(
 
   if (distanceLabel.length > 160) {
     return { error: "Keep the location note under 160 characters." };
+  }
+
+  if (reportedPhysicalRoomCount === null) {
+    return {
+      error: "Enter a positive whole number for the total physical rooms in this property.",
+    };
   }
 
   if (roomTypeName.length < 2 || roomTypeName.length > 120) {
@@ -102,6 +113,12 @@ export async function createPropertyDraft(
     return { error: "Refresh the page and check the selected amenities." };
   }
 
+  if (!(await isReportedPhysicalRoomCountAvailable(provider.id))) {
+    return {
+      error: "Registration is unavailable until the physical-room count database update is configured. Contact De Crown Agency.",
+    };
+  }
+
   const slug = `${slugify(name) || "hostel"}-${randomUUID().slice(0, 8)}`;
   let propertyId: string;
 
@@ -117,6 +134,7 @@ export async function createPropertyDraft(
           p_description: description,
           p_area: area,
           p_distance_label: distanceLabel || null,
+          p_reported_physical_room_count: reportedPhysicalRoomCount,
           p_room_type_name: roomTypeName,
           p_annual_rent: annualRent,
           p_required_fees: requiredFees,
@@ -126,6 +144,15 @@ export async function createPropertyDraft(
     );
   } catch (error) {
     console.error("Property application draft could not be saved.", error);
+    if (
+      error instanceof Error &&
+      /"code"\s*:\s*"PGRST202"/.test(error.message) &&
+      error.message.includes("create_property_application_draft")
+    ) {
+      return {
+        error: "Registration is unavailable until the physical-room count database update is configured. Contact De Crown Agency.",
+      };
+    }
     return {
       error:
         "The hostel and its review proposals could not be saved. Check the details and try again.",
@@ -137,6 +164,6 @@ export async function createPropertyDraft(
   }
 
   redirect(
-    `/provider/properties/${propertyId}/details?message=${encodeURIComponent("Hostel registered. Review the details, then submit them to De Crown Agency.")}`,
+    `/provider/properties/${propertyId}/details?message=${encodeURIComponent("Draft saved. Add photos now or return from My Properties when you are ready.")}`,
   );
 }

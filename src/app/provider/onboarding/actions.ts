@@ -2,8 +2,8 @@
 
 import { redirect } from "next/navigation";
 
-import { getCurrentUser } from "@/lib/supabase/auth-server";
-import { safeNextPath } from "@/lib/supabase/auth-shared";
+import { getCurrentAccount } from "@/lib/data/account";
+import { canStartProviderOnboarding, safeNextPath } from "@/lib/supabase/auth-shared";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 import type { TablesInsert } from "@/types/database";
 
@@ -25,12 +25,16 @@ function onboardingUrl(nextPath: string, error?: string) {
 
 export async function createLandlordProfile(formData: FormData) {
   const nextPath = resolvedNextPath(formData.get("next"));
-  const user = await getCurrentUser();
+  const { user, profile } = await getCurrentAccount();
 
   if (!user) {
     redirect(
       `/login?next=${encodeURIComponent(onboardingUrl(nextPath))}`,
     );
+  }
+
+  if (!canStartProviderOnboarding(user, profile?.role)) {
+    redirect("/list-property");
   }
 
   const displayName = String(formData.get("displayName") ?? "").trim();

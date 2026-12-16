@@ -1,6 +1,7 @@
 import "server-only";
 
 import { requireAdmin } from "@/lib/data/admin";
+import { fetchWithOptionalRoomCount } from "@/lib/data/property-details-schema";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
 
@@ -59,6 +60,7 @@ export interface PropertyDetailSubmission {
   connectivity_details: string;
   amenity_ids: string[];
   photo_paths: string[];
+  reported_physical_room_count?: number | null;
   proposed_room_type_name: string;
   proposed_annual_rent: number | null;
   proposed_required_fees: PropertyDetailFeeProposal[];
@@ -73,6 +75,9 @@ export interface PropertyDetailSubmission {
     name: string;
     slug: string;
     area: string;
+    universities?: { name: string } | null;
+    publication_status: string;
+    verification_status: string;
     providers: {
       display_name: string | null;
       verification_status: string;
@@ -85,11 +90,13 @@ export type AdminPropertyDetailSubmission = PropertyDetailSubmission & {
 };
 
 export type PropertyDetailsSubmissionsResult =
-  | { status: "available"; submissions: PropertyDetailSubmission[] }
+  | { status: "available"; submissions: PropertyDetailSubmission[]; roomCountAvailable: boolean }
   | { status: "unavailable" };
 
 export interface LatestPropertyDetailsStatus {
   property_id: string;
+  photo_paths: string[];
+  photos_published_at: string | null;
   status: PropertyDetailsStatus;
   feedback: string | null;
   submitted_at: string | null;
@@ -115,17 +122,16 @@ export async function getPropertyDetailsSubmissions(
   providerId: string,
 ): Promise<PropertyDetailsSubmissionsResult> {
   try {
-    const submissions = await supabaseAuthenticatedRest<
-      PropertyDetailSubmission[]
-    >(
+    const { rows: submissions, roomCountAvailable } = await fetchWithOptionalRoomCount<PropertyDetailSubmission>(
+      supabaseAuthenticatedRest,
       `property_detail_submissions?property_id=eq.${encodeURIComponent(
         propertyId,
       )}&provider_id=eq.${encodeURIComponent(
         providerId,
-      )}&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,proposed_room_type_name,proposed_annual_rent,proposed_required_fees,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at&order=updated_at.desc&limit=20`,
+      )}&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,reported_physical_room_count,proposed_room_type_name,proposed_annual_rent,proposed_required_fees,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at&order=updated_at.desc,id.desc&limit=20`,
     );
 
-    return { status: "available", submissions };
+    return { status: "available", submissions, roomCountAvailable };
   } catch (error) {
     if (
       error instanceof Error &&
@@ -136,6 +142,14 @@ export async function getPropertyDetailsSubmissions(
 
     throw error;
   }
+}
+
+export async function isReportedPhysicalRoomCountAvailable(providerId: string) {
+  const result = await fetchWithOptionalRoomCount<{ id: string }>(
+    supabaseAuthenticatedRest,
+    `property_detail_submissions?provider_id=eq.${encodeURIComponent(providerId)}&select=id,reported_physical_room_count&limit=0`,
+  );
+  return result.roomCountAvailable;
 }
 
 export async function getLandlordPropertyDetailReviewHistory(
@@ -169,14 +183,15 @@ export async function getOwnedPropertyDetailSubmission(
   providerId: string,
   submissionId: string,
 ) {
-  const rows = await supabaseAuthenticatedRest<PropertyDetailSubmission[]>(
+  const { rows } = await fetchWithOptionalRoomCount<PropertyDetailSubmission>(
+    supabaseAuthenticatedRest,
     `property_detail_submissions?id=eq.${encodeURIComponent(
       submissionId,
     )}&property_id=eq.${encodeURIComponent(
       propertyId,
     )}&provider_id=eq.${encodeURIComponent(
       providerId,
-    )}&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,proposed_room_type_name,proposed_annual_rent,proposed_required_fees,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at&limit=1`,
+    )}&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,reported_physical_room_count,proposed_room_type_name,proposed_annual_rent,proposed_required_fees,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at&limit=1`,
   );
 
   return rows[0] ?? null;
@@ -198,7 +213,7 @@ export async function getLatestPropertyDetailsStatuses(
         providerId,
       )}&property_id=in.(${propertyIds
         .map((propertyId) => encodeURIComponent(propertyId))
-        .join(",")})&select=property_id,status,feedback,submitted_at,updated_at&order=updated_at.desc`,
+        .join(",")})&select=property_id,status,feedback,submitted_at,updated_at,photo_paths,photos_published_at&order=updated_at.desc,id.desc`,
     );
     const latestByProperty = new Map<string, LatestPropertyDetailsStatus>();
 
@@ -226,14 +241,15 @@ export async function getEditablePropertyDetailSubmission(
   providerId: string,
   submissionId: string,
 ) {
-  const rows = await supabaseAuthenticatedRest<PropertyDetailSubmission[]>(
+  const { rows } = await fetchWithOptionalRoomCount<PropertyDetailSubmission>(
+    supabaseAuthenticatedRest,
     `property_detail_submissions?id=eq.${encodeURIComponent(
       submissionId,
     )}&property_id=eq.${encodeURIComponent(
       propertyId,
     )}&provider_id=eq.${encodeURIComponent(
       providerId,
-    )}&status=in.(draft,changes_requested)&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,proposed_room_type_name,proposed_annual_rent,proposed_required_fees,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at&limit=1`,
+    )}&status=in.(draft,changes_requested)&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,reported_physical_room_count,proposed_room_type_name,proposed_annual_rent,proposed_required_fees,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at&limit=1`,
   );
 
   return rows[0] ?? null;
@@ -242,6 +258,7 @@ export async function getEditablePropertyDetailSubmission(
 export async function getAdminPropertyDetailSubmissions(
   status: PropertyDetailReviewFilter,
   offset: number,
+  propertyId?: string,
 ): Promise<AdminPropertyDetailSubmissionsResult> {
   await requireAdmin();
 
@@ -250,8 +267,9 @@ export async function getAdminPropertyDetailSubmissions(
       status === "all"
         ? "status=in.(pending_review,approved,changes_requested,rejected)"
         : `status=eq.${status}`;
-    const rows = await supabaseSecretRest<PropertyDetailSubmission[]>(
-      `property_detail_submissions?${statusFilter}&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,proposed_room_type_name,proposed_annual_rent,proposed_required_fees,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at,properties(id,name,slug,area,providers(display_name,verification_status))&order=submitted_at.desc,id.desc&limit=${ADMIN_PROPERTY_DETAIL_PAGE_SIZE + 1}&offset=${Math.max(0, Math.trunc(offset))}`,
+    const { rows } = await fetchWithOptionalRoomCount<PropertyDetailSubmission>(
+      supabaseSecretRest,
+      `property_detail_submissions?${statusFilter}&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,reported_physical_room_count,proposed_room_type_name,proposed_annual_rent,proposed_required_fees,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at,properties(id,name,slug,area,publication_status,verification_status,universities(name),providers(display_name,verification_status))&order=submitted_at.desc,id.desc&limit=${ADMIN_PROPERTY_DETAIL_PAGE_SIZE + 1}&offset=${Math.max(0, Math.trunc(offset))}${propertyId ? "&property_id=eq." + encodeURIComponent(propertyId) : ""}`,
     );
     const hasMore = rows.length > ADMIN_PROPERTY_DETAIL_PAGE_SIZE;
     const submissions = rows.slice(0, ADMIN_PROPERTY_DETAIL_PAGE_SIZE);

@@ -12,38 +12,28 @@ import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
 import { propertyImagePublicUrl } from "@/lib/property-images";
 import {
   isPubliclyLive,
-  publicationStatusMeta,
-  verificationStatusMeta,
 } from "@/lib/portal-status";
+import { detailsReviewMeta, getPropertyNextAction, landlordListingStatus } from "@/lib/provider/listing-progress";
 
 interface PropertyCardProps {
   property: LandlordProperty;
   metrics: PropertyMetrics;
-  detailsStatus?: PropertyDetailsStatus;
+  detailsStatus: PropertyDetailsStatus | null | undefined;
   detailsFeedback?: string | null;
+  photoPublicationPending?: boolean;
 }
-
-const detailsStatusMeta: Record<
-  PropertyDetailsStatus,
-  { label: string; tone: "neutral" | "positive" | "warning" | "danger" | "info" }
-> = {
-  draft: { label: "Details draft", tone: "neutral" },
-  pending_review: { label: "Details pending", tone: "info" },
-  changes_requested: { label: "Changes requested", tone: "warning" },
-  approved: { label: "Details approved", tone: "positive" },
-  rejected: { label: "Details rejected", tone: "danger" },
-};
 
 export default function PropertyCard({
   property,
   metrics,
   detailsStatus,
   detailsFeedback,
+  photoPublicationPending,
 }: PropertyCardProps) {
   const cover = property.property_images[0];
-  const live = isPubliclyLive(property);
-  const publication = publicationStatusMeta(property.publication_status);
-  const verification = verificationStatusMeta(property.verification_status);
+  const publication = landlordListingStatus(property.publication_status, property.verification_status, property.room_types.length);
+  const base = "/provider/properties/" + encodeURIComponent(property.id);
+  const next = getPropertyNextAction(property, detailsStatus, photoPublicationPending);
   const rentLabel =
     metrics.rentFrom === metrics.rentTo
       ? `${formatCurrency(metrics.rentFrom)} / year`
@@ -52,9 +42,8 @@ export default function PropertyCard({
         )} / year`;
 
   return (
-    <Link
-      href={`/provider/properties/${property.id}`}
-      className="group grid grid-cols-[96px_minmax(0,1fr)] gap-4 border-b border-[var(--portal-line)] py-5 outline-none transition-colors hover:bg-white/70 focus-visible:ring-2 focus-visible:ring-[var(--portal-orange)] sm:grid-cols-[128px_minmax(0,1fr)_minmax(150px,0.65fr)] sm:gap-6"
+    <article
+      className="grid grid-cols-[76px_minmax(0,1fr)] gap-3 border-b border-[var(--portal-line)] py-5 transition-colors hover:bg-white/70 sm:grid-cols-[112px_minmax(0,1fr)_minmax(130px,0.55fr)] sm:gap-5"
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-[var(--portal-sand)]">
         {cover ? (
@@ -76,30 +65,29 @@ export default function PropertyCard({
       </div>
 
       <div className="min-w-0 self-center">
-        <div className="mb-2 flex flex-wrap gap-1.5">
+        <h3 className="break-words text-base font-semibold leading-snug text-[var(--portal-navy)] group-hover:underline">
+          <Link href={base} className="hover:underline">{property.name}</Link>
+        </h3>
+        <p className="mt-1 text-xs font-medium text-[var(--portal-muted)]">
+          {property.universities?.name ?? "University not set"} · {property.area}
+        </p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
           <StatusPill label={publication.label} tone={publication.tone} />
-          <StatusPill label={verification.label} tone={verification.tone} />
           <StatusPill
             label={
               detailsStatus
-                ? detailsStatusMeta[detailsStatus].label
-                : "Details not submitted"
+                ? detailsReviewMeta[detailsStatus].label
+                : detailsStatus === null ? "Details not submitted" : "Details status unavailable"
             }
-            tone={detailsStatus ? detailsStatusMeta[detailsStatus].tone : "neutral"}
+            tone={detailsStatus ? detailsReviewMeta[detailsStatus].tone : "neutral"}
           />
         </div>
-        <p className="text-xs font-medium text-[var(--portal-muted)]">
-          {property.universities?.name ?? "University not set"} · {property.area}
-        </p>
         {detailsFeedback ? (
           <p className="mt-2 line-clamp-2 text-xs leading-5 text-[var(--portal-muted)]">
             Agency feedback: {detailsFeedback}
           </p>
         ) : null}
-        <h3 className="mt-1 text-base font-semibold leading-snug text-[var(--portal-navy)] group-hover:underline">
-          {property.name}
-        </h3>
-        <div className="mt-3 max-w-sm">
+        {isPubliclyLive(property) ? <div className="mt-3 max-w-sm">
           <OccupancyBar
             value={metrics.occupancyRate}
             detail={`${formatPercent(metrics.occupancyRate)} · ${formatNumber(
@@ -107,22 +95,22 @@ export default function PropertyCard({
             )} of ${formatNumber(metrics.totalRooms)} rooms`}
             size="sm"
           />
-        </div>
+        </div> : null}
       </div>
 
       <div className="col-span-2 flex items-center justify-between gap-4 border-t border-[var(--portal-line)] pt-3 sm:col-span-1 sm:flex-col sm:items-end sm:justify-center sm:border-0 sm:pt-0">
         <div className="sm:text-right">
           <p className="text-[0.65rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
-            Proposed rent range
+            Recorded annual rent
           </p>
           <p className="portal-tabular mt-1 text-sm font-semibold text-[var(--portal-ink)]">
-            {metrics.totalRooms > 0 ? rentLabel : "Not set"}
+            {metrics.roomTypeCount > 0 ? rentLabel : "Not set"}
           </p>
         </div>
-        <span className="text-xs font-semibold text-[var(--portal-navy)] group-hover:underline">
-          {live ? "View property" : "View & complete details"}
-        </span>
+        <Link href={next?.href ?? base} className="inline-flex min-h-10 items-center rounded-lg border border-[var(--portal-line)] bg-white px-3 text-sm font-semibold text-[var(--portal-navy)] hover:bg-[var(--portal-paper)]">
+          {next?.label ?? "Manage property"}
+        </Link>
       </div>
-    </Link>
+    </article>
   );
 }

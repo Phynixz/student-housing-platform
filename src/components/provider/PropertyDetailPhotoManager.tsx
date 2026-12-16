@@ -14,6 +14,7 @@ interface PropertyDetailPhotoManagerProps {
   initialPaths: string[];
   existingPhotoCount: number;
   readOnly?: boolean;
+  uploadOnSelect?: boolean;
 }
 
 export default function PropertyDetailPhotoManager({
@@ -22,11 +23,13 @@ export default function PropertyDetailPhotoManager({
   initialPaths,
   existingPhotoCount,
   readOnly = false,
+  uploadOnSelect = false,
 }: PropertyDetailPhotoManagerProps) {
   const [paths, setPaths] = useState(initialPaths);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [selectedCount, setSelectedCount] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const remainingSlots = Math.max(
     0,
@@ -76,6 +79,7 @@ export default function PropertyDetailPhotoManager({
 
       setPaths((current) => [...current, ...result.photos!.map((photo) => photo.storagePath)]);
       setMessage(`${result.photos.length} photo${result.photos.length === 1 ? "" : "s"} added to this draft.`);
+      setSelectedCount(0);
       if (inputRef.current) {
         inputRef.current.value = "";
       }
@@ -124,7 +128,7 @@ export default function PropertyDetailPhotoManager({
   }
 
   return (
-    <section className="rounded-2xl border border-[var(--portal-line)] bg-[var(--portal-paper)] p-5">
+    <section id="property-photos" aria-busy={busy} className="rounded-2xl border border-[var(--portal-line)] bg-[var(--portal-paper)] p-5">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[0.65rem] font-bold uppercase tracking-[0.14em] text-[var(--portal-orange)]">
@@ -158,17 +162,29 @@ export default function PropertyDetailPhotoManager({
           multiple
           accept="image/jpeg,image/png,image/webp"
           disabled={busy || remainingSlots === 0}
+          onChange={(event) => {
+            const count = event.currentTarget.files?.length ?? 0;
+            setSelectedCount(count);
+            if (uploadOnSelect && count) void uploadPhotos();
+          }}
           aria-label="Choose property photos"
           className="min-w-0 flex-1 rounded-xl border border-[var(--portal-line)] bg-white px-3 py-2 text-sm text-[var(--portal-ink)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--portal-paper)] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[var(--portal-navy)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-navy)] disabled:opacity-50"
         />
-        <button
+        {(!uploadOnSelect || busy || error) ? <button
           type="button"
           onClick={() => void uploadPhotos()}
           disabled={busy || remainingSlots === 0}
           className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--portal-navy)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--portal-blue)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-navy)] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {busy ? "Saving photos…" : "Add photos"}
-        </button>
+          {busy ? "Saving photos…" : "Upload selected photos"}
+        </button> : null}
+        {selectedCount > 0 && !busy ? (
+          <button type="button" className="min-h-11 px-2 text-sm font-semibold text-[var(--portal-navy)] underline underline-offset-4" onClick={() => {
+            if (inputRef.current) inputRef.current.value = "";
+            setSelectedCount(0);
+            setError("");
+          }}>Clear selection</button>
+        ) : null}
         </div>
       ) : null}
 
