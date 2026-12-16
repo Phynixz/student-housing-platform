@@ -13,16 +13,23 @@ interface PaystackWebhookEvent {
 
 export async function POST(request: Request) {
   const rawBody = await request.text();
-  const signature = request.headers.get("x-paystack-signature");
+  const paystackSignature = request.headers.get("paystack-signature");
+  const legacySignature = request.headers.get("x-paystack-signature");
 
-  if (!process.env.PAYSTACK_SECRET_KEY?.trim() && !process.env.PAYSTACK_TEST_SECRET_KEY?.trim() && !process.env.PAYSTACK_LIVE_SECRET_KEY?.trim()) {
+  if (
+    !process.env.PAYSTACK_SECRET_KEY?.trim() &&
+    !process.env.PAYSTACK_TEST_SECRET_KEY?.trim() &&
+    !process.env.PAYSTACK_LIVE_SECRET_KEY?.trim() &&
+    !process.env.PAYSTACK_TEST_WEBHOOK_SIGNING_SECRET?.trim() &&
+    !process.env.PAYSTACK_LIVE_WEBHOOK_SIGNING_SECRET?.trim()
+  ) {
     return NextResponse.json({ error: "Payment webhook is not configured." }, { status: 503 });
   }
   let exactMode: ReturnType<typeof exactRoomWebhookMode> = null;
   let legacyValid = false;
-  try { exactMode = exactRoomWebhookMode(rawBody, signature); }
+  try { exactMode = exactRoomWebhookMode(rawBody, paystackSignature, legacySignature); }
   catch (error) { console.error("Exact-room webhook key configuration is invalid.", error); }
-  try { legacyValid = paystackWebhookIsValid(rawBody, signature); }
+  try { legacyValid = paystackWebhookIsValid(rawBody, legacySignature); }
   catch (error) { console.error("Legacy webhook key configuration is invalid.", error); }
   if (!exactMode && !legacyValid) {
     return NextResponse.json({ error: "Invalid webhook signature." }, { status: 401 });

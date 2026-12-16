@@ -145,10 +145,14 @@ function webhookSignatureIsValid(
   return timingSafeEqual(expectedBuffer, providedBuffer);
 }
 
+function configuredPaystackTestSecretKey() {
+  return process.env.PAYSTACK_TEST_SECRET_KEY?.trim() || process.env.PAYSTACK_SECRET_KEY?.trim();
+}
+
 function paystackTestSecretKey() {
-  const key = process.env.PAYSTACK_TEST_SECRET_KEY?.trim();
+  const key = configuredPaystackTestSecretKey();
   if (!key || !key.startsWith("sk_test_") || key.length <= "sk_test_".length) {
-    throw new Error("A valid Paystack test secret key is required.");
+    throw new Error("A valid Paystack test secret key is required in PAYSTACK_TEST_SECRET_KEY or PAYSTACK_SECRET_KEY.");
   }
   return key;
 }
@@ -210,6 +214,68 @@ export function paystackTestWebhookIsValid(rawBody: string, signature: string | 
 
 export type ExactRoomPaymentMode = "test" | "live";
 
+function legacyExactRoomWebhookIsValid(
+  rawBody: string,
+  signature: string | null,
+  mode: ExactRoomPaymentMode,
+) {
+  const key = mode === "test"
+    ? configuredPaystackTestSecretKey()
+    : process.env.PAYSTACK_LIVE_SECRET_KEY?.trim();
+  const prefix = mode === "test" ? "sk_test_" : "sk_live_";
+  if (!key?.startsWith(prefix) || !signature || !/^[0-9a-f]{128}$/.test(signature)) {
+    return false;
+  }
+  const expected = createHmac("sha512", key).update(rawBody).digest();
+  const received = Buffer.from(signature, "hex");
+  return received.length === expected.length && timingSafeEqual(expected, received);
+}
+
+function currentPaystackWebhookIsValid(
+  rawBody: string,
+  signatureHeader: string | null,
+  secret: string | undefined,
+) {
+  if (!signatureHeader || !secret?.startsWith("whsec_")) return false;
+
+  let timestamp: string | null = null;
+  const signatures: string[] = [];
+  for (const field of signatureHeader.split(",")) {
+    const separator = field.indexOf("=");
+    if (separator < 1) continue;
+    const name = field.slice(0, separator).trim();
+    const value = field.slice(separator + 1).trim();
+    if (name === "t") {
+      if (timestamp !== null) return false;
+      timestamp = value;
+    } else if (name === "v1") {
+      signatures.push(value);
+    }
+  }
+
+  if (!timestamp || !/^\d+$/.test(timestamp)) return false;
+  const timestampSeconds = Number(timestamp);
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  if (!Number.isSafeInteger(timestampSeconds) || Math.abs(nowSeconds - timestampSeconds) > 300) {
+    return false;
+  }
+
+  const expected = createHmac("sha512", secret)
+    .update(`${timestamp}.${rawBody}`)
+    .digest();
+  return signatures.some((value) => {
+    const separator = value.indexOf(":");
+    if (separator < 1) return false;
+    const keyId = value.slice(0, separator);
+    const signature = value.slice(separator + 1);
+    if (!/^whk_[A-Za-z0-9_-]+$/.test(keyId) || !/^[0-9a-f]{128}$/.test(signature)) {
+      return false;
+    }
+    const received = Buffer.from(signature, "hex");
+    return received.length === expected.length && timingSafeEqual(expected, received);
+  });
+}
+
 function exactRoomSecretKey(mode: ExactRoomPaymentMode) {
   if (mode === "test") return paystackTestSecretKey();
   const key = process.env.PAYSTACK_LIVE_SECRET_KEY?.trim();
@@ -219,10 +285,25 @@ function exactRoomSecretKey(mode: ExactRoomPaymentMode) {
   return key;
 }
 
-export function exactRoomWebhookMode(rawBody: string, signature: string | null): ExactRoomPaymentMode | null {
+export function exactRoomWebhookMode(
+  rawBody: string,
+  paystackSignature: string | null,
+  legacySignature: string | null = null,
+): ExactRoomPaymentMode | null {
+  if (paystackSignature) {
+    for (const mode of ["test", "live"] as const) {
+      const secret = mode === "test"
+        ? process.env.PAYSTACK_TEST_WEBHOOK_SIGNING_SECRET
+        : process.env.PAYSTACK_LIVE_WEBHOOK_SIGNING_SECRET;
+      if (currentPaystackWebhookIsValid(rawBody, paystackSignature, secret?.trim())) {
+        return mode;
+      }
+    }
+    return null;
+  }
+
   for (const mode of ["test", "live"] as const) {
-    const key = mode === "test" ? process.env.PAYSTACK_TEST_SECRET_KEY : process.env.PAYSTACK_LIVE_SECRET_KEY;
-    if (key?.trim() && webhookSignatureIsValid(rawBody, signature, () => exactRoomSecretKey(mode))) return mode;
+    if (legacyExactRoomWebhookIsValid(rawBody, legacySignature, mode)) return mode;
   }
   return null;
 }
@@ -252,6 +333,9 @@ export function exactRoomCheckoutAvailable() {
     exactRoomCheckoutConfiguration();
     return true;
   } catch {
+    if (process.env.EXACT_ROOM_PAYMENTS_ENABLED === "true") {
+      console.error("Exact-room checkout configuration is invalid. Check the payment mode, secret key and site URL.");
+    }
     return false;
   }
 }

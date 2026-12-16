@@ -1,6 +1,7 @@
 import { preparePaymentSummary, startExactRoomPayment } from "@/app/book/payment-actions";
 import { formatKobo } from "@/lib/data/exact-room-checkouts";
 import type { ExactRoomPaymentObligation } from "@/lib/data/payment-obligations";
+import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
 import Link from "next/link";
 
 type Summary =
@@ -53,7 +54,9 @@ export default function ExactRoomPaymentSummary({
               <form action={startExactRoomPayment} className="mt-4">
                 <input type="hidden" name="bookingId" value={bookingId} />
                 <input type="hidden" name="obligationId" value={summary.obligation.id} />
-                <button type="submit" className="dc-button">Pay now</button>
+                <ActionSubmitButton className="dc-button" pendingText="Opening secure checkout…">
+                  Pay now
+                </ActionSubmitButton>
               </form>
             ) : null}
           </>
@@ -63,7 +66,9 @@ export default function ExactRoomPaymentSummary({
             {error ? <p role="alert" className="mt-3 text-sm text-red-700">The summary could not be prepared. Your hold may have expired; check its status and try again.</p> : null}
             <form action={preparePaymentSummary} className="mt-4">
               <input type="hidden" name="bookingId" value={bookingId} />
-              <button type="submit" className="dc-button">Prepare payment summary</button>
+              <ActionSubmitButton className="dc-button" pendingText="Preparing annual total…">
+                Prepare payment summary
+              </ActionSubmitButton>
             </form>
           </>
         ) : (

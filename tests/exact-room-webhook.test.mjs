@@ -12,14 +12,14 @@ registerHooks({
     return nextResolve(specifier, context);
   },
 });
-let exactMode, legacyValid, exactHandler, legacyHandler;
+let exactMode, legacyValid, exactHandler, legacyHandler, exactModeArgs, legacySignature;
 mock.module("next/server.js", {
   namedExports: { NextResponse: { json: (body, options) => Response.json(body, options) } },
 });
 mock.module(file("src/lib/payments/paystack.ts"), {
   namedExports: {
-    exactRoomWebhookMode: () => exactMode,
-    paystackWebhookIsValid: () => legacyValid,
+    exactRoomWebhookMode: (...args) => { exactModeArgs = args; return exactMode; },
+    paystackWebhookIsValid: (_body, signature) => { legacySignature = signature; return legacyValid; },
   },
 });
 mock.module(file("src/lib/payments/exact-room.ts"), {
@@ -31,10 +31,11 @@ mock.module(file("src/lib/payments/verification.ts"), {
 const { POST } = await import("../src/app/api/payments/paystack/webhook/route.ts");
 process.env.PAYSTACK_TEST_SECRET_KEY = "sk_test_example";
 const reference = `dccr_${"a".repeat(32)}`;
-const request = (ref = reference) => new Request("https://example.test/api/payments/paystack/webhook", {
-  method: "POST", headers: { "x-paystack-signature": "signature" },
-  body: JSON.stringify({ event: "charge.success", data: { reference: ref } }),
-});
+const bodyFor = (ref) => JSON.stringify({ event: "charge.success", data: { reference: ref } });
+const request = (ref = reference, headers = { "x-paystack-signature": "signature" }) =>
+  new Request("https://example.test/api/payments/paystack/webhook", {
+    method: "POST", headers, body: bodyFor(ref),
+  });
 
 test("rejects unsigned events without processing", async () => {
   exactMode = null; legacyValid = false;
@@ -52,6 +53,18 @@ test("valid exact-room events invoke independent verification with the signed mo
   assert.equal((await POST(request())).status, 200);
   assert.equal((await POST(request())).status, 200);
   assert.equal(calls, 2);
+  assert.deepEqual(exactModeArgs, [bodyFor(reference), null, "signature"]);
+  assert.equal(legacySignature, "signature");
+});
+
+test("passes Paystack-Signature to the mode verifier and keeps the legacy verifier separate", async () => {
+  exactMode = "test"; legacyValid = false;
+  const signature = "t=1760270400,v1=whk_test:signature";
+  exactHandler = async () => ({ status: "allocated" });
+  const response = await POST(request(reference, { "paystack-signature": signature }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(exactModeArgs, [bodyFor(reference), signature, null]);
+  assert.equal(legacySignature, null);
 });
 
 test("retries paid-but-unallocated events and preserves the legacy path", async () => {

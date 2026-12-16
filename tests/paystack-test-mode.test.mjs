@@ -79,6 +79,34 @@ test("rejects live keys and invalid amounts without contacting Paystack", async 
   });
 });
 
+test("uses a legacy-named test key for checkout and legacy webhooks without accepting live keys", async () => {
+  const previousLegacy = process.env.PAYSTACK_SECRET_KEY;
+  try {
+    await withFetch({
+      status: true,
+      data: { authorization_url: "https://checkout.paystack.com/test123", reference: input.reference },
+    }, async (calls) => {
+      delete process.env.PAYSTACK_TEST_SECRET_KEY;
+      process.env.PAYSTACK_SECRET_KEY = key;
+      await initializeExactRoomTestPayment(input);
+      assert.equal(calls[0][1].headers.Authorization, `Bearer ${key}`);
+      const body = '{"event":"charge.success"}';
+      const signature = createHmac("sha512", key).update(body).digest("hex");
+      assert.equal(exactRoomWebhookMode(body, null, signature), "test");
+
+      process.env.PAYSTACK_SECRET_KEY = "sk_live_example";
+      await assert.rejects(initializeExactRoomTestPayment(input), /test.*key/i);
+      assert.equal(exactRoomWebhookMode(body, null, signature), null);
+      process.env.PAYSTACK_SECRET_KEY = key;
+      process.env.PAYSTACK_TEST_SECRET_KEY = "sk_live_invalid";
+      await assert.rejects(initializeExactRoomTestPayment(input), /test.*key/i);
+    });
+  } finally {
+    if (previousLegacy === undefined) delete process.env.PAYSTACK_SECRET_KEY;
+    else process.env.PAYSTACK_SECRET_KEY = previousLegacy;
+  }
+});
+
 test("rejects an unexpected checkout reference or redirect destination", async () => {
   for (const data of [
     { authorization_url: "https://checkout.paystack.com/ok", reference: "another" },
@@ -167,12 +195,13 @@ test("live checkout requires explicit enablement and financial approval", () => 
   });
 
 test("checkout availability requires a valid key and callback origin as well as enablement", () => {
-  const names = ["EXACT_ROOM_PAYMENTS_ENABLED", "EXACT_ROOM_PAYMENT_MODE", "PAYSTACK_TEST_SECRET_KEY", "NEXT_PUBLIC_SITE_URL"];
+  const names = ["EXACT_ROOM_PAYMENTS_ENABLED", "EXACT_ROOM_PAYMENT_MODE", "PAYSTACK_TEST_SECRET_KEY", "PAYSTACK_SECRET_KEY", "NEXT_PUBLIC_SITE_URL"];
   const previous = Object.fromEntries(names.map((name) => [name, process.env[name]]));
   try {
     process.env.EXACT_ROOM_PAYMENTS_ENABLED = "true";
     process.env.EXACT_ROOM_PAYMENT_MODE = "test";
     delete process.env.PAYSTACK_TEST_SECRET_KEY;
+    delete process.env.PAYSTACK_SECRET_KEY;
     process.env.NEXT_PUBLIC_SITE_URL = "https://example.test";
     assert.equal(exactRoomCheckoutAvailable(), false);
     process.env.PAYSTACK_TEST_SECRET_KEY = "sk_test_example";
@@ -192,7 +221,57 @@ test("identifies the signed webhook environment without trusting the payload", a
     await withFetch({}, async () => {
       const body = '{"event":"charge.success"}';
       const signature = createHmac("sha512", key).update(body).digest("hex");
-      assert.equal(exactRoomWebhookMode(body, signature), "test");
-      assert.equal(exactRoomWebhookMode(`${body} `, signature), null);
+      assert.equal(exactRoomWebhookMode(body, null, signature), "test");
+      assert.equal(exactRoomWebhookMode(`${body} `, null, signature), null);
   });
+});
+
+test("verifies timestamped Paystack-Signature headers with the mode-specific signing secret", () => {
+  const names = [
+    "PAYSTACK_TEST_WEBHOOK_SIGNING_SECRET",
+    "PAYSTACK_LIVE_WEBHOOK_SIGNING_SECRET",
+    "PAYSTACK_TEST_SECRET_KEY",
+    "PAYSTACK_LIVE_SECRET_KEY",
+  ];
+  const previous = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  const body = '{"event":"charge.success","data":{"reference":"test"}}';
+  const timestamp = Math.floor(Date.now() / 1000);
+  const testSecret = "whsec_test_example";
+  const liveSecret = "whsec_live_example";
+  const signatureFor = (secret, time) =>
+    createHmac("sha512", secret).update(`${time}.${body}`).digest("hex");
+
+  try {
+    process.env.PAYSTACK_TEST_WEBHOOK_SIGNING_SECRET = testSecret;
+    process.env.PAYSTACK_LIVE_WEBHOOK_SIGNING_SECRET = liveSecret;
+    delete process.env.PAYSTACK_TEST_SECRET_KEY;
+    delete process.env.PAYSTACK_LIVE_SECRET_KEY;
+
+    const testHeader = `t=${timestamp},v1=whk_test:${signatureFor(testSecret, timestamp)}`;
+    const liveHeader = `t=${timestamp},v1=whk_live:${signatureFor(liveSecret, timestamp)}`;
+    assert.equal(exactRoomWebhookMode(body, testHeader), "test");
+    assert.equal(exactRoomWebhookMode(body, liveHeader), "live");
+    assert.equal(exactRoomWebhookMode(body, testHeader, "0".repeat(128)), "test");
+    assert.equal(
+      exactRoomWebhookMode(body, `t=${timestamp},v1=whk_old:${"0".repeat(128)},v1=whk_test:${signatureFor(testSecret, timestamp)}`),
+      "test",
+    );
+    assert.equal(
+      exactRoomWebhookMode(body, `t=${timestamp - 301},v1=whk_test:${signatureFor(testSecret, timestamp - 301)}`),
+      null,
+    );
+    assert.equal(
+      exactRoomWebhookMode(body, `t=${timestamp + 301},v1=whk_test:${signatureFor(testSecret, timestamp + 301)}`),
+      null,
+    );
+    assert.equal(
+      exactRoomWebhookMode(body, `t=${timestamp},t=${timestamp},v1=whk_test:${signatureFor(testSecret, timestamp)}`),
+      null,
+    );
+  } finally {
+    for (const name of names) {
+      if (previous[name] === undefined) delete process.env[name];
+      else process.env[name] = previous[name];
+    }
+  }
 });

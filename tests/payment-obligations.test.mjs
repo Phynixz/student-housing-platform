@@ -14,6 +14,7 @@ registerHooks({
     if (specifier === "server-only") return { url: "data:text/javascript,export%20%7B%7D", shortCircuit: true };
     if (specifier === "next/link") return nextResolve("next/link.js", context);
     if (specifier === "@/app/book/payment-actions") return nextResolve(file("src/app/book/payment-actions.ts"), context);
+    if (specifier === "@/components/ui/ActionSubmitButton") return nextResolve(file("src/components/ui/ActionSubmitButton.tsx"), context);
     if (specifier.startsWith("@/")) return nextResolve(file(`src/${specifier.slice(2)}.ts`), context);
     return nextResolve(specifier, context);
   },

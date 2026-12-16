@@ -113,6 +113,21 @@ test("verification errors mark the payment uncertain without allocating", async 
   assert.deepEqual(calls, ["rpc/mark_exact_room_checkout_uncertain"]);
 });
 
+test("an abandoned transaction remains reserved and does not allocate", async () => {
+  const calls = [];
+  request = async (path) => {
+    if (path.startsWith("exact_room_checkouts?")) return [stored];
+    calls.push(path);
+    if (path === "rpc/record_exact_room_checkout_verification") return "booking";
+    throw new Error("abandoned payments must not allocate");
+  };
+  gateway = { verify: async () => ({ transactionId: 99, status: "abandoned" }) };
+  assert.deepEqual(await verifyAndAllocateExactRoom(reference, { studentId: "student" }), {
+    bookingId: "booking", status: "pending",
+  });
+  assert.deepEqual(calls, ["rpc/record_exact_room_checkout_verification"]);
+});
+
 test("a server-verified terminal failure releases the booking for a new availability check", async () => {
   const calls = [];
   request = async (path, options) => {
