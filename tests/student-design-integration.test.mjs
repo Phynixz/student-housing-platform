@@ -6,8 +6,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const properties = [
-  { id: "one", name: "Oak House", university: "Campus A", area: "North", annualRent: 400000, facilities: ["Study room"], roomTypes: [{ name: "Private", annualRent: 400000, fees: [{ required: true, amount: 50000 }] }], availableRooms: 1 },
-  { id: "two", name: "Palm House", university: "Campus A", area: "South", annualRent: 250000, roomTypes: [{ name: "Shared", annualRent: 250000, fees: [] }, { name: "Private", annualRent: 490000, fees: [{ required: true, amount: 20000 }] }], availableRooms: 0 },
+  { id: "one", name: "Oak House", university: "Campus A", area: "North", annualRent: 400000, facilities: ["Study room"], utilities: ["Water supply"], roomTypes: [{ name: "Private", annualRent: 400000, fees: [{ required: true, amount: 50000 }] }], availableRooms: 1 },
+  { id: "two", name: "Palm House", university: "Campus A", area: "South", annualRent: 250000, facilities: ["Water supply"], roomTypes: [{ name: "Shared", annualRent: 250000, fees: [] }, { name: "Private", annualRent: 490000, fees: [{ required: true, amount: 20000 }] }], availableRooms: 0 },
   { id: "three", name: "Oak Hall", university: "Campus B", area: "North", annualRent: 300000, roomTypes: [{ name: "Private", annualRent: 300000, fees: [] }], availableRooms: 1 },
 ];
 const reactUrl = import.meta.resolve("react");
@@ -20,7 +20,9 @@ const mocks = {
   "@/lib/data/student-saved-properties": "export async function getStudentSavedPropertyIds() { return new Set(); }",
   "@/lib/pricing/annual-accommodation-cost": `export function getAnnualAccommodationCost(room) { const requiredFees = room.fees.filter((fee) => fee.required); return { requiredFees, total: room.annualRent + requiredFees.reduce((sum, fee) => sum + fee.amount, 0) }; }`,
   "@/components/property/PropertyCard": `import {createElement} from "${reactUrl}"; export default function PropertyCard({property}) { return createElement("article",null,property.name); }`,
-  "@/components/explore/ExploreFilters": `import {createElement} from "${reactUrl}"; export default function ExploreFilters({location}) { return createElement("span",{"data-search":location}); }`,
+  "@/components/explore/ExploreFilters": `export { default } from "${new URL("../src/components/explore/ExploreFilters.tsx", import.meta.url)}";`,
+  "@/components/explore/FacilityPicker": `export { default } from "${new URL("../src/components/explore/FacilityPicker.tsx", import.meta.url)}";`,
+  "@/components/forms/UniversitySearchSelect": "export default function UniversitySearchSelect() { return null; }",
   "@/components/property/InventoryUnavailable": "export default function InventoryUnavailable() { return null; }",
   "@/components/layout/CurrentYear": "export default function CurrentYear() { return 2026; }",
 };
@@ -38,7 +40,7 @@ registerHooks({
         format: "module",
         shortCircuit: true,
         source: ts.transpileModule(readFileSync(new URL(url), "utf8"), {
-          compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext },
+          compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2017 },
         }).outputText,
       };
     }
@@ -84,7 +86,7 @@ test("discovery combines the residence search with the selected institution", as
   }));
   assert.match(html, /Oak House/);
   assert.doesNotMatch(html, /Palm House|Oak Hall/);
-  assert.match(html, /data-search="Oak"/);
+  assert.match(html, /<input[^>]*name="location"[^>]*value="Oak"/);
   assert.match(html, /1 of 3 published residence/);
 });
 
@@ -104,6 +106,25 @@ test("discovery filters by a published facility with the active selection visibl
   assert.match(html, /Oak House/);
   assert.doesNotMatch(html, /Palm House|Oak Hall/);
   assert.match(html, /Remove Study room filter/);
+});
+
+test("discovery requires all selected facilities and removes one facility at a time", async () => {
+  const html = renderToStaticMarkup(await ExploreContent({
+    searchParams: Promise.resolve({ facility: ["Water supply", "Study room", " study ROOM ", ""], sort: "rent-low" }),
+  }));
+
+  assert.match(html, /Oak House/);
+  assert.doesNotMatch(html, /Palm House|Oak Hall/);
+  assert.match(html, /<button[^>]*aria-haspopup="dialog"[^>]*>.*?Facilities.*?2 selected/);
+  assert.match(html, /<dialog\b(?![^>]*\sopen=)/);
+  const checkedFacilities = [...html.matchAll(/<input(?=[^>]*name="facility")(?=[^>]*checked="")(?=[^>]*value="([^"]+)")[^>]*>/g)];
+  assert.deepEqual(checkedFacilities.map((match) => match[1]), ["Study room", "Water supply"]);
+
+  const removalLink = html.match(/href="([^"]+)" aria-label="Remove Water supply filter"/)?.[1];
+  assert.ok(removalLink, "The selected facility has its own removal link");
+  const query = new URL(removalLink.replaceAll("&amp;", "&"), "http://localhost").searchParams;
+  assert.deepEqual(query.getAll("facility"), ["Study room"]);
+  assert.equal(query.get("sort"), "rent-low");
 });
 
 test("room selection carries the exact physical room without putting a session in the URL", () => {

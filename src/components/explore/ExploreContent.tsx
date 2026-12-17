@@ -21,6 +21,16 @@ interface ExploreContentProps {
   }>;
 }
 
+function facilityNames(values: string[]) {
+  const names = new Map<string, string>();
+  for (const value of values) {
+    const label = value.trim();
+    const key = label.toLocaleLowerCase();
+    if (key && !names.has(key)) names.set(key, label);
+  }
+  return names;
+}
+
 export default async function ExploreContent({ searchParams }: ExploreContentProps) {
   const [params, propertyResult, universities, account] = await Promise.all([
     searchParams,
@@ -33,15 +43,20 @@ export default async function ExploreContent({ searchParams }: ExploreContentPro
   const area = params.area?.trim() ?? "";
   const budget = Number(params.budget) > 0 && Number.isFinite(Number(params.budget)) ? String(Number(params.budget)) : "";
   const roomType = params.roomType?.trim() ?? "";
-  const facility = (Array.isArray(params.facility) ? params.facility[0] : params.facility)?.trim() ?? "";
+  const selectedFacilities = facilityNames(Array.isArray(params.facility) ? params.facility : [params.facility ?? ""]);
   const sort = ["rent-low", "rent-high", "availability"].includes(params.sort ?? "") ? params.sort! : "recent";
-  const activeFilters = { location, university, area, budget, roomType, facility, sort: sort === "recent" ? "" : sort };
+  const activeFilters = { location, university, area, budget, roomType, sort: sort === "recent" ? "" : sort };
   const query = new URLSearchParams(Object.entries(activeFilters).filter(([, value]) => value));
+  for (const facility of selectedFacilities.values()) query.append("facility", facility);
   if (propertyResult.status === "inventory_unavailable") {
     return <InventoryUnavailable retryHref={query.size ? `/explore?${query}` : "/explore"} />;
   }
 
   const properties = propertyResult.properties;
+  const propertiesWithFacilities = properties.map((property) => ({
+    property,
+    facilities: facilityNames([...(property.facilities ?? []), ...(property.utilities ?? [])]),
+  }));
   const canSortInventory = !properties.some((property) => property.inventoryUnavailable);
   const isStudent = account.profile?.role === "student";
   const saved = isStudent ? await getStudentSavedPropertyIds().catch(() => null) : new Set<string>();
@@ -49,15 +64,15 @@ export default async function ExploreContent({ searchParams }: ExploreContentPro
   const requestedUniversity = university.toLocaleLowerCase();
   const requestedArea = area.toLocaleLowerCase();
   const requestedRoom = roomType.toLocaleLowerCase();
-  const requestedFacility = facility.toLocaleLowerCase();
+  const requestedFacilities = [...selectedFacilities.keys()];
   const maximum = budget ? Number(budget) : Number.POSITIVE_INFINITY;
 
-  const results = properties.flatMap((property) => {
+  const results = propertiesWithFacilities.flatMap(({ property, facilities }) => {
     const matchesUniversity = !requestedUniversity || property.university.toLocaleLowerCase() === requestedUniversity;
     const matchesArea = !requestedArea || property.area.toLocaleLowerCase().includes(requestedArea);
     const matchesLocation = !search || [property.name, property.university, property.area].some((value) => value.toLocaleLowerCase().includes(search));
-    const matchesFacility = !requestedFacility || [...(property.facilities ?? []), ...(property.utilities ?? [])].some((item) => item.trim().toLocaleLowerCase() === requestedFacility);
-    if (!matchesUniversity || !matchesArea || !matchesLocation || !matchesFacility) return [];
+    const matchesFacilities = requestedFacilities.every((facility) => facilities.has(facility));
+    if (!matchesUniversity || !matchesArea || !matchesLocation || !matchesFacilities) return [];
 
     const roomCosts = property.roomTypes
       .filter((room) => !requestedRoom || room.name.toLocaleLowerCase().includes(requestedRoom))
@@ -74,13 +89,19 @@ export default async function ExploreContent({ searchParams }: ExploreContentPro
   }
 
   const roomTypes = Array.from(new Set(properties.flatMap((property) => property.roomTypes.map((room) => room.name.trim()))));
-  const facilities = Array.from(new Set(properties.flatMap((property) => [...(property.facilities ?? []), ...(property.utilities ?? [])].map((item) => item.trim())).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  const facilityOptions = facilityNames([
+    ...propertiesWithFacilities.flatMap(({ facilities }) => [...facilities.values()]),
+    ...selectedFacilities.values(),
+  ]);
+  const facilities = [...facilityOptions]
+    .map(([key, label]) => ({ label, selected: selectedFacilities.has(key) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
   const chips = [
     { key: "location", label: location },
     { key: "university", label: university },
     { key: "area", label: area },
     { key: "roomType", label: roomType },
-    { key: "facility", label: facility },
+    ...Array.from(selectedFacilities.values(), (label) => ({ key: "facility", label })),
     { key: "budget", label: budget ? `Up to ₦${Number(budget).toLocaleString("en-NG")}` : "" },
   ].filter(({ label }) => label);
 
@@ -97,7 +118,7 @@ export default async function ExploreContent({ searchParams }: ExploreContentPro
       </header>
       <div className="dc-wrap grid items-start gap-5 py-6 sm:py-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-6 xl:gap-7">
         <aside aria-label="Property search filters">
-          <ExploreFilters key={query.toString()} {...{ universities, roomTypes, university, area, budget, roomType, location, canSortInventory, facilities, facility }} sort={sort === "availability" && !canSortInventory ? "recent" : sort} />
+          <ExploreFilters key={query.toString()} {...{ universities, roomTypes, university, area, budget, roomType, location, canSortInventory, facilities }} sort={sort === "availability" && !canSortInventory ? "recent" : sort} />
         </aside>
         <section aria-labelledby="property-results" className="min-w-0">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -110,8 +131,9 @@ export default async function ExploreContent({ searchParams }: ExploreContentPro
             <nav aria-label="Applied filters" className="mt-3 flex flex-wrap gap-2">
               {chips.map(({ key, label }) => {
                 const next = new URLSearchParams(query);
-                next.delete(key);
-                return <Link key={key} href={next.size ? `/explore?${next}` : "/explore"} aria-label={`Remove ${label} filter`} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[var(--border)] bg-white px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--ink)]">{label}<span aria-hidden="true">×</span></Link>;
+                if (key === "facility") next.delete(key, label);
+                else next.delete(key);
+                return <Link key={`${key}-${label}`} href={next.size ? `/explore?${next}` : "/explore"} aria-label={`Remove ${label} filter`} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[var(--border)] bg-white px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--ink)]">{label}<span aria-hidden="true">×</span></Link>;
               })}
             </nav>
           ) : null}

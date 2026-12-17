@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import FacilityPicker, { type FacilityOption } from "@/components/explore/FacilityPicker";
 import UniversitySearchSelect from "@/components/forms/UniversitySearchSelect";
 import type { University } from "@/lib/data/universities";
 
@@ -13,17 +14,15 @@ interface ExploreFiltersProps {
   sort: string;
   location: string;
   canSortInventory: boolean;
-  facilities: string[];
-  facility: string;
+  facilities: FacilityOption[];
 }
 
 const fieldClass = "dc-field";
 const budgets = [250000, 500000, 750000, 1000000, 1500000, 2000000, 3000000, 5000000, 10000000];
 
-export default function ExploreFilters({ universities, roomTypes, university, area, budget, roomType, sort, location, canSortInventory, facilities, facility }: ExploreFiltersProps) {
+export default function ExploreFilters({ universities, roomTypes, university, area, budget, roomType, sort, location, canSortInventory, facilities }: ExploreFiltersProps) {
   const roomOptions = Array.from(new Set([...roomTypes, roomType])).filter(Boolean).sort((a, b) => a.localeCompare(b));
-  const facilityOptions = Array.from(new Set([...facilities, facility])).filter(Boolean);
-  const extraCount = [area, budget, roomType, facility].filter(Boolean).length;
+  const extraCount = [area, budget, roomType].filter(Boolean).length;
   const customBudget = Number(budget) > 0 && !budgets.includes(Number(budget));
 
   return (
@@ -60,7 +59,7 @@ export default function ExploreFilters({ universities, roomTypes, university, ar
           <span aria-hidden="true" className="group-open:rotate-90">▸</span>
           More filters {extraCount > 0 ? `(${extraCount})` : ""}
         </summary>
-        <div className="grid grid-cols-1 gap-3 pt-2 sm:max-lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 pt-2 sm:max-lg:grid-cols-3">
           <label className="min-w-0">
             <span className="mb-1.5 block text-xs font-bold">Neighbourhood</span>
             <input name="area" defaultValue={area} placeholder="Any neighbourhood" className={fieldClass} />
@@ -81,17 +80,9 @@ export default function ExploreFilters({ universities, roomTypes, university, ar
               {roomOptions.map((type) => <option key={type}>{type}</option>)}
             </select>
           </label>
-          {facilityOptions.length ? (
-            <label className="min-w-0">
-              <span className="mb-1.5 block text-xs font-bold">Listed facility</span>
-              <select name="facility" defaultValue={facility} className={fieldClass}>
-                <option value="">Any facility</option>
-                {facilityOptions.map((item) => <option key={item}>{item}</option>)}
-              </select>
-            </label>
-          ) : null}
         </div>
       </details>
+      {facilities.length ? <FacilityPicker facilities={facilities} /> : null}
       <button type="submit" className="dc-button mt-3 w-full">Apply filters</button>
     </form>
   );
