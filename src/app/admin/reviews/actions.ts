@@ -159,9 +159,13 @@ export async function reviewPropertyDetails(formData: FormData) {
       const missingPublicationFunction = error instanceof Error &&
         /"code"\s*:\s*"PGRST202"/.test(error.message) &&
         error.message.includes("publish_approved_property_details");
+      const missingListingContent = error instanceof Error &&
+        /"message"\s*:\s*"The listing needs a description of at least 20 characters and a photo\."/.test(error.message);
       returnToDetailQueue(
         missingPublicationFunction
           ? "Details are approved, but the listing publication database update is not configured. Contact the platform team."
+          : missingListingContent
+            ? "Ask the landlord to save a new property details draft, add a description of at least 20 characters and a photo, then resubmit it for review."
           : "Details are approved, but publication could not be confirmed. Check the listing status, verify the landlord and listing requirements, then retry if needed.",
         "error",
         true,

@@ -442,6 +442,29 @@ test("publication failure remains visible and permits retrying an approved submi
   } finally { console.error = originalError; }
 });
 
+test("explains missing listing description or photos when publication is blocked", async () => {
+  const state = setup();
+  const secret = state.secret;
+  state.secret = async (path, options) => {
+    if (path === "rpc/publish_approved_property_details") {
+      throw new Error('Supabase server request failed with status 400: {"code":"P0001","message":"The listing needs a description of at least 20 characters and a photo."}');
+    }
+    return secret(path, options);
+  };
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    await assert.rejects(reviewPropertyDetails(form({
+      submissionId: "submission", decision: "retry_photos",
+    })), (error) => {
+      const url = new URL(error.message.replace("REDIRECT:", ""), "https://example.test");
+      assert.match(url.searchParams.get("error"), /description of at least 20 characters and a photo/i);
+      assert.match(url.searchParams.get("error"), /landlord/i);
+      return true;
+    });
+  } finally { console.error = originalError; }
+});
+
 test("missing publication migration is reported explicitly", async () => {
   const state = setup();
   const secret = state.secret;
