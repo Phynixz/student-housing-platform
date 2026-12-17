@@ -20,7 +20,8 @@ export default function ActionSubmitButton({
   name,
   value,
 }: ActionSubmitButtonProps) {
-  const { pending } = useFormStatus();
+  const { pending, data } = useFormStatus();
+  const submitting = pending && (!name || value === undefined || data?.get(name) === value);
 
   return (
     <button
@@ -28,10 +29,10 @@ export default function ActionSubmitButton({
       disabled={pending || disabled}
       name={name}
       value={value}
-      aria-busy={pending || undefined}
+      aria-busy={submitting || undefined}
       className={`${className} disabled:cursor-wait disabled:opacity-70`}
     >
-      {pending ? (
+      {submitting ? (
         <span className="inline-flex items-center gap-2" role="status">
           <span
             aria-hidden="true"
