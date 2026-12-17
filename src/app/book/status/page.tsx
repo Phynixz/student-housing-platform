@@ -6,7 +6,7 @@ import ExactRoomPaymentSummary from "@/components/booking/ExactRoomPaymentSummar
 import StudentSiteFooter from "@/components/layout/StudentSiteFooter";
 import StudentSiteHeader from "@/components/layout/StudentSiteHeader";
 import { getCurrentAccount } from "@/lib/data/account";
-import { canResumeExactRoomCheckout, getStudentCheckouts, isVerifiedCheckout } from "@/lib/data/exact-room-checkouts";
+import { canRecheckExactRoomPayment, canResumeExactRoomCheckout, getStudentCheckouts, isVerifiedCheckout } from "@/lib/data/exact-room-checkouts";
 import { getExactRoomPaymentObligation } from "@/lib/data/payment-obligations";
 import { getExactRoomBooking } from "@/lib/data/room-bookings";
 import { exactRoomCheckoutAvailable } from "@/lib/payments/paystack";
@@ -94,6 +94,7 @@ async function StatusContent({
         canPay={(booking.status === "held" && !booking.payment_started_at)
           || (Boolean(checkout) && booking.status === "payment_pending"
             && canResumeExactRoomCheckout(checkout!))}
+        recheckReference={checkout && canRecheckExactRoomPayment(checkout, booking.status) ? checkout.reference : undefined}
         receiptReference={checkout && isVerifiedCheckout(checkout) ? checkout.reference : undefined}
       />
     </>

@@ -109,6 +109,20 @@ test("offers checkout only after a stored obligation and explicit enablement", (
   })), /Pay now/);
 });
 
+test("offers a server-side payment recheck for an unresolved checkout", () => {
+  const props = {
+    bookingId: "booking", canPrepare: false, error: false,
+    summary: { status: "available", obligation: { fee_snapshot: [], amount_kobo: 100075 } },
+  };
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(ExactRoomPaymentSummary, props)), /Check payment status/);
+  const html = renderToStaticMarkup(React.createElement(ExactRoomPaymentSummary, {
+    ...props, recheckReference: "dccr_test",
+  }));
+  assert.match(html, /Check payment status/);
+  assert.match(html, /href="\/book\/payment\/verify\?reference=dccr_test"/);
+  assert.doesNotMatch(html, /Pay now/);
+});
+
 test("preserves kobo at the largest supported amount", () => {
   const html = renderToStaticMarkup(React.createElement(ExactRoomPaymentSummary, {
     bookingId: "booking", canPrepare: false, error: false,

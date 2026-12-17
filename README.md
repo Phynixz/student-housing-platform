@@ -166,8 +166,9 @@ Before enabling public signups or payments, verify the target database schema, a
   and the complete deployment checks. Never perform a live charge without approval.
 - Only a server-verified terminal failure releases a payment-started reservation.
   Pending, abandoned and inconclusive results retain the exact slot until reconciled;
-  the initial hold expiry does not release a payment-started reservation. The admin
-  action supports retrying verification; there is no automated reconciliation scheduler.
+  the initial hold expiry does not release a payment-started reservation. Students can
+  recheck an unresolved payment from their booking status; the admin action also
+  supports retrying verification. There is no automated reconciliation scheduler.
 
 ### Deployed test database checklist
 

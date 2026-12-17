@@ -15,6 +15,7 @@ export default function ExactRoomPaymentSummary({
   error,
   checkoutAvailable = false,
   checkoutMessage,
+  recheckReference,
   receiptReference,
   canPay = canPrepare,
 }: {
@@ -24,6 +25,7 @@ export default function ExactRoomPaymentSummary({
   error: boolean;
   checkoutAvailable?: boolean;
   checkoutMessage?: string;
+  recheckReference?: string;
   receiptReference?: string;
   canPay?: boolean;
 }) {
@@ -50,6 +52,7 @@ export default function ExactRoomPaymentSummary({
             {checkoutMessage === "pending" ? <p role="status" className="mt-3 text-sm text-[var(--muted)]">Checkout is being processed. Your reservation remains protected while it is reconciled.</p> : null}
             {checkoutMessage === "failed" ? <p role="status" className="mt-3 text-sm text-[var(--muted)]">Paystack confirmed that this payment did not complete. This booking no longer holds the room; check availability again before starting a new booking.</p> : null}
             {receiptReference ? <Link className="mt-4 inline-flex font-bold underline" href={`/account/payments/receipt?reference=${encodeURIComponent(receiptReference)}`}>View payment receipt</Link> : null}
+            {recheckReference ? <p className="mt-4"><a className="font-bold underline" href={`/book/payment/verify?reference=${encodeURIComponent(recheckReference)}`}>Check payment status</a></p> : null}
             {checkoutAvailable && canPay ? (
               <form action={startExactRoomPayment} className="mt-4">
                 <input type="hidden" name="bookingId" value={bookingId} />

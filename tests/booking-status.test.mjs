@@ -52,7 +52,7 @@ const { default: StudentBookingList } = await import("../src/components/account/
 const { default: StudentPaymentAttempts } = await import("../src/components/account/StudentPaymentAttempts.tsx");
 const { default: StudentAccountOverview } = await import("../src/components/account/StudentAccountOverview.tsx");
 const { default: PhysicalRoomSelection } = await import("../src/components/property/PhysicalRoomSelection.tsx");
-const { canResumeExactRoomCheckout } = await import("../src/lib/data/exact-room-checkouts.ts");
+const { canRecheckExactRoomPayment, canResumeExactRoomCheckout } = await import("../src/lib/data/exact-room-checkouts.ts");
 const { default: StudentBookingsPage } = await import("../src/app/account/bookings/page.tsx");
 const booking = {
   booking_id: "booking",
@@ -102,6 +102,19 @@ test("only an unverified pending checkout can be resumed", () => {
   assert.equal(canResumeExactRoomCheckout({ ...checkout, tenant_booking_payment_attempts: { status: "uncertain" } }), false);
   assert.equal(canResumeExactRoomCheckout({ ...checkout, gateway_status: "pending" }), false);
   assert.equal(canResumeExactRoomCheckout({ ...checkout, initialization_status: "uncertain" }), false);
+});
+
+test("payment rechecking is available only for unresolved initialized checkouts", () => {
+  const checkout = {
+    initialization_status: "ready", gateway_status: "pending",
+    tenant_booking_payment_attempts: { status: "uncertain" },
+  };
+  assert.equal(canRecheckExactRoomPayment(checkout, "payment_pending"), true);
+  assert.equal(canRecheckExactRoomPayment({ ...checkout, initialization_status: "uncertain" }, "reconciliation_required"), true);
+  assert.equal(canRecheckExactRoomPayment({ ...checkout, tenant_booking_payment_attempts: { status: "succeeded" } }, "paid_awaiting_allocation"), true);
+  assert.equal(canRecheckExactRoomPayment({ ...checkout, initialization_status: "initializing" }, "payment_pending"), false);
+  assert.equal(canRecheckExactRoomPayment({ ...checkout, tenant_booking_payment_attempts: { status: "failed" } }, "payment_failed"), false);
+  assert.equal(canRecheckExactRoomPayment(checkout, "allocated"), false);
 });
 
 test("student booking list directs held bookings to status instead of claiming payment is unavailable", () => {

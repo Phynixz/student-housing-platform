@@ -45,6 +45,14 @@ export function canResumeExactRoomCheckout(checkout: StudentCheckout) {
     && checkout.tenant_booking_payment_attempts.status === "pending";
 }
 
+export function canRecheckExactRoomPayment(checkout: StudentCheckout, bookingStatus: string) {
+  const paymentStatus = checkout.tenant_booking_payment_attempts.status;
+  return checkout.initialization_status !== "initializing"
+    && (bookingStatus === "payment_pending" || bookingStatus === "reconciliation_required"
+      ? paymentStatus === "pending" || paymentStatus === "uncertain"
+      : bookingStatus === "paid_awaiting_allocation" && paymentStatus === "succeeded");
+}
+
 export function formatKobo(kobo: number) {
   return `₦${new Intl.NumberFormat("en-NG").format(Math.floor(kobo / 100))}.${String(kobo % 100).padStart(2, "0")}`;
 }
