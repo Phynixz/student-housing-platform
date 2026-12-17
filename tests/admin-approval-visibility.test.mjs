@@ -70,11 +70,14 @@ test("approved property details do not imply a draft listing is public", async (
   assert.match(html, /Listing status:.*draft/i);
   assert.match(html, /Property verification:.*unverified/i);
   assert.match(html, /Not public/);
+  assert.match(html, /Publish approved listing/);
   assert.match(html, /href="\/admin\/inventory\?propertyId=property#rooms"/);
 });
 
 test("only published and verified listings are shown as public", async () => {
-  assert.match(await renderReview("published", "verified"), /Published and verified/);
+  const published = await renderReview("published", "verified");
+  assert.match(published, /Published and verified/);
+  assert.doesNotMatch(published, /Publish approved listing/);
   assert.match(await renderReview("published", "pending"), /Not public/);
 });
 

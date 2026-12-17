@@ -175,7 +175,7 @@ export default async function AdminReviewContent({
       <ol className="admin-review-process" aria-label="How property review works">
         <li><strong>1. Review submitted details</strong><span>Check features, photos, and room and rent proposals.</span></li>
         <li><strong>2. Confirm the provider</strong><span>Check that the landlord or agent is verified.</span></li>
-        <li><strong>3. Decide on publication</strong><span>Review the listing after the landlord submits it separately.</span></li>
+        <li><strong>3. Publish the listing</strong><span>Approving the property details also publishes a ready listing for a verified landlord.</span></li>
       </ol>
       <nav className="admin-review-queues" aria-label="Review queues">
         {reviewQueues.map(({ id, label }) => (
@@ -614,6 +614,9 @@ export default async function AdminReviewContent({
                                   className="mt-2 w-full resize-y rounded-xl border border-[var(--border)] bg-white px-3.5 py-3 text-sm leading-6 outline-none focus:border-[var(--emerald)] focus:ring-2 focus:ring-emerald-100"
                                 />
                               </label>
+                              <p className="mt-3 text-xs leading-5 text-[var(--muted)]">
+                                Approval also publishes the listing after photos are processed, provided the landlord is verified and the listing is ready.
+                              </p>
                               <div className="mt-4 grid gap-2">
                                 <ActionSubmitButton
                                   name="decision"
@@ -621,7 +624,7 @@ export default async function AdminReviewContent({
                                   pendingText="Approving…"
                                   className="w-full rounded-xl bg-[var(--forest)] px-4 py-3 text-sm font-bold text-white"
                                 >
-                                  Approve details
+                                  Approve and publish
                                 </ActionSubmitButton>
                                 <ActionSubmitButton
                                   name="decision"
@@ -641,8 +644,8 @@ export default async function AdminReviewContent({
                                 </ActionSubmitButton>
                               </div>
                             </form>
-                          ) : submission.status === "approved" &&
-                            !submission.photos_published_at ? (
+                          ) : submission.status === "approved" && property &&
+                          (!submission.photos_published_at || ["draft", "rejected", "pending_review"].includes(property.publication_status)) ? (
                             <form
                               id="detail-decision"
                               action={reviewPropertyDetails}
@@ -660,10 +663,10 @@ export default async function AdminReviewContent({
                               <ActionSubmitButton
                                 name="decision"
                                 value="retry_photos"
-                                pendingText="Publishing photos…"
+                                pendingText="Publishing listing…"
                                 className="w-full rounded-xl bg-[var(--forest)] px-4 py-3 text-sm font-bold text-white"
                               >
-                                Retry photo publication
+                                {submission.photos_published_at ? "Publish approved listing" : "Retry photos and publish"}
                               </ActionSubmitButton>
                             </form>
                           ) : (

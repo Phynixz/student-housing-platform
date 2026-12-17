@@ -15,6 +15,7 @@ const mocks = {
     export async function supabaseSecretRest(path) {
       globalThis.photoPublicationTest.requests.push(path);
       if (path.startsWith('property_detail_submissions?')) return [{property_id:'property',photo_paths:['property/submission/photo.jpg'],photos_published_at:null}];
+      if (path === 'rpc/publish_approved_property_details') return 'property';
       return null;
     }
   `,
@@ -68,6 +69,7 @@ test("copies an approved photo when Storage reports a missing object as HTTP 400
   assert.equal(result.copies.length, 1);
   assert.deepEqual(result.copies[0], ["property-detail-staging", "property-images", "property/submission/photo.jpg"]);
   assert.ok(result.requests.includes("rpc/finish_property_detail_photo_publication"));
+  assert.ok(result.requests.indexOf("rpc/publish_approved_property_details") > result.requests.indexOf("rpc/finish_property_detail_photo_publication"));
   const destination = new URL(result.redirect.slice("REDIRECT:".length), "https://workspace.invalid");
   assert.equal(destination.pathname, "/admin/reviews");
   assert.ok(destination.searchParams.has("message"));
@@ -86,6 +88,7 @@ test("does not copy or finish publication after an unrelated Storage error", asy
     ));
     assert.equal(result.copies.length, 0);
     assert.ok(!result.requests.includes("rpc/finish_property_detail_photo_publication"));
+    assert.ok(!result.requests.includes("rpc/publish_approved_property_details"));
     assert.match(result.redirect, /error=/);
   } finally {
     console.error = originalError;

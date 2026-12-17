@@ -80,6 +80,7 @@ export function listingNextAction({ propertyId, publication, detailStatus, descr
       if (photoPublicationPending || detailStatus === "pending_review" || detailStatus === undefined) return null;
       return { label: "Add property photos", href: base + (detailStatus === null ? "/images" : "/details#property-photos"), priority: 1 };
     }
+    if (detailStatus === "approved") return null;
     if (detailStatus === undefined || detailStatus === "pending_review" || photoPublicationPending) return null;
     return { label: "Submit listing for review", href: base + "#agency-review", priority: 1 };
   }

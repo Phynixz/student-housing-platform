@@ -99,7 +99,7 @@ clearly labeled drafts pending operator and legal review.
 
 ## Existing provider listing (marketplace baseline)
 
-Sign in as a landlord and open My Properties. Register the basics, institution, amenities and room proposal. Save the draft, then add photos and submit the details. Resume a saved draft from My Properties. Once the details are approved, review the separate listing status and use Submit listing for review when the listing is ready. De Crown Agency publishes the listing after its own review. This records the current marketplace workflow; target annual rent/fee changes are landlord proposals that require De Crown Agency approval and an effective date. Agents are managed by the platform team, not through public signup. Listing forms are not available to guests; public listing information remains viewable without an account.
+Sign in as a landlord and open My Properties. Register the basics, institution, amenities and room proposal. Save the draft, then add photos and submit the details. Resume a saved draft from My Properties. Agency approval publishes a ready listing once its photos are processed and the landlord is verified; the agency can retry if publication is incomplete. Physical rooms still require agency registration. This records the current marketplace workflow; target annual rent/fee changes are landlord proposals that require De Crown Agency approval and an effective date. Agents are managed by the platform team, not through public signup. Listing forms are not available to guests; public listing information remains viewable without an account.
 
 ## Admin verification
 

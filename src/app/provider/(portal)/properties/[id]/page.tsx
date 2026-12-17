@@ -259,7 +259,7 @@ async function PropertyDetailContent({
         publicationStatus={property.publication_status}
         verificationStatus={property.verification_status}
         roomTypeCount={property.room_types.length}
-        listingAction={canSubmit && !listingBlocker && !listingSubmissionStatusBlocker ? (
+        listingAction={canSubmit && latestDetails?.status !== "approved" && !listingBlocker && !listingSubmissionStatusBlocker ? (
           <ActionStateForm action={submitPropertyForReview}>
             <input type="hidden" name="propertyId" value={property.id} />
             <ActionSubmitButton pendingText="Sending listing…" className="min-h-10 rounded-lg bg-[var(--portal-navy)] px-4 text-sm font-semibold text-white hover:bg-[var(--portal-blue)]">

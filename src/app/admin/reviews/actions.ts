@@ -40,7 +40,7 @@ async function publishApprovedPhotos(submissionId: string) {
     throw new Error("Approved property details submission not found.");
   }
   if (submission.photos_published_at) {
-    return;
+    return submission.property_id;
   }
 
   for (const path of submission.photo_paths) {
@@ -65,6 +65,7 @@ async function publishApprovedPhotos(submissionId: string) {
     method: "POST",
     body: JSON.stringify({ p_submission_id: submissionId }),
   });
+  return submission.property_id;
 }
 
 export async function reviewPropertyDetails(formData: FormData) {
@@ -133,12 +134,35 @@ export async function reviewPropertyDetails(formData: FormData) {
   }
 
   if (decision === "approved" || decision === "retry_photos") {
+    let approvedPropertyId: string;
     try {
-      await publishApprovedPhotos(submissionId);
+      approvedPropertyId = await publishApprovedPhotos(submissionId);
     } catch (error) {
       console.error("Approved property photo publication failed.", error);
       returnToDetailQueue(
-        "Details are approved, but photo publication is incomplete. Retry publication from the review queue. Listing publication is a separate decision.",
+        "Details are approved, but photo publication is incomplete. Retry publication from the review queue.",
+        "error",
+        true,
+      );
+    }
+
+    try {
+      const publishedPropertyId = await supabaseSecretRest<string>("rpc/publish_approved_property_details", {
+        method: "POST",
+        body: JSON.stringify({ p_submission_id: submissionId, p_notes: notes }),
+      });
+      if (publishedPropertyId !== approvedPropertyId) {
+        throw new Error("Publication returned an unexpected property.");
+      }
+    } catch (error) {
+      console.error("Approved property listing publication failed.", error);
+      const missingPublicationFunction = error instanceof Error &&
+        /"code"\s*:\s*"PGRST202"/.test(error.message) &&
+        error.message.includes("publish_approved_property_details");
+      returnToDetailQueue(
+        missingPublicationFunction
+          ? "Details are approved, but the listing publication database update is not configured. Contact the platform team."
+          : "Details are approved, but publication could not be confirmed. Check the listing status, verify the landlord and listing requirements, then retry if needed.",
         "error",
         true,
       );
@@ -147,7 +171,7 @@ export async function reviewPropertyDetails(formData: FormData) {
 
   returnToDetailQueue(
     decision === "approved" || decision === "retry_photos"
-      ? "Property details approved and photo processing completed. Listing publication is a separate decision."
+      ? "Property approved and published."
       : decision === "changes_requested"
         ? "Changes requested. The landlord can now revise and resubmit."
         : "Property details submission rejected.",

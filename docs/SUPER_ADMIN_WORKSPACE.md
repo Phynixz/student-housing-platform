@@ -2,9 +2,9 @@
 
 The agency dashboard links to open decisions and exceptions. The property register covers publication and verification across property records. Listing reviews handle provider verification, publication decisions and property detail submissions. Sessions and rooms share the inventory workspace. Support cases, reported listings and moderation events share Operations. Checkout attempts, exact allocations and provider account setup share Payments.
 
-Approving property details does not publish the listing. The landlord must submit the listing separately, with a description of at least 20 characters and at least one listing photo, for the agency's publication review. Approved detail photos awaiting publication must be completed by the agency.
+Approving property details also publishes the listing once its photos are processed, the landlord is verified, and the listing meets its readiness requirements. If processing or publication fails, the agency can retry from the approved submission. Existing approved but unpublished submissions can be published from the same review screen; they are not published automatically in bulk.
 
-The listing review checks those description and photo requirements again before publication. If either is missing, return the listing with feedback for correction. A published listing without a room type is not discoverable by students; physical room availability remains a separate agency-managed step.
+Publication requires a description of at least 20 characters, at least one listing photo and an approved room type. Physical room availability remains a separate agency-managed step.
 
 The property register opens the evidence for a published listing. Its Disable listing control is unavailable until the agency backend supports an audited published-to-unpublished transition. The existing atomic review operation accepts decisions on pending listings.
 
