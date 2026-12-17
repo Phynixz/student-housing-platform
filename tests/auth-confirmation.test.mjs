@@ -1,16 +1,25 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
+import { registerHooks, stripTypeScriptTypes } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { mock, test } from "node:test";
 
 const file = (path) => pathToFileURL(resolve(path)).href;
+const emptyBuildActions = `${file("src/app/login/actions.ts")}?empty-build-origin`;
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier.startsWith("@/")) return nextResolve(file(`src/${specifier.slice(2)}.ts`), context);
     if (specifier === "next/navigation" || specifier === "next/headers") return nextResolve(`${specifier}.js`, context);
     return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (url === emptyBuildActions) {
+      const source = readFileSync("src/app/login/actions.ts", "utf8")
+        .replaceAll("process.env.NEXT_PUBLIC_SITE_URL", '""');
+      return { format: "module", source: stripTypeScriptTypes(source), shortCircuit: true };
+    }
+    return nextLoad(url, context);
   },
 });
 
@@ -52,6 +61,7 @@ mock.module(file("src/lib/supabase/authenticated-rest.ts"), {
 });
 
 const { login, signup, resendConfirmation } = await import("../src/app/login/actions.ts");
+const { signup: signupWithEmptyBuildOrigin } = await import(emptyBuildActions);
 const { createLandlordProfile } = await import("../src/app/provider/onboarding/actions.ts");
 const { confirmationDestination, safeNextPath } = await import("../src/lib/supabase/auth-shared.ts");
 
@@ -79,9 +89,12 @@ test("production signup requires an explicitly configured non-local HTTPS origin
   const previousSite = process.env.NEXT_PUBLIC_SITE_URL;
   process.env.NODE_ENV = "production";
   try {
-    for (const site of ["", "https://localhost:3000"]) {
-      process.env.NEXT_PUBLIC_SITE_URL = site;
-      await assert.rejects(signup(signupForm()), /REDIRECT:\/signup\?/);
+    for (const site of [undefined, "", "  ", "not a URL", "http://app.example.test", "https://localhost:3000", "https://sub.localhost", "https://127.0.0.1", "https://[::1]", "https://0.0.0.0"]) {
+      if (site === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+      else process.env.NEXT_PUBLIC_SITE_URL = site;
+      for (const role of ["student", "provider"]) {
+        await assert.rejects(signup(signupForm(role)), /REDIRECT:\/signup\?/);
+      }
     }
     assert.equal(signupCalls.length, 0);
   } finally {
@@ -93,7 +106,9 @@ test("production signup requires an explicitly configured non-local HTTPS origin
 
 test("signup uses the configured callback and sends new students and landlords to check email", async () => {
   settings = { mailer_autoconfirm: false }; signupCalls = []; sessionClears = 0; verifierStores = 0;
+  const previousNodeEnv = process.env.NODE_ENV;
   const previousSite = process.env.NEXT_PUBLIC_SITE_URL;
+  process.env.NODE_ENV = "production";
   process.env.NEXT_PUBLIC_SITE_URL = "https://app.example.test";
   try {
     for (const role of ["student", "provider"]) {
@@ -114,6 +129,28 @@ test("signup uses the configured callback and sends new students and landlords t
     assert.equal(studentCallback.searchParams.get("next"), "/account");
     assert.match(landlordCallback.searchParams.get("next"), /^\/provider\/onboarding/);
   } finally {
+    process.env.NODE_ENV = previousNodeEnv;
+    if (previousSite === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+    else process.env.NEXT_PUBLIC_SITE_URL = previousSite;
+  }
+});
+
+test("signup uses the runtime origin when the build inlined an empty origin", async () => {
+  settings = { mailer_autoconfirm: false }; signupCalls = [];
+  const previousNodeEnv = process.env.NODE_ENV;
+  const previousSite = process.env.NEXT_PUBLIC_SITE_URL;
+  process.env.NODE_ENV = "production";
+  process.env.NEXT_PUBLIC_SITE_URL = "https://app.example.test";
+  try {
+    for (const role of ["student", "provider"]) {
+      await assert.rejects(signupWithEmptyBuildOrigin(signupForm(role)), /REDIRECT:\/auth\/check-email\?/);
+    }
+    assert.deepEqual(signupCalls.map((call) => call[3]), ["student", "provider"]);
+    for (const call of signupCalls) {
+      assert.equal(new URL(call[4]).origin, "https://app.example.test");
+    }
+  } finally {
+    process.env.NODE_ENV = previousNodeEnv;
     if (previousSite === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
     else process.env.NEXT_PUBLIC_SITE_URL = previousSite;
   }

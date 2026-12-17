@@ -33,9 +33,14 @@ list:
 > `localhost`.
 
 Also set `NEXT_PUBLIC_SITE_URL` in the deployment environment to the same public
-origin. The app uses it to build confirmation and recovery links; when it is
-missing, the app falls back to the request origin, which may not be
-allow-listed.
+origin. In Netlify, set it for the deploy context in use and include both the
+**Builds** and **Functions** scopes (or use all scopes). Use the Netlify UI,
+CLI, or API rather than `netlify.toml` for the Functions scope. Create a new
+deploy after changing the value or scope; existing deploys retain their original
+environment. Next.js can embed a public variable's build-time value, while the
+authentication action also reads the Functions runtime value. In production,
+missing or invalid origins stop signup and recovery; the app never falls back
+to request headers. Development can use the request origin.
 
 Then open **Authentication → Sign In / Providers → Email** and make sure
 **Confirm email** is enabled. The application does not create an authenticated

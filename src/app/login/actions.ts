@@ -80,7 +80,13 @@ function checkEmailRedirectUrl(
 }
 
 async function requestOrigin(): Promise<string | null> {
-  const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  // Turbopack can inline public environment variables even through an alias.
+  const runtimeSiteUrl: unknown = Reflect.get(process.env, "NEXT_PUBLIC_SITE_URL");
+  const configuredSiteUrl = (
+    typeof runtimeSiteUrl === "string"
+      ? runtimeSiteUrl
+      : process.env.NEXT_PUBLIC_SITE_URL
+  )?.trim();
 
   if (configuredSiteUrl) {
     try {
