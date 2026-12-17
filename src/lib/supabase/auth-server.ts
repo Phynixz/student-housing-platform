@@ -10,8 +10,10 @@ import {
   type SupabaseAuthUser,
 } from "@/lib/supabase/auth-shared";
 import { supabasePublicConfig } from "@/lib/supabase/config";
+import { isSupabaseSecretKeyConfigured, supabaseSecretRest } from "@/lib/supabase/secret-rest";
 
 interface AuthErrorPayload {
+  code?: string;
   message?: string;
   msg?: string;
   error_description?: string;
@@ -19,13 +21,17 @@ interface AuthErrorPayload {
 }
 
 function authErrorMessage(payload: AuthErrorPayload, fallback: string) {
-  return (
-    payload.message ??
-    payload.msg ??
-    payload.error_description ??
-    payload.error ??
-    fallback
-  );
+  const known: Record<string, string> = {
+    invalid_credentials: "Invalid login credentials",
+    email_not_confirmed: "Email not confirmed",
+    user_already_exists: "User already registered",
+    email_exists: "User already registered",
+    over_email_send_rate_limit: "Email rate limit exceeded",
+    over_request_rate_limit: "Too many requests",
+  };
+  const code = typeof payload.code === "string" ? payload.code : "";
+  console.error("Authentication request failed.", { code: Object.hasOwn(known, code) ? code : "unexpected" });
+  return Object.hasOwn(known, code) ? known[code] : fallback;
 }
 
 async function readAuthPayload(response: Response) {
@@ -176,6 +182,7 @@ export async function adoptAuthTokens(
   });
 
   if (!response.ok) {
+    console.error("Authentication session verification failed.", { status: response.status });
     return {
       user: null,
       error: "We could not verify the confirmation session.",
@@ -226,8 +233,8 @@ export async function getAuthSettings(): Promise<SupabaseAuthSettings | null> {
     }
 
     return (await response.json()) as SupabaseAuthSettings;
-  } catch (error) {
-    console.error("Could not read Supabase Auth settings.", error);
+  } catch {
+    console.error("Could not read Supabase Auth settings.");
     return null;
   }
 }
@@ -251,6 +258,7 @@ export async function signInWithPassword(email: string, password: string) {
     | AuthErrorPayload;
 
   if (!response.ok) {
+    console.error("Authentication sign-in failed.", { status: response.status });
     return {
       session: null,
       error: authErrorMessage(payload as AuthErrorPayload, "Unable to sign in."),
@@ -278,6 +286,10 @@ export async function signUpWithPassword(
   accountType: AccountType,
   emailRedirectTo?: string,
 ) {
+  if (!isSupabaseSecretKeyConfigured()) {
+    console.error("Signup profile verification is unavailable: server configuration missing.");
+    return { session: null, user: null, error: "Unable to create your account." };
+  }
   const signupUrl = new URL(`${supabasePublicConfig.url}/auth/v1/signup`);
 
   if (emailRedirectTo) {
@@ -306,6 +318,7 @@ export async function signUpWithPassword(
     | AuthErrorPayload;
 
   if (!response.ok) {
+    console.error("Authentication signup failed.", { status: response.status });
     return {
       session: null,
       user: null,
@@ -331,8 +344,27 @@ export async function signUpWithPassword(
   const user =
     "user" in payload
       ? ((payload as { user?: SupabaseAuthUser }).user ?? null)
-      : null;
+      : ("id" in payload && typeof payload.id === "string" ? payload as SupabaseAuthUser : null);
 
+  if (!user?.id) {
+    console.error("Signup returned no user.");
+    return { session: null, user: null, error: "Unable to create your account." };
+  }
+  if ("identities" in user && Array.isArray(user.identities) && user.identities.length === 0) {
+    return { session: null, user: null, error: "User already registered" };
+  }
+  try {
+    const profiles = await supabaseSecretRest<Array<{ id: string; role: string }>>(
+      `profiles?id=eq.${encodeURIComponent(user.id)}&select=id,role&limit=1`,
+    );
+    if (profiles.length !== 1 || profiles[0].id !== user.id || profiles[0].role !== "student") {
+      console.error("Signup profile verification failed: missing or unexpected profile.");
+      return { session: null, user: null, error: "Account setup could not be verified. Check your email or contact support before trying again." };
+    }
+  } catch {
+    console.error("Signup profile verification failed: database unavailable.");
+    return { session: null, user: null, error: "Account setup could not be verified. Check your email or contact support before trying again." };
+  }
   return { session: null, user, error: null };
 }
 
@@ -434,8 +466,8 @@ export async function updateCurrentUserPassword(password: string) {
 export async function signOutCurrentUser() {
   const accessToken = await getAccessToken();
 
-  if (accessToken) {
-    await fetch(`${supabasePublicConfig.url}/auth/v1/logout`, {
+  try {
+    if (accessToken) await fetch(`${supabasePublicConfig.url}/auth/v1/logout`, {
       method: "POST",
       headers: {
         apikey: supabasePublicConfig.publishableKey,
@@ -443,7 +475,9 @@ export async function signOutCurrentUser() {
       },
       cache: "no-store",
     });
+  } catch {
+    console.error("Authentication sign-out request failed.");
+  } finally {
+    await clearAuthSession();
   }
-
-  await clearAuthSession();
 }

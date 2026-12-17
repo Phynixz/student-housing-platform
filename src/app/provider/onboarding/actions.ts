@@ -54,9 +54,15 @@ export async function createLandlordProfile(formData: FormData) {
     );
   }
 
-  const existing = await supabaseAuthenticatedRest<Array<{ id: string }>>(
-    `providers?profile_id=eq.${encodeURIComponent(user.id)}&select=id&limit=1`,
-  );
+  let existing: Array<{ id: string }>;
+  try {
+    existing = await supabaseAuthenticatedRest<Array<{ id: string }>>(
+      `providers?profile_id=eq.${encodeURIComponent(user.id)}&select=id&limit=1`,
+    );
+  } catch {
+    console.error("Landlord onboarding profile lookup failed.");
+    redirect(onboardingUrl(nextPath, "We could not complete your account setup. Please try again later."));
+  }
 
   if (existing.length > 0) {
     redirect(nextPath);
@@ -68,11 +74,16 @@ export async function createLandlordProfile(formData: FormData) {
     provider_type: "landlord",
   };
 
-  await supabaseAuthenticatedRest("providers", {
-    method: "POST",
-    prefer: "return=representation",
-    body: JSON.stringify(payload),
-  });
+  try {
+    await supabaseAuthenticatedRest("providers", {
+      method: "POST",
+      prefer: "return=representation",
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    console.error("Landlord onboarding profile creation failed.");
+    redirect(onboardingUrl(nextPath, "We could not complete your account setup. Please try again later."));
+  }
 
   redirect(nextPath);
 }

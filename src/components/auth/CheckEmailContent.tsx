@@ -47,7 +47,7 @@ export default async function CheckEmailContent({
 
       <p className="mt-4 leading-7 text-[var(--muted)]">
         {setupRequired
-          ? "The site administrator must enable email confirmations in the Supabase project before you can sign in. Contact support once this is configured."
+          ? "Please contact support for help accessing your account."
           : (
               <>
                 Open the message and select{" "}

@@ -44,7 +44,7 @@ export default function ConfirmEmailPage() {
       if (errorDescription) {
         setState("error");
         setMessage(
-          errorDescription.replaceAll("+", " "),
+          "This confirmation link could not be verified. Request a new link or try signing in.",
         );
         return;
       }

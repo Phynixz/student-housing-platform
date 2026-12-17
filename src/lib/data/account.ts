@@ -26,6 +26,7 @@ export async function getCurrentAccount() {
       profile: profiles[0] ?? null,
     };
   } catch {
+    console.error("Authenticated account profile lookup failed.");
     return { user, profile: null };
   }
 }

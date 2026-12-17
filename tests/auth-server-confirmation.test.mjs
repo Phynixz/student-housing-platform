@@ -32,6 +32,9 @@ const stored = [];
 const cookieValues = new Map();
 let restCalls = 0;
 let restResult = [];
+let signupProfiles = [{ id: "new-user", role: "student" }];
+let profileReadFails = false;
+let secretConfigured = true;
 mock.module("next/headers.js", {
   namedExports: {
     cookies: async () => ({
@@ -51,6 +54,15 @@ mock.module(file("src/components/account/StudentAccountContent.tsx"), {
 });
 mock.module(file("src/lib/supabase/config.ts"), {
   namedExports: { supabasePublicConfig: { url: "https://auth.example.test", publishableKey: "test-key" } },
+});
+mock.module(file("src/lib/supabase/secret-rest.ts"), {
+  namedExports: {
+    isSupabaseSecretKeyConfigured: () => secretConfigured,
+    supabaseSecretRest: async () => {
+      if (profileReadFails) throw new Error("SQL secret detail");
+      return signupProfiles;
+    },
+  },
 });
 const { adoptAuthTokens, exchangeSignupCode, getCurrentUser, resendSignupConfirmation, signInWithPassword, signUpWithPassword, verifySignupTokenHash } = await import("../src/lib/supabase/auth-server.ts");
 const { getCurrentAccount } = await import("../src/lib/data/account.ts");
@@ -76,11 +88,55 @@ test("signup passes the callback to Supabase without creating a local session", 
   globalThis.fetch = async (input, options) => { url = new URL(input); body = JSON.parse(options.body); return Response.json({ id: "new-user" }); };
   try {
     const callback = "https://app.example.test/auth/confirm?next=%2Faccount";
-    await signUpWithPassword("Test User", "user@example.test", "password123", "student", callback);
+    const result = await signUpWithPassword("Test User", "user@example.test", "password123", "student", callback);
+    assert.equal(result.user.id, "new-user");
     assert.equal(url.searchParams.get("redirect_to"), callback);
     assert.equal(body.code_challenge, undefined);
     assert.equal(stored.length, 0);
   } finally { globalThis.fetch = oldFetch; }
+});
+
+test("signup and login never expose unexpected upstream errors", async () => {
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => Response.json({ code: "db_failure", message: "SQL secret /internal/path" }, { status: 500 });
+    for (const role of ["student", "provider"]) {
+      const result = await signUpWithPassword("Test User", "user@example.test", "password123", role);
+      assert.equal(result.user, null);
+      assert.equal(result.error, "Unable to create your account.");
+    }
+    assert.equal((await signInWithPassword("user@example.test", "password123")).error, "Unable to sign in.");
+    globalThis.fetch = async () => Response.json({ code: "user_already_exists", message: "private detail" }, { status: 422 });
+    assert.equal((await signUpWithPassword("Test User", "user@example.test", "password123", "student")).error, "User already registered");
+    globalThis.fetch = async () => Response.json({ id: "obfuscated-user", identities: [] });
+    assert.equal((await signUpWithPassword("Test User", "user@example.test", "password123", "student")).error, "User already registered");
+    globalThis.fetch = async () => Response.json({});
+    assert.ok((await signUpWithPassword("Test User", "user@example.test", "password123", "student")).error);
+  } finally { globalThis.fetch = original; }
+});
+
+test("student and landlord signup require a real profile and fail safely if it is missing or unreadable", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ id: "new-user", identities: [{ id: "identity" }] });
+  try {
+    for (const role of ["student", "provider"]) {
+      signupProfiles = [{ id: "new-user", role: "student" }];
+      assert.equal((await signUpWithPassword("Test User", "user@example.test", "password123", role)).user.id, "new-user");
+      signupProfiles = [];
+      const missing = await signUpWithPassword("Test User", "user@example.test", "password123", role);
+      assert.equal(missing.user, null);
+      assert.match(missing.error, /could not be verified/);
+      profileReadFails = true;
+      const failure = await signUpWithPassword("Test User", "user@example.test", "password123", role);
+      assert.doesNotMatch(failure.error, /SQL secret/);
+      assert.equal(failure.user, null);
+      profileReadFails = false;
+    }
+    secretConfigured = false;
+    assert.ok((await signUpWithPassword("Test User", "user@example.test", "password123", "student")).error);
+  } finally {
+    globalThis.fetch = original; signupProfiles = [{ id: "new-user", role: "student" }]; profileReadFails = false; secretConfigured = true;
+  }
 });
 
 test("signup token hash establishes a confirmed session on a device with no verifier", async () => {

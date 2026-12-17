@@ -31,13 +31,18 @@ export async function adminSignIn(formData: FormData) {
       signInError(
         configured
           ? "Email or password is incorrect."
-          : "Admin sign-in is not configured. Set ADMIN_LOGIN_EMAIL and ADMIN_LOGIN_PASSWORD in the hosting environment, then redeploy.",
+          : "Sign-in is temporarily unavailable. Please try again later.",
         nextPath,
       ),
     );
   }
 
-  await createAdminSession();
+  try {
+    await createAdminSession();
+  } catch {
+    console.error("Admin session creation failed.");
+    redirect(signInError("Sign-in is temporarily unavailable. Please try again later.", nextPath));
+  }
   redirect(nextPath);
 }
 

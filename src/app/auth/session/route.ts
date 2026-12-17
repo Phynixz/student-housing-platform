@@ -53,14 +53,14 @@ export async function POST(request: Request) {
       }
       result = await adoptAuthTokens(accessToken, refreshToken, Math.floor(expiresIn));
     }
-  } catch (error) {
-    console.error("Could not reach the confirmation service.", error);
+  } catch {
+    console.error("Could not reach the confirmation service.");
     return NextResponse.json({ error: "Confirmation is temporarily unavailable." }, { status: 503 });
   }
   const { user, error } = result;
 
   if (error || !user) {
-    return NextResponse.json({ error: error ?? "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "This confirmation link could not be verified." }, { status: 401 });
   }
 
   if (payload.flow !== "confirmation") {
@@ -73,8 +73,8 @@ export async function POST(request: Request) {
   let account: Awaited<ReturnType<typeof getCurrentAccount>>;
   try {
     account = await getCurrentAccount();
-  } catch (accountError) {
-    console.error("Could not load the confirmed account.", accountError);
+  } catch {
+    console.error("Could not load the confirmed account.");
     await clearAuthSession();
     return NextResponse.json({ error: "Could not load your account." }, { status: 503 });
   }

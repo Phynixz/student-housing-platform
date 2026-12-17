@@ -169,7 +169,7 @@ async function confirmationRedirectUrl(nextPath: string) {
 }
 
 const productionRedirectConfigurationError =
-  "Account email links are not configured for this deployment. Set NEXT_PUBLIC_SITE_URL to the deployed app origin, then try again.";
+  "Account email is temporarily unavailable. Please try again later.";
 
 function submittedEmailError(email: string) {
   const validationError = emailValidationError(email);
@@ -244,7 +244,14 @@ export async function login(formData: FormData) {
     redirect(loginRedirectUrl("error", "Enter your password.", nextPath));
   }
 
-  const { session, error } = await signInWithPassword(email, password);
+  let result: Awaited<ReturnType<typeof signInWithPassword>>;
+  try {
+    result = await signInWithPassword(email, password);
+  } catch {
+    console.error("Authentication sign-in request failed unexpectedly.");
+    redirect(loginRedirectUrl("error", "We could not sign you in. Please try again later.", nextPath));
+  }
+  const { session, error } = result;
 
   if (error) {
     redirect(
@@ -256,7 +263,20 @@ export async function login(formData: FormData) {
     );
   }
 
-  const { profile } = await getCurrentAccount();
+  let account: Awaited<ReturnType<typeof getCurrentAccount>>;
+  try {
+    account = await getCurrentAccount();
+  } catch {
+    console.error("Sign-in account lookup failed.");
+    await clearAuthSession();
+    redirect(loginRedirectUrl("error", "We could not sign you in. Please try again later.", nextPath));
+  }
+  const { profile } = account;
+  if (!account.user || !profile || profile.id !== account.user.id || account.user.id !== session?.user.id) {
+    console.error("Sign-in profile is unavailable.");
+    await clearAuthSession();
+    redirect(loginRedirectUrl("error", "We could not sign you in. Please try again later.", nextPath));
+  }
   if (profile?.role === "admin") {
     await clearAuthSession();
     redirect("/admin/sign-in?message=Use+the+admin+sign-in+page.");
@@ -349,7 +369,7 @@ export async function signup(formData: FormData) {
       signupRedirectUrl(
         "error",
         authSettings?.mailer_autoconfirm
-          ? "Email verification is not enabled for this deployment, so new accounts cannot be created safely. The site administrator must enable Confirm email in Supabase."
+          ? "Account creation is temporarily unavailable. Please try again later."
           : "Email verification settings could not be checked. Try again later or contact the site administrator.",
         nextPath,
         accountType,
@@ -370,23 +390,31 @@ export async function signup(formData: FormData) {
     );
   }
 
-  const { session, user, error } = await signUpWithPassword(
-    fullName,
-    email,
-    password,
-    accountType,
-    emailRedirectTo,
-  );
+  let result: Awaited<ReturnType<typeof signUpWithPassword>>;
+  try {
+    result = await signUpWithPassword(fullName, email, password, accountType, emailRedirectTo);
+  } catch {
+    console.error("Authentication signup request failed unexpectedly.");
+    redirect(signupRedirectUrl("error", "We could not create your account. Please try again later.", nextPath, accountType));
+  }
+  const { session, user, error } = result;
 
   if (error) {
     redirect(
       signupRedirectUrl(
         "error",
-        friendlyAuthError(error, "signup"),
+        error === "Account setup could not be verified. Check your email or contact support before trying again."
+          ? error
+          : friendlyAuthError(error, "signup"),
         nextPath,
         accountType,
       ),
     );
+  }
+
+  if (!user) {
+    console.error("Authentication signup did not return a user.");
+    redirect(signupRedirectUrl("error", "We could not create your account. Please try again later.", nextPath, accountType));
   }
 
   await clearAuthSession();
@@ -397,7 +425,7 @@ export async function signup(formData: FormData) {
         email,
         nextPath,
         "error",
-        "Email confirmation is disabled for this project. The site administrator must enable email confirmations in Supabase before accounts can be verified.",
+        "Account creation is temporarily unavailable. Please contact support.",
         true,
       ),
     );
@@ -408,7 +436,7 @@ export async function signup(formData: FormData) {
       email,
       nextPath,
       "message",
-      "Your account was created. We sent a verification link to your email address.",
+      "Your account was created. Check your email for a verification link.",
     ),
   );
 }
@@ -434,7 +462,13 @@ export async function resendConfirmation(formData: FormData) {
       ),
     );
   }
-  const { error } = await resendSignupConfirmation(email, emailRedirectTo);
+  let error: string | null;
+  try {
+    ({ error } = await resendSignupConfirmation(email, emailRedirectTo));
+  } catch {
+    console.error("Confirmation resend request failed unexpectedly.");
+    error = "Unable to resend the confirmation email.";
+  }
 
   if (error) {
     redirect(

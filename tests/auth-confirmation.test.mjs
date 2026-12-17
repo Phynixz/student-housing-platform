@@ -28,8 +28,9 @@ let signupCalls = [];
 let currentAccount = { user: null, profile: null };
 let restCalls = [];
 let restResult = [];
+let restFails = false;
 let sessionClears = 0;
-let signupResult = { session: null, user: null, error: null };
+let signupResult = { session: null, user: { id: "new-user" }, error: null };
 let verifierStores = 0;
 let resendCalls = [];
 
@@ -56,7 +57,7 @@ mock.module(file("src/lib/supabase/auth-server.ts"), {
 });
 mock.module(file("src/lib/supabase/authenticated-rest.ts"), {
   namedExports: {
-    supabaseAuthenticatedRest: async (...args) => { restCalls.push(args); return restResult; },
+    supabaseAuthenticatedRest: async (...args) => { restCalls.push(args); if (restFails) throw new Error("private SQL path"); return restResult; },
   },
 });
 
@@ -200,7 +201,7 @@ test("failed signup preserves the existing session and verifier", async () => {
     assert.equal(sessionClears, 0);
     assert.equal(verifierStores, 0);
   } finally {
-    signupResult = { session: null, user: null, error: null };
+    signupResult = { session: null, user: { id: "new-user" }, error: null };
     if (previousSite === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
     else process.env.NEXT_PUBLIC_SITE_URL = previousSite;
   }
@@ -236,11 +237,28 @@ test("a student without landlord signup intent cannot create a landlord profile 
   assert.equal(restCalls.length, 0);
 });
 
+test("landlord onboarding hides database errors", async () => {
+  currentAccount = { user: { id: "landlord", user_metadata: { account_type: "provider" } }, profile: { id: "landlord", role: "student" } };
+  restFails = true;
+  const form = new FormData(); form.set("displayName", "Landlord");
+  try {
+    await assert.rejects(createLandlordProfile(form), (error) => /could\+not\+complete/.test(error.message) && !/private|SQL/.test(error.message));
+  } finally { restFails = false; }
+});
+
+test("sign-in rejects a missing profile without exposing database details", async () => {
+  currentAccount = { user: { id: "student" }, profile: null };
+  const form = new FormData(); form.set("email", "student@example.com"); form.set("password", "password123");
+  sessionClears = 0;
+  await assert.rejects(login(form), /REDIRECT:\/login\?error=/);
+  assert.equal(sessionClears, 1);
+});
+
 test("successful sign-in goes to the dashboard when next points back to sign-in", async () => {
   const form = new FormData();
   form.set("email", "student@example.com");
   form.set("password", "password123");
-  currentAccount = { user: { id: "student" }, profile: { role: "student" } };
+  currentAccount = { user: { id: "student" }, profile: { id: "student", role: "student" } };
   try {
     for (const next of ["/login?message=Welcome", "/login/", "/admin/sign-in", "/signup"]) {
       form.set("next", next);

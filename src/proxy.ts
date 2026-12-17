@@ -36,8 +36,8 @@ export async function proxy(request: NextRequest) {
   let gateway: RefreshResult;
   try {
     gateway = await refreshSession(refreshToken);
-  } catch (error) {
-    console.error("Supabase session refresh is unavailable.", error);
+  } catch {
+    console.error("Supabase session refresh is unavailable.");
     return new NextResponse("Session service is temporarily unavailable. Please try again.", {
       status: 503,
       headers: { "Cache-Control": "private, no-store" },
