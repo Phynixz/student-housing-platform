@@ -1,9 +1,11 @@
 import "server-only";
 
 import { requireAdmin } from "@/lib/data/admin";
+import { getApprovedRoomRanges } from "@/lib/data/proposed-room-ranges";
 import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
 
 export interface AdminInventoryData {
+  roomProposals: Awaited<ReturnType<typeof getApprovedRoomRanges>>;
   universities: Array<{
     id: string;
     name: string;
@@ -57,7 +59,7 @@ export interface AdminInventoryData {
 export async function getAdminInventory(): Promise<AdminInventoryData> {
   await requireAdmin("/admin/inventory");
 
-  const [universities, sessions, properties, roomTypes, features, rooms, roomFeatures] =
+  const [universities, sessions, properties, roomTypes, features, rooms, roomFeatures, roomProposals] =
     await Promise.all([
       supabaseSecretRest<AdminInventoryData["universities"]>(
         "universities?select=id,name,city,state&order=name.asc",
@@ -80,6 +82,7 @@ export async function getAdminInventory(): Promise<AdminInventoryData> {
       supabaseSecretRest<Array<{ property_room_id: string; feature_key: string }>>(
         "property_room_features?select=property_room_id,feature_key",
       ),
+      getApprovedRoomRanges(),
     ]);
 
   const featureKeysByRoom = new Map<string, string[]>();
@@ -90,6 +93,7 @@ export async function getAdminInventory(): Promise<AdminInventoryData> {
   }
 
   return {
+    roomProposals,
     universities,
     sessions,
     properties,

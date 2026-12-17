@@ -9,6 +9,7 @@ import {
   isReportedPhysicalRoomCountAvailable,
 } from "@/lib/data/property-details";
 import { parseLandlordReportedPhysicalRoomCount } from "@/lib/provider/physical-room-count";
+import { parseProposedRoomRanges } from "@/lib/provider/proposed-room-ranges";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
 
 const uuidPattern =
@@ -119,6 +120,12 @@ export async function savePropertyDetails(
     };
   }
 
+  const roomRangesEnabled = formData.get("roomRangesFeature") === "1";
+  const roomRanges = roomRangesEnabled
+    ? parseProposedRoomRanges(formData, reportedPhysicalRoomCount)
+    : null;
+  if (roomRanges?.error) return { error: roomRanges.error };
+
   if (!(await isReportedPhysicalRoomCountAvailable(provider.id))) {
     return {
       error: "Property details cannot be saved until the physical-room count database update is configured. Contact De Crown Agency.",
@@ -166,7 +173,9 @@ export async function savePropertyDetails(
 
   try {
     savedSubmissionId = await supabaseAuthenticatedRest<string>(
-      "rpc/save_property_details_draft_with_proposal",
+      roomRangesEnabled
+        ? "rpc/save_property_details_with_room_ranges"
+        : "rpc/save_property_details_draft_with_proposal",
       {
         method: "POST",
         body: JSON.stringify({
@@ -183,11 +192,21 @@ export async function savePropertyDetails(
           p_annual_rent: annualRent,
           p_required_fees: requiredFees,
           p_reported_physical_room_count: reportedPhysicalRoomCount,
+          ...(roomRanges ? { p_room_ranges: roomRanges.ranges } : {}),
         }),
       },
     );
   } catch (error) {
     console.error("Property details draft could not be saved.", error);
+    if (
+      error instanceof Error &&
+      /"code"\s*:\s*"PGRST202"/.test(error.message) &&
+      error.message.includes("save_property_details_with_room_ranges")
+    ) {
+      return {
+        error: "Suggested room ranges cannot be saved until the database update is configured. Contact De Crown Agency.",
+      };
+    }
     if (
       error instanceof Error &&
       /"code"\s*:\s*"PGRST202"/.test(error.message) &&

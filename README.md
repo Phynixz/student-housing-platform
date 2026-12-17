@@ -188,6 +188,9 @@ order, the recent workflow migrations to reconcile are:
    `202612160001_record_verified_exact_room_failures.sql`,
    `202612160002_automatically_assign_booking_session.sql` (publication, failure
    handling and automatic session assignment).
+5. `202612170001_publish_approved_property_details.sql`,
+   `202612170002_proposed_room_ranges.sql` (automatic publication and optional
+   landlord-proposed room ranges).
 
 Earlier schema, storage, inventory and authentication migrations are prerequisites;
 this is not a complete fresh-project migration list. Confirm private
@@ -195,5 +198,9 @@ this is not a complete fresh-project migration list. Confirm private
 confirmation and SMTP, an open academic session for the property's institution,
 and agency-managed physical rooms. Use `/admin/inventory` to add a missing
 institution, create and activate its session, and register physical rooms after
-the listing is verified and published. Apply only missing, reviewed migrations
+the listing is verified and published. Landlords may suggest numbered ranges
+in property details; the agency confirms a room type, capacity and features for
+each range before registration. A conflicting room identifier prevents the
+whole range from being registered; register remaining rooms individually.
+Apply only missing, reviewed migrations
 to the intended test environment. Production changes require separate approval.

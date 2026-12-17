@@ -354,6 +354,42 @@ export async function registerPhysicalRoom(formData: FormData) {
   );
 }
 
+export async function registerProposedRoomRange(formData: FormData) {
+  await requireAdmin("/admin/inventory");
+
+  const submissionId = textField(formData, "submissionId");
+  const roomTypeId = textField(formData, "roomTypeId");
+  const indexText = textField(formData, "rangeIndex");
+  const occupancy = occupancyCapacity(formData);
+  const featureKeys = repeatedTextFields(formData, "featureKeys");
+  if (!isUuid(submissionId) || !isUuid(roomTypeId) || !/^(?:0|[1-9]\d*)$/.test(indexText) ||
+      Number(indexText) >= 20 || !occupancy || occupancy.capacity > 20) {
+    inventoryRedirect("error", "Choose a proposed room range and confirm a capacity of at most 20 occupants.", "rooms");
+  }
+
+  let count: number;
+  try {
+    count = await supabaseSecretRest<number>("rpc/register_proposed_room_range", {
+      method: "POST",
+      body: JSON.stringify({
+        p_submission_id: submissionId,
+        p_range_index: Number(indexText),
+        p_room_type_id: roomTypeId,
+        p_occupancy_arrangement: occupancy.arrangement,
+        p_max_occupancy: occupancy.capacity,
+        p_feature_keys: featureKeys,
+      }),
+    });
+  } catch (error) {
+    reportActionFailure(error, "Proposed room range registration failed.",
+      "The rooms could not be registered. Check the proposal, room type and existing room identifiers.", "rooms");
+  }
+  if (!Number.isSafeInteger(count) || count < 1 || count > 500) {
+    inventoryRedirect("error", "Room registration could not be confirmed. Check the room register before trying again.", "rooms");
+  }
+  inventoryRedirect("message", `${count} verified physical rooms registered.`, "rooms");
+}
+
 export async function updatePhysicalRoomOccupancy(formData: FormData) {
   await requireAdmin("/admin/inventory");
 

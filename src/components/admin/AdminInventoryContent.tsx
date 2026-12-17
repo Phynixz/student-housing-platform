@@ -11,6 +11,7 @@ import {
   createAcademicSession,
   createInstitution,
   registerPhysicalRoom,
+  registerProposedRoomRange,
   setAcademicSessionStatus,
 } from "@/app/admin/inventory/actions";
 import { getAdminInventory } from "@/lib/data/admin-inventory";
@@ -397,6 +398,62 @@ export default async function AdminInventoryContent({
             };
           })}
         />
+
+        {!inventory.roomProposals.available ? (
+          <p role="status" className="text-sm text-amber-800">Landlord room proposals are unavailable until the database update is installed. Individual room registration is still available.</p>
+        ) : null}
+        {inventory.roomProposals.submissions.length > 0 ? (
+          <section aria-labelledby="proposed-room-ranges" className="space-y-4">
+            <div>
+              <h3 id="proposed-room-ranges" className="font-serif text-2xl text-[var(--forest)]">Landlord room proposals</h3>
+              <p className="mt-1 text-sm text-[var(--muted)]">Confirm the rooms and their shared capacity before registering a range.</p>
+            </div>
+            {inventory.roomProposals.submissions.flatMap((submission) => {
+              const property = approvedProperties.find((item) => item.id === submission.property_id);
+              if (!property || (propertyId && property.id !== propertyId)) return [];
+              const types = inventory.roomTypes.filter((type) => type.property_id === property.id);
+              const registered = new Set(inventory.rooms.filter((room) => room.property_id === property.id).map((room) => room.room_code.toLowerCase()));
+              return submission.proposed_room_ranges.map((range, index) => {
+                const first = range.prefix + String(range.start).padStart(range.width, "0");
+                const last = range.prefix + String(range.end).padStart(range.width, "0");
+                const conflicts = Array.from({ length: range.end - range.start + 1 }, (_, offset) =>
+                  (range.prefix + String(range.start + offset).padStart(range.width, "0")).toLowerCase(),
+                ).some((code) => registered.has(code));
+                return (
+                  <form key={`${submission.id}:${index}`} action={registerProposedRoomRange} className="admin-card max-w-2xl space-y-3 p-5">
+                    <input type="hidden" name="submissionId" value={submission.id} />
+                    <input type="hidden" name="rangeIndex" value={index} />
+                    <div>
+                      <h4 className="font-semibold">{property.name}: {first}–{last}</h4>
+                      <p className="text-sm text-[var(--muted)]">{range.end - range.start + 1} proposed rooms. Every room in this range will receive the capacity and features below.</p>
+                    </div>
+                    <label className="block text-sm font-semibold">Approved room type
+                      <select name="roomTypeId" required defaultValue="" className={fieldClassName}>
+                        <option value="" disabled>Select a room type</option>
+                        {types.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
+                      </select>
+                    </label>
+                    <AdminRoomCapacityFields fieldClassName={fieldClassName} />
+                    {inventory.features.length ? (
+                      <fieldset>
+                        <legend className="text-sm font-semibold">Features for every room</legend>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {inventory.features.map((feature) => (
+                            <label key={feature.feature_key} className="flex min-h-11 items-center gap-2 text-sm">
+                              <input type="checkbox" name="featureKeys" value={feature.feature_key} />{feature.display_name}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    ) : null}
+                    {conflicts ? <p role="status" className="text-sm text-amber-800">Some identifiers are already registered. Register any remaining rooms individually.</p> : null}
+                    <ActionSubmitButton pendingText="Registering rooms…" disabled={conflicts} className={buttonClassName}>Confirm and register rooms</ActionSubmitButton>
+                  </form>
+                );
+              });
+            })}
+          </section>
+        ) : null}
 
         <form
           action={registerPhysicalRoom}

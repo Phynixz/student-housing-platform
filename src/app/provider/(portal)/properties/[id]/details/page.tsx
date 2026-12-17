@@ -9,6 +9,7 @@ import PropertyDetailPhotoManager from "@/components/provider/PropertyDetailPhot
 import PropertyRegistrationSteps from "@/components/provider/PropertyRegistrationSteps";
 import PropertySubmissionProgress from "@/components/provider/PropertySubmissionProgress";
 import RequiredFeeFields from "@/components/provider/RequiredFeeFields";
+import ProposedRoomRanges from "@/components/provider/ProposedRoomRanges";
 import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
 import PageHeader from "@/components/portal/PageHeader";
 import PortalLoading from "@/components/portal/PortalLoading";
@@ -19,6 +20,7 @@ import {
   getPropertyDetailsSubmissions,
 } from "@/lib/data/property-details";
 import { getAmenities } from "@/lib/data/amenities";
+import { getLandlordProposedRoomRanges } from "@/lib/data/proposed-room-ranges";
 
 interface PropertyDetailsPageProps {
   params: Promise<{ id: string }>;
@@ -69,6 +71,9 @@ async function PropertyDetailsContent({
       ? submissionsResult.submissions
       : [];
   const latest = submissions[0] ?? null;
+  const roomRanges = submissionsResult.status === "available"
+    ? await getLandlordProposedRoomRanges(latest?.id ?? null)
+    : { available: false, ranges: [] };
   const isPending = latest?.status === "pending_review";
   const isPublishingPhotos =
     latest?.status === "approved" &&
@@ -154,6 +159,15 @@ async function PropertyDetailsContent({
                         className="w-full rounded-xl border border-[var(--portal-line)] bg-white px-3.5 py-3 text-sm text-[var(--portal-ink)] outline-none focus:border-[var(--portal-navy)]"
                       />
                     </label>
+                    <div className="mt-5">
+                      {roomRanges.available ? (
+                        <ProposedRoomRanges initialRanges={roomRanges.ranges} />
+                      ) : (
+                        <p className="text-xs text-[var(--portal-muted)]">
+                          Suggested room ranges are unavailable until the database update is installed. You can still submit your room count.
+                        </p>
+                      )}
+                    </div>
                   </section>
 
                   <section className="border-y border-[var(--portal-line)] py-5">
