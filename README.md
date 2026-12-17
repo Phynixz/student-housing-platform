@@ -69,12 +69,12 @@ Use the intended isolated test Supabase project; missing public settings now fai
 
 After changing environment variables, restart the development server. For hosted deployments, configure them in the hosting provider’s environment settings and redeploy. Never paste secrets into issues, chats, screenshots, or source control.
 
-If Netlify's secret scanner flags `EXACT_ROOM_PAYMENT_MODE`, its `test` value is
-not a credential and can match ordinary text. In Netlify's environment settings,
-append `EXACT_ROOM_PAYMENT_MODE` to the existing comma-separated
-`SECRETS_SCAN_OMIT_KEYS` value for the affected deploy context. Preserve any
-existing entries and continue scanning real credentials; do not disable secret
-scanning. See [Netlify's secret-scanning configuration](https://docs.netlify.com/build/environment-variables/secrets-controller/#configure-secret-scanning).
+Netlify's secret scanner ignores `EXACT_ROOM_PAYMENT_MODE` because its `test`
+value is not a credential and can match ordinary text. The `netlify.toml`
+`SECRETS_SCAN_OMIT_KEYS` setting overrides any list set in Netlify's environment
+settings. If another non-secret value needs an exception, review it and add its
+key to that list without omitting real credentials or disabling secret scanning.
+See [Netlify's secret-scanning configuration](https://docs.netlify.com/build/environment-variables/secrets-controller/#configure-secret-scanning).
 
 ## Supabase setup
 
