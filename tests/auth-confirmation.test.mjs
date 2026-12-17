@@ -157,6 +157,47 @@ test("signup uses the runtime origin when the build inlined an empty origin", as
   }
 });
 
+test("signup uses Netlify's trusted site origin only when the configured origin is missing", async () => {
+  settings = { mailer_autoconfirm: false }; signupCalls = [];
+  const previous = Object.fromEntries(
+    ["NODE_ENV", "NEXT_PUBLIC_SITE_URL", "SITE_ID", "URL"].map((key) => [key, process.env[key]]),
+  );
+  process.env.NODE_ENV = "production";
+  process.env.SITE_ID = "test-netlify-site";
+  process.env.URL = "https://netlify.example.test";
+  delete process.env.NEXT_PUBLIC_SITE_URL;
+  try {
+    for (const role of ["student", "provider"]) {
+      await assert.rejects(signupWithEmptyBuildOrigin(signupForm(role)), /REDIRECT:\/auth\/check-email\?/);
+    }
+    assert.deepEqual(signupCalls.map((call) => call[3]), ["student", "provider"]);
+    assert.ok(signupCalls.every((call) => new URL(call[4]).origin === "https://netlify.example.test"));
+
+    signupCalls = [];
+    process.env.NEXT_PUBLIC_SITE_URL = "https://configured.example.test";
+    await assert.rejects(signupWithEmptyBuildOrigin(signupForm()), /REDIRECT:\/auth\/check-email\?/);
+    assert.equal(new URL(signupCalls[0][4]).origin, "https://configured.example.test");
+    delete process.env.NEXT_PUBLIC_SITE_URL;
+    signupCalls = [];
+    for (const site of ["http://netlify.example.test", "https://localhost", "not a URL"]) {
+      process.env.URL = site;
+      await assert.rejects(signupWithEmptyBuildOrigin(signupForm()), /REDIRECT:\/signup\?/);
+    }
+    process.env.URL = "https://netlify.example.test";
+    process.env.NEXT_PUBLIC_SITE_URL = "http://invalid.example.test";
+    await assert.rejects(signupWithEmptyBuildOrigin(signupForm()), /REDIRECT:\/signup\?/);
+    delete process.env.NEXT_PUBLIC_SITE_URL;
+    delete process.env.SITE_ID;
+    await assert.rejects(signupWithEmptyBuildOrigin(signupForm()), /REDIRECT:\/signup\?/);
+    assert.equal(signupCalls.length, 0);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
 test("resend does not require or replace a PKCE verifier", async () => {
   const previousSite = process.env.NEXT_PUBLIC_SITE_URL;
   process.env.NEXT_PUBLIC_SITE_URL = "https://app.example.test";

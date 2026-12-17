@@ -87,10 +87,15 @@ async function requestOrigin(): Promise<string | null> {
       ? runtimeSiteUrl
       : process.env.NEXT_PUBLIC_SITE_URL
   )?.trim();
+  const netlifySiteUrl =
+    process.env.NODE_ENV === "production" && process.env.SITE_ID
+      ? process.env.URL?.trim()
+      : undefined;
+  const emailSiteUrl = configuredSiteUrl || netlifySiteUrl;
 
-  if (configuredSiteUrl) {
+  if (emailSiteUrl) {
     try {
-      const siteUrl = new URL(configuredSiteUrl);
+      const siteUrl = new URL(emailSiteUrl);
 
       if (!["http:", "https:"].includes(siteUrl.protocol)) {
         return null;

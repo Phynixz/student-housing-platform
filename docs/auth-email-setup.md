@@ -39,8 +39,11 @@ CLI, or API rather than `netlify.toml` for the Functions scope. Create a new
 deploy after changing the value or scope; existing deploys retain their original
 environment. Next.js can embed a public variable's build-time value, while the
 authentication action also reads the Functions runtime value. In production,
-missing or invalid origins stop signup and recovery; the app never falls back
-to request headers. Development can use the request origin.
+if the configured origin is missing, Netlify's read-only `URL` supplies the
+site's primary origin; add that origin to Supabase's redirect allow list.
+Preview and branch deploys also use the primary origin unless explicitly
+configured otherwise. Invalid origins stop signup and recovery; the app never
+falls back to request headers. Development can use the request origin.
 
 Then open **Authentication → Sign In / Providers → Email** and make sure
 **Confirm email** is enabled. The application does not create an authenticated
