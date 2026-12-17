@@ -1,4 +1,7 @@
 import AdminStatus from "@/components/admin/AdminStatus";
+import AdminRecordTable from "@/components/admin/AdminRecordTable";
+import AdminRoomCapacityFields from "@/components/admin/AdminRoomCapacityFields";
+import AdminRoomManagement from "@/components/admin/AdminRoomManagement";
 import AdminActionFeedback from "@/components/admin/AdminActionFeedback";
 import { requireAdmin } from "@/lib/data/admin";
 import AdminPageHeading from "@/components/admin/AdminPageHeading";
@@ -9,8 +12,6 @@ import {
   createInstitution,
   registerPhysicalRoom,
   setAcademicSessionStatus,
-  setPhysicalRoomStatus,
-  updatePhysicalRoomOccupancy,
 } from "@/app/admin/inventory/actions";
 import { getAdminInventory } from "@/lib/data/admin-inventory";
 import { isSupabaseSecretKeyConfigured } from "@/lib/supabase/secret-rest";
@@ -26,10 +27,10 @@ interface AdminInventoryContentProps {
 }
 
 const fieldClassName =
-  "mt-1.5 w-full rounded-lg border border-[var(--border)] bg-white px-3 py-2.5 text-sm text-[var(--forest)] shadow-sm outline-none transition focus:border-[var(--emerald)] focus:ring-2 focus:ring-[var(--emerald)]/15";
+  "mt-1.5 min-h-11 w-full min-w-0 rounded-lg border border-[var(--control-border)] bg-white px-3 py-2.5 text-sm text-[var(--forest)] shadow-sm outline-none transition focus:border-[var(--emerald)] focus:ring-2 focus:ring-[var(--emerald)]/15";
 
 const buttonClassName =
-  "inline-flex min-h-10 items-center justify-center rounded-lg border border-[var(--forest)] bg-[var(--forest)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]";
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--forest)] bg-[var(--forest)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]";
 
 const statusClassNames: Record<string, string> = {
   draft: "border-slate-200 bg-slate-50 text-slate-700",
@@ -120,7 +121,7 @@ export default async function AdminInventoryContent({
         { href: "#sessions", label: "Academic sessions", count: inventory.sessions.length },
         { href: "#rooms", label: "Room register", count: inventory.rooms.length },
         { href: "#register-room", label: "Register a room" },
-        { href: "#capacity-checks", label: "Verify capacity", count: unverifiedRooms.length },
+        { href: "#capacity-checks", label: "Capacity checks", count: unverifiedRooms.length },
       ]}>
         Set accommodation dates and maintain the agency&apos;s physical room register.
       </AdminPageHeading>
@@ -286,21 +287,26 @@ export default async function AdminInventoryContent({
             </p>
           ) : null}
         </form>
-        <details className="admin-card p-5">
-          <summary className="cursor-pointer font-bold text-[var(--forest)]">Add an institution</summary>
-          <form action={createInstitution} className="mt-4">
+        <details className="admin-card group px-4 sm:px-5">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 font-semibold text-[var(--forest)] [&::-webkit-details-marker]:hidden">
+            Add an institution
+            <span aria-hidden="true" className="text-lg text-[var(--admin-action)] group-open:rotate-45">+</span>
+          </summary>
+          <form action={createInstitution} className="border-t border-[var(--border)] pb-4 pt-4">
             <label className="block text-sm font-semibold text-[var(--forest)]">
               Institution name
               <input name="institutionName" required maxLength={120} className={fieldClassName} />
             </label>
-            <label className="mt-3 block text-sm font-semibold text-[var(--forest)]">
-              City
-              <input name="city" required maxLength={120} className={fieldClassName} />
-            </label>
-            <label className="mt-3 block text-sm font-semibold text-[var(--forest)]">
-              State
-              <input name="state" required maxLength={120} className={fieldClassName} />
-            </label>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label className="min-w-0 text-sm font-semibold text-[var(--forest)]">
+                City
+                <input name="city" required maxLength={120} className={fieldClassName} />
+              </label>
+              <label className="min-w-0 text-sm font-semibold text-[var(--forest)]">
+                State
+                <input name="state" required maxLength={120} className={fieldClassName} />
+              </label>
+            </div>
             <ActionSubmitButton className={`${buttonClassName} mt-5 w-full`} pendingText="Adding institution…">
               Add institution
             </ActionSubmitButton>
@@ -309,428 +315,201 @@ export default async function AdminInventoryContent({
         </div>
       </section>
 
-      <section
-        id="rooms"
-        aria-labelledby="rooms-heading"
-        className="py-9"
-      >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <section id="rooms" aria-labelledby="rooms-heading" className="space-y-5 py-9">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-              Physical inventory
-            </p>
-            <h2
-              id="rooms-heading"
-              className="mt-1 text-xl font-bold text-[var(--forest)]"
-            >
-              Registered rooms
-            </h2>
-            <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
-              Rooms can only be added to an approved property and its existing
-              room types.
+            <h2 id="rooms-heading" className="font-serif text-2xl text-[var(--forest)] sm:text-3xl">Physical room register</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+              Verify a room’s maximum occupancy or take an individual room out of service.
             </p>
           </div>
-          <p className="text-xs text-[var(--muted)]">
-            Existing rooms remain unavailable for booking until their physical
-            occupancy is verified.
-          </p>
+          <a href="#register-room" className="admin-row-action">Register a room</a>
         </div>
 
         {params.feedbackSection === "rooms" ? <AdminActionFeedback message={params.message} error={params.error} /> : null}
 
-        <div className="mt-5 grid min-w-0 gap-6">
-          <div className="min-w-0">
-            <form
-              method="get"
-              action="/admin/inventory#rooms"
-              className="admin-card mb-3 grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
-            >
-              <label className="block text-sm font-semibold text-[var(--forest)]">
-                Property
-                <select
-                  name="propertyId"
-                  defaultValue={propertyId}
-                  className={fieldClassName}
-                >
-                  <option value="">All properties</option>
-                  {inventory.properties.map((property) => (
-                    <option key={property.id} value={property.id}>
-                      {property.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block text-sm font-semibold text-[var(--forest)]">
-                Room type
-                <select
-                  name="roomTypeId"
-                  defaultValue={roomTypeId}
-                  className={fieldClassName}
-                >
-                  <option value="">All room types</option>
-                  {visibleRoomTypes.map((roomType) => (
-                    <option key={roomType.id} value={roomType.id}>
-                      {roomType.name}
-                      {!propertyId
-                        ? ` · ${propertyById.get(roomType.property_id)?.name ?? "Property"}`
-                        : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                type="submit"
-                className={`${buttonClassName} self-end`}
-              >
-                Apply filters
-              </button>
-            </form>
+        <div id="capacity-checks" className="grid scroll-mt-24 grid-cols-3 divide-x divide-[var(--border)] rounded-lg border border-[var(--border)] bg-white">
+          {[
+            { label: "Registered", count: visibleRooms.length },
+            { label: "Verified capacity", count: visibleRooms.length - unverifiedRooms.length },
+            { label: "Needs verification", count: unverifiedRooms.length },
+          ].map(({ label, count }) => (
+            <div key={label} className="min-w-0 px-2 py-3 sm:px-4">
+              <p className="text-lg font-semibold tabular-nums text-[var(--forest)] sm:text-2xl">{count}</p>
+              <p className="text-xs leading-tight text-[var(--muted)]">{label}</p>
+            </div>
+          ))}
+        </div>
 
-            {visibleRooms.length === 0 ? (
-              <p className="border-b border-dashed border-[var(--border)] py-7 text-sm leading-6 text-[var(--muted)]">
-                {inventory.properties.length === 0
-                  ? "There are no approved properties with verified listings yet."
-                  : inventory.rooms.length === 0
-                    ? "No physical rooms are registered yet. Add the first room using an approved property room type."
-                    : "No registered rooms match these filters."}
-              </p>
-            ) : (
-              <div className="admin-card overflow-x-auto" tabIndex={0} role="region" aria-label="Registered rooms table">
-                <table className="w-full min-w-[52rem] border-b border-[var(--border)] text-left text-sm">
-                  <thead className="bg-[var(--cream)]">
-                    <tr className="border-b border-[var(--border)] text-xs uppercase tracking-wide text-[var(--muted)]">
-                      <th scope="col" className="py-3 pl-4 pr-4 font-semibold">
-                        Room
-                      </th>
-                      <th scope="col" className="py-3 pr-4 font-semibold">
-                        Property
-                      </th>
-                      <th scope="col" className="py-3 pr-4 font-semibold">
-                        Room type
-                      </th>
-                      <th scope="col" className="py-3 pr-4 font-semibold">
-                        Occupancy
-                      </th>
-                      <th scope="col" className="py-3 pr-4 font-semibold">
-                        Capacity check
-                      </th>
-                      <th scope="col" className="py-3 pr-4 font-semibold">
-                        Features
-                      </th>
-                      <th scope="col" className="py-3 pr-4 font-semibold">
-                        Status
-                      </th>
-                      <th scope="col" className="py-3 font-semibold">
-                        Change status
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border)]">
-                    {visibleRooms.map((room) => (
-                      <tr key={room.id}>
-                        <th
-                          scope="row"
-                          className="py-3 pl-4 pr-4 font-semibold text-[var(--forest)]"
-                        >
-                          {room.room_code}
-                        </th>
-                        <td className="py-3 pr-4 text-[var(--muted)]">
-                          {propertyById.get(room.property_id)?.name ??
-                            "Unavailable property"}
-                        </td>
-                        <td className="py-3 pr-4 text-[var(--muted)]">
-                          {roomTypeById.get(room.room_type_id)?.name ??
-                            "Unavailable room type"}
-                        </td>
-                        <td className="py-3 pr-4 text-[var(--muted)]">
-                          {room.capacity_verified_at
-                            ? `${room.occupancy_arrangement} · ${room.max_occupancy} occupant${room.max_occupancy === 1 ? "" : "s"}`
-                            : "Capacity not recorded"}
-                        </td>
-                        <td className="py-3 pr-4">
-                          <AdminStatus tone={room.capacity_verified_at ? "positive" : "pending"}>
-                            {room.capacity_verified_at ? "Verified" : "Needs verification"}
-                          </AdminStatus>
-                        </td>
-                        <td className="py-3 pr-4 text-[var(--muted)]">
-                          {room.feature_keys.length > 0
-                            ? room.feature_keys
-                                .map(
-                                  (key) =>
-                                    inventory.features.find(
-                                      (feature) => feature.feature_key === key,
-                                    )?.display_name ?? key,
-                                )
-                                .join(", ")
-                            : "—"}
-                        </td>
-                        <td className="py-3 pr-4">
-                          <StatusBadge status={room.operational_status} />
-                        </td>
-                        <td className="py-3">
-                          <form
-                            action={setPhysicalRoomStatus}
-                            className="flex items-center gap-2"
-                          >
-                            <input
-                              type="hidden"
-                              name="roomId"
-                              value={room.id}
-                            />
-                            <select
-                              name="operationalStatus"
-                              aria-label={`New status for room ${room.room_code}`}
-                              defaultValue={room.operational_status}
-                              className="min-h-9 rounded-lg border border-[var(--border)] bg-white px-2 text-xs text-[var(--forest)] outline-none focus:border-[var(--emerald)] focus:ring-2 focus:ring-[var(--emerald)]/15"
-                            >
-                              <option value="available">Available</option>
-                              <option value="maintenance">Maintenance</option>
-                              <option value="inactive">Inactive</option>
-                            </select>
-                            <ActionSubmitButton
-                              pendingText="Saving…"
-                              className="min-h-9 rounded-lg border border-[var(--border)] bg-white px-2.5 text-xs font-semibold text-[var(--forest)] transition hover:border-[var(--emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
-                            >
-                              Save
-                            </ActionSubmitButton>
-                          </form>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+        <form method="get" action="/admin/inventory#rooms" className="admin-card grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <label className="min-w-0 text-sm font-semibold">
+            Property
+            <select name="propertyId" defaultValue={propertyId} className={fieldClassName}>
+              <option value="">All properties</option>
+              {inventory.properties.map((property) => <option key={property.id} value={property.id}>{property.name}</option>)}
+            </select>
+          </label>
+          <label className="min-w-0 text-sm font-semibold">
+            Room type
+            <select name="roomTypeId" defaultValue={roomTypeId} className={fieldClassName}>
+              <option value="">All room types</option>
+              {visibleRoomTypes.map((roomType) => (
+                <option key={roomType.id} value={roomType.id}>
+                  {roomType.name}{!propertyId ? " · " + (propertyById.get(roomType.property_id)?.name ?? "Property") : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="admin-row-action self-end justify-center">Apply filters</button>
+        </form>
 
-          <div className="grid content-start items-start gap-5 md:grid-cols-2">
-            <form
-              action={registerPhysicalRoom}
-              id="register-room"
-              className="admin-card h-fit p-5"
+        <AdminRecordTable
+          key={propertyId + ":" + roomTypeId}
+          label="Registered rooms table"
+          columns={["Room", "Room type", "Verified capacity", "Room status"]}
+          searchLabel="Search rooms"
+          filterLabel="Capacity verification"
+          filters={[
+            { value: "unverified", label: "Needs verification" },
+            { value: "verified", label: "Verified" },
+          ]}
+          empty={inventory.rooms.length ? "No registered rooms match these filters." : "No physical rooms are registered yet."}
+          workspace
+          workspaceLabels={{ open: "Manage room", back: "Back to rooms" }}
+          records={visibleRooms.map((room) => {
+            const propertyName = propertyById.get(room.property_id)?.name ?? "Unavailable property";
+            const roomTypeName = roomTypeById.get(room.room_type_id)?.name ?? "Unavailable room type";
+            const status = room.capacity_verified_at ? "verified" : "unverified";
+            return {
+              id: room.id,
+              title: room.room_code,
+              status,
+              searchable: [room.room_code, propertyName, roomTypeName].join(" "),
+              cells: [
+                <span key="room">{room.room_code}<small>{propertyName}</small></span>,
+                roomTypeName,
+                status === "verified"
+                  ? <span key="capacity" className="capitalize">{room.occupancy_arrangement}<small>{room.max_occupancy} {room.max_occupancy === 1 ? "occupant" : "occupants"}</small></span>
+                  : <AdminStatus key="capacity" tone="pending">Needs verification</AdminStatus>,
+                <StatusBadge key="status" status={room.operational_status} />,
+              ],
+              detail: <AdminRoomManagement room={room} propertyName={propertyName} roomTypeName={roomTypeName} features={inventory.features} fieldClassName={fieldClassName} buttonClassName={buttonClassName} />,
+            };
+          })}
+        />
+
+        <form
+          action={registerPhysicalRoom}
+          id="register-room"
+          className="admin-card max-w-2xl scroll-mt-24 p-5"
+        >
+          <h3 className="font-serif text-2xl text-[var(--forest)]">
+            Register a physical room
+          </h3>
+          <p className="mt-1 text-sm leading-5 text-[var(--muted)]">
+            Register each physical room individually after confirming its location and capacity.
+          </p>
+          <label className="mt-4 block text-sm font-semibold text-[var(--forest)]">
+            Approved property and room type
+            <select
+              name="roomTypeId"
+              required
+              defaultValue=""
+              className={fieldClassName}
             >
-              <h3 className="font-bold text-[var(--forest)]">
-                Register a physical room
-              </h3>
-              <p className="mt-1 text-sm leading-5 text-[var(--muted)]">
-                Add only real rooms. Room counts or landlord proposals are not
-                converted into inventory.
-              </p>
-              <label className="mt-4 block text-sm font-semibold text-[var(--forest)]">
-                Approved property and room type
-                <select
-                  name="roomTypeId"
-                  required
-                  defaultValue=""
-                  className={fieldClassName}
-                >
-                  <option value="" disabled>
-                    Select a room type
+              <option value="" disabled>
+                Select a room type
+              </option>
+              {approvedProperties.map((property) => {
+                const propertyTypes = inventory.roomTypes.filter(
+                  (roomType) => roomType.property_id === property.id,
+                );
+                return propertyTypes.map((roomType) => (
+                  <option key={roomType.id} value={roomType.id}>
+                    {property.name} · {roomType.name}
                   </option>
-                  {approvedProperties.map((property) => {
-                    const propertyTypes = inventory.roomTypes.filter(
-                      (roomType) => roomType.property_id === property.id,
-                    );
-                    return propertyTypes.map((roomType) => (
-                      <option key={roomType.id} value={roomType.id}>
-                        {property.name} · {roomType.name}
-                      </option>
-                    ));
-                  })}
-                </select>
-              </label>
-              <label className="mt-3 block text-sm font-semibold text-[var(--forest)]">
-                Room identifier
-                <input
-                  name="roomCode"
-                  required
-                  maxLength={80}
-                  placeholder="e.g. Block A · Room 12"
-                  className={fieldClassName}
-                />
-              </label>
-              <label className="mt-3 block text-sm font-semibold text-[var(--forest)]">
-                Occupancy arrangement
-                <select
-                  name="occupancyArrangement"
-                  defaultValue="private"
-                  className={fieldClassName}
-                >
-                  <option value="private">Private · one occupant</option>
-                  <option value="shared">Shared · multiple occupants</option>
-                </select>
-              </label>
-              <label className="mt-3 block text-sm font-semibold text-[var(--forest)]">
-                Verified maximum occupancy
-                <input
-                  name="maxOccupancy"
-                  type="number"
-                  min="1"
-                  step="1"
-                  required
-                  defaultValue="1"
-                  className={fieldClassName}
-                />
-              </label>
-              <label className="mt-3 block text-sm font-semibold text-[var(--forest)]">
-                Initial status
-                <select
-                  name="operationalStatus"
-                  defaultValue="available"
-                  className={fieldClassName}
-                >
-                  <option value="available">Available</option>
-                  <option value="maintenance">Maintenance</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </label>
-              {inventory.features.length > 0 ? (
-                <fieldset className="mt-4">
-                  <legend className="text-sm font-semibold text-[var(--forest)]">
-                    Room features
-                  </legend>
-                  <div className="mt-2 grid gap-2">
-                    {inventory.features.map((feature) => (
-                      <label
-                        key={feature.feature_key}
-                        className="flex items-center gap-2 text-sm text-[var(--muted)]"
-                      >
-                        <input
-                          type="checkbox"
-                          name="featureKeys"
-                          value={feature.feature_key}
-                          className="h-4 w-4 accent-[var(--emerald)]"
-                        />
-                        {feature.display_name}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              ) : null}
-              <button
-                type="submit"
-                disabled={
-                  approvedProperties.length === 0 ||
-                  !inventory.roomTypes.some((roomType) =>
-                    approvedProperties.some(
-                      (property) => property.id === roomType.property_id,
-                    ),
-                  )
-                }
-                className={`${buttonClassName} mt-5 w-full disabled:cursor-not-allowed disabled:opacity-50`}
-              >
-                Register verified room
-              </button>
-              {approvedProperties.length === 0 ? (
-                <p className="mt-2 text-xs leading-5 text-amber-800">
-                  There are no approved properties available for room registration.
-                </p>
-              ) : null}
-              {approvedProperties.length > 0 &&
+                ));
+              })}
+            </select>
+          </label>
+          <label className="mt-3 block text-sm font-semibold text-[var(--forest)]">
+            Room identifier
+            <input
+              name="roomCode"
+              required
+              maxLength={80}
+              placeholder="e.g. Block A · Room 12"
+              className={fieldClassName}
+            />
+          </label>
+          <div className="mt-3">
+            <AdminRoomCapacityFields fieldClassName={fieldClassName} />
+          </div>
+          <label className="mt-3 block text-sm font-semibold text-[var(--forest)]">
+            Initial status
+            <select
+              name="operationalStatus"
+              defaultValue="available"
+              className={fieldClassName}
+            >
+              <option value="available">Available</option>
+              <option value="maintenance">Maintenance</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </label>
+          {inventory.features.length > 0 ? (
+            <fieldset className="mt-4">
+              <legend className="text-sm font-semibold text-[var(--forest)]">
+                Room features
+              </legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {inventory.features.map((feature) => (
+                  <label
+                    key={feature.feature_key}
+                    className="flex min-h-11 items-center gap-2 text-sm text-[var(--muted)]"
+                  >
+                    <input
+                      type="checkbox"
+                      name="featureKeys"
+                      value={feature.feature_key}
+                      className="h-4 w-4 accent-[var(--emerald)]"
+                    />
+                    {feature.display_name}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
+          <ActionSubmitButton
+            pendingText="Registering room…"
+            disabled={
+              approvedProperties.length === 0 ||
               !inventory.roomTypes.some((roomType) =>
                 approvedProperties.some(
                   (property) => property.id === roomType.property_id,
                 ),
-              ) ? (
-                <p className="mt-2 text-xs leading-5 text-amber-800">
-                  No room types are registered for approved properties yet.
-                </p>
-              ) : null}
-            </form>
-
-            {unverifiedRooms.length > 0 ? (
-              <form
-                action={updatePhysicalRoomOccupancy}
-                id="capacity-checks"
-                className="admin-card h-fit p-5"
-              >
-                <h3 className="font-bold text-[var(--forest)]">
-                  Verify an existing room
-                </h3>
-                <p className="mt-1 text-sm leading-5 text-[var(--muted)]">
-                  Existing room records have no assumed capacity and stay
-                  unavailable until verified here.
-                </p>
-                <label className="mt-4 block text-sm font-semibold text-[var(--forest)]">
-                  Physical room
-                  <select
-                    name="roomId"
-                    required
-                    defaultValue=""
-                    className={fieldClassName}
-                  >
-                    <option value="" disabled>
-                      Select an unverified room
-                    </option>
-                    {unverifiedRooms.map((room) => (
-                      <option key={room.id} value={room.id}>
-                        {propertyById.get(room.property_id)?.name ?? "Property"}{" "}
-                        · {room.room_code}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="mt-3 block text-sm font-semibold text-[var(--forest)]">
-                  Occupancy arrangement
-                  <select
-                    name="occupancyArrangement"
-                    defaultValue="private"
-                    className={fieldClassName}
-                  >
-                    <option value="private">Private · one occupant</option>
-                    <option value="shared">Shared · multiple occupants</option>
-                  </select>
-                </label>
-                <label className="mt-3 block text-sm font-semibold text-[var(--forest)]">
-                  Verified maximum occupancy
-                  <input
-                    name="maxOccupancy"
-                    type="number"
-                    min="1"
-                    step="1"
-                    required
-                    defaultValue="1"
-                    className={fieldClassName}
-                  />
-                </label>
-                {inventory.features.length > 0 ? (
-                  <fieldset className="mt-4">
-                    <legend className="text-sm font-semibold text-[var(--forest)]">
-                      Room features
-                    </legend>
-                    <div className="mt-2 grid gap-2">
-                      {inventory.features.map((feature) => (
-                        <label
-                          key={feature.feature_key}
-                          className="flex items-center gap-2 text-sm text-[var(--muted)]"
-                        >
-                          <input
-                            type="checkbox"
-                            name="featureKeys"
-                            value={feature.feature_key}
-                            className="h-4 w-4 accent-[var(--emerald)]"
-                          />
-                          {feature.display_name}
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                ) : null}
-                <button
-                  type="submit"
-                  className={`${buttonClassName} mt-5 w-full`}
-                >
-                  Verify room occupancy
-                </button>
-              </form>
-            ) : (
-              <div id="capacity-checks" className="admin-card p-5">
-                <h3 className="font-bold">Room capacity checks</h3>
-                <p className="mt-1 text-sm text-[var(--muted)]">No rooms in this view need capacity verification.</p>
-              </div>
-            )}
-          </div>
-        </div>
+              )
+            }
+            className={`${buttonClassName} mt-5 w-full disabled:cursor-not-allowed disabled:opacity-50`}
+          >
+            Register verified room
+          </ActionSubmitButton>
+          {approvedProperties.length === 0 ? (
+            <p className="mt-2 text-xs leading-5 text-amber-800">
+              There are no approved properties available for room registration.
+            </p>
+          ) : null}
+          {approvedProperties.length > 0 &&
+          !inventory.roomTypes.some((roomType) =>
+            approvedProperties.some(
+              (property) => property.id === roomType.property_id,
+            ),
+          ) ? (
+            <p className="mt-2 text-xs leading-5 text-amber-800">
+              No room types are registered for approved properties yet.
+            </p>
+          ) : null}
+        </form>
       </section>
     </div>
   );

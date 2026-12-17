@@ -454,10 +454,25 @@ export default async function AdminReviewContent({
                               <h4 className="text-sm font-bold text-[var(--forest)]">
                                 Room and pricing proposal
                               </h4>
-                              <Link href={"/admin/inventory?propertyId=" + encodeURIComponent(submission.property_id) + "#rooms"} className="text-sm font-semibold text-[var(--emerald)] underline underline-offset-4">
+                              <Link href={"/admin/inventory?propertyId=" + encodeURIComponent(submission.property_id) + "#rooms"} className="admin-row-action text-xs">
                                 View registered rooms
                               </Link>
                             </div>
+                            <dl className="mt-3 rounded-lg border border-[var(--border)] bg-[var(--paper)] px-3 py-3">
+                              <dt className="text-xs font-semibold text-[var(--muted)]">Landlord-reported physical rooms</dt>
+                              <dd className="mt-1 font-serif text-xl tabular-nums text-[var(--forest)]">
+                                {submission.reported_physical_room_count === undefined
+                                  ? "Count unavailable"
+                                  : submission.reported_physical_room_count === null
+                                  ? "Not provided"
+                                  : submission.reported_physical_room_count.toLocaleString("en-NG")}
+                              </dd>
+                              <dd className="mt-1 text-xs leading-5 text-[var(--muted)]">
+                                {submission.reported_physical_room_count === undefined
+                                  ? "The room-count database update is required to display this figure."
+                                  : "The agency verifies and registers each physical room separately."}
+                              </dd>
+                            </dl>
                             <dl className="mt-3 grid gap-3 sm:grid-cols-2">
                               <div>
                                 <dt className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
@@ -467,24 +482,6 @@ export default async function AdminReviewContent({
                                   {submission.proposed_room_type_name ||
                                     "No room type proposal"}
                                 </dd>
-                              </div>
-                              <div>
-                                <dt className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-                                  Landlord-reported physical rooms
-                                </dt>
-                                <dd className="mt-1 text-sm text-[var(--forest)]">
-                                  {submission.reported_physical_room_count === undefined
-                                    ? "Unavailable until the room-count database update is configured"
-                                    : submission.reported_physical_room_count === null
-                                    ? "Not provided"
-                                    : submission.reported_physical_room_count.toLocaleString(
-                                        "en-NG",
-                                      )}
-                                </dd>
-                                <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
-                                  Actual rooms reported for review; not room
-                                  types, bedspaces, or approved inventory.
-                                </p>
                               </div>
                               <div>
                                 <dt className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
@@ -519,10 +516,6 @@ export default async function AdminReviewContent({
                                 No required fees proposed.
                               </p>
                             )}
-                            <p className="mt-3 text-xs leading-5 text-[var(--muted)]">
-                              This count is for review only. The agency controls
-                              final pricing and official physical-room inventory.
-                            </p>
                           </section>
 
                           <AdminAmenityGroups amenities={submission.amenity_ids.map((id) => amenityDetails.get(id) ?? { name: "Unrecognized catalogue entry", category: "Other" })} />
@@ -591,8 +584,12 @@ export default async function AdminReviewContent({
                             <form
                               id="detail-decision"
                               action={reviewPropertyDetails}
-                              className="h-fit rounded-2xl border border-[var(--border)] bg-[var(--paper)] p-4 sm:p-5"
+                              className="admin-card h-fit p-4 sm:p-5"
                             >
+                              <div className="mb-4 border-b border-[var(--border)] pb-3">
+                                <h3 className="font-serif text-xl text-[var(--forest)]">Publication decision</h3>
+                                <p className="mt-1 text-sm leading-5 text-[var(--muted)]">Approval publishes the listing once photos are ready and the landlord and listing meet the publication requirements.</p>
+                              </div>
                               <input
                                 type="hidden"
                                 name="submissionId"
@@ -611,18 +608,15 @@ export default async function AdminReviewContent({
                                   rows={4}
                                   maxLength={2000}
                                   placeholder="Required when requesting changes or rejecting."
-                                  className="mt-2 w-full resize-y rounded-xl border border-[var(--border)] bg-white px-3.5 py-3 text-sm leading-6 outline-none focus:border-[var(--emerald)] focus:ring-2 focus:ring-emerald-100"
+                                  className="mt-2 w-full resize-y rounded-lg border border-[var(--control-border)] bg-white px-3.5 py-3 text-sm leading-6"
                                 />
                               </label>
-                              <p className="mt-3 text-xs leading-5 text-[var(--muted)]">
-                                Approval also publishes the listing after photos are processed, provided the landlord is verified and the listing is ready.
-                              </p>
-                              <div className="mt-4 grid gap-2">
+                              <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
                                 <ActionSubmitButton
                                   name="decision"
                                   value="approved"
                                   pendingText="Approving…"
-                                  className="w-full rounded-xl bg-[var(--forest)] px-4 py-3 text-sm font-bold text-white"
+                                  className="col-span-full min-h-11 rounded-lg bg-[var(--forest)] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[var(--admin-action)]"
                                 >
                                   Approve and publish
                                 </ActionSubmitButton>
@@ -630,7 +624,7 @@ export default async function AdminReviewContent({
                                   name="decision"
                                   value="changes_requested"
                                   pendingText="Returning for changes…"
-                                  className="w-full rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900"
+                                  className="min-h-11 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-900"
                                 >
                                   Request changes
                                 </ActionSubmitButton>
@@ -638,7 +632,7 @@ export default async function AdminReviewContent({
                                   name="decision"
                                   value="rejected"
                                   pendingText="Rejecting…"
-                                  className="w-full rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-bold text-red-700"
+                                  className="min-h-11 rounded-lg border border-red-200 bg-white px-3 py-2.5 text-sm font-semibold text-red-700"
                                 >
                                   Reject submission
                                 </ActionSubmitButton>
@@ -649,8 +643,12 @@ export default async function AdminReviewContent({
                             <form
                               id="detail-decision"
                               action={reviewPropertyDetails}
-                              className="h-fit rounded-2xl border border-[var(--border)] bg-[var(--paper)] p-4 sm:p-5"
+                              className="admin-card h-fit p-4 sm:p-5"
                             >
+                              <h3 className="font-serif text-xl text-[var(--forest)]">Finish publication</h3>
+                              <p className="mt-1 text-sm leading-5 text-[var(--muted)]">
+                                {submission.photos_published_at ? "The approved details and photos are ready to publish." : "The details are approved. Finish processing the photos and publish the listing here."}
+                              </p>
                               <input
                                 type="hidden"
                                 name="submissionId"
@@ -664,7 +662,7 @@ export default async function AdminReviewContent({
                                 name="decision"
                                 value="retry_photos"
                                 pendingText="Publishing listing…"
-                                className="w-full rounded-xl bg-[var(--forest)] px-4 py-3 text-sm font-bold text-white"
+                                className="mt-4 min-h-11 w-full rounded-lg bg-[var(--forest)] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[var(--admin-action)]"
                               >
                                 {submission.photos_published_at ? "Publish approved listing" : "Retry photos and publish"}
                               </ActionSubmitButton>

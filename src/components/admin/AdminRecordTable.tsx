@@ -20,8 +20,10 @@ export default function AdminRecordTable({
   records,
   searchLabel,
   filters,
+  filterLabel = "Status",
   empty,
   workspace = false,
+  workspaceLabels,
   selectedRecord,
 }: {
   label: string;
@@ -29,8 +31,10 @@ export default function AdminRecordTable({
   records: AdminRecord[];
   searchLabel?: string;
   filters?: { value: string; label: string }[];
+  filterLabel?: string;
   empty: string;
   workspace?: boolean;
+  workspaceLabels?: { open: string; back: string };
   selectedRecord?: string;
 }) {
   const tableId = useId();
@@ -70,7 +74,7 @@ export default function AdminRecordTable({
       <section className="admin-review-workspace">
         <header className="admin-review-workspace-header">
           <button type="button" className="admin-row-action" onClick={() => setExpanded(null)}>
-            <span aria-hidden="true">&larr;</span> Back to queue
+            <span aria-hidden="true">&larr;</span> {workspaceLabels?.back ?? "Back to queue"}
           </button>
           <h2 ref={reviewTitle} tabIndex={-1}>{activeRecord.title}</h2>
         </header>
@@ -94,7 +98,7 @@ export default function AdminRecordTable({
           ) : null}
           {filters?.length ? (
             <label>
-              <span>Status</span>
+              <span>{filterLabel}</span>
               <select value={status} onChange={(event) => {
                 setStatus(event.target.value);
                 resetPosition();
@@ -131,12 +135,12 @@ export default function AdminRecordTable({
                       {hasDetails ? (
                         <td role="cell" className="admin-row-controls">
                           {row.detail != null ? (
-                            <button type="button" id={detailId + "-inspect"} className="admin-row-action" aria-label={(open ? "Close " : "Inspect ") + row.title}
+                            <button type="button" id={detailId + "-inspect"} className="admin-row-action" aria-label={(workspaceLabels ? `${workspaceLabels.open} ` : open ? "Close " : "Inspect ") + row.title}
                               aria-expanded={workspace ? undefined : open} aria-controls={workspace ? undefined : detailId} onClick={() => {
                                 if (workspace) lastTrigger.current = detailId + "-inspect";
                                 setExpanded(open ? null : row.id);
                               }}>
-                              {workspace ? "Open review" : open ? "Close" : "Inspect"}
+                              {workspace ? workspaceLabels?.open ?? "Open review" : open ? "Close" : "Inspect"}
                             </button>
                           ) : null}
                         </td>
