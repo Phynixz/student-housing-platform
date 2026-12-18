@@ -12,6 +12,12 @@ export default function OccupancyBar({
   size = "md",
 }: OccupancyBarProps) {
   const percent = Math.max(0, Math.min(100, Math.round(value)));
+  const barColor =
+    percent >= 75
+      ? "bg-[var(--portal-green)]"
+      : percent >= 30
+        ? "bg-[var(--portal-navy)]"
+        : "bg-[var(--portal-amber)]";
 
   return (
     <div>
@@ -37,7 +43,7 @@ export default function OccupancyBar({
         }`}
       >
         <div
-          className="h-full rounded-full bg-[var(--portal-navy)] transition-[width] duration-500"
+          className={`h-full rounded-full transition-[width] duration-500 ${barColor}`}
           style={{ width: `${percent}%` }}
         />
       </div>

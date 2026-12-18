@@ -23,7 +23,7 @@ export default function SectionCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--portal-line)] px-5 py-4 sm:px-6">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold tracking-tight text-[var(--portal-navy)]">
+          <h2 className="font-serif text-lg font-semibold tracking-tight text-[var(--portal-navy)]">
             {title}
           </h2>
           {description ? (

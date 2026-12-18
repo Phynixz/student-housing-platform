@@ -20,12 +20,12 @@ export default function StatCard({
   emphasis = "default",
 }: StatCardProps) {
   return (
-    <div className="rounded-2xl border border-[var(--portal-line)] bg-[var(--portal-card)] p-5">
-      <p className="text-[0.7rem] font-bold uppercase tracking-[0.14em] text-[var(--portal-muted)]">
+    <div className="portal-card-hover rounded-2xl border border-[var(--portal-line)] bg-[var(--portal-card)] p-5">
+      <p className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--portal-muted)]">
         {label}
       </p>
       <p
-        className={`portal-tabular mt-3 text-[1.75rem] font-semibold leading-none tracking-tight ${EMPHASIS[emphasis]}`}
+        className={`portal-tabular mt-3 font-serif text-[1.85rem] font-semibold leading-none tracking-tight ${EMPHASIS[emphasis]}`}
       >
         {value}
       </p>

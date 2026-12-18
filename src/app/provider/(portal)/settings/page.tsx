@@ -1,11 +1,14 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { updateProviderProfile } from "@/app/provider/settings/actions";
-import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
+import PageHeader from "@/components/portal/PageHeader";
 import PortalLoading from "@/components/portal/PortalLoading";
+import SectionCard from "@/components/portal/SectionCard";
+import StatusPill from "@/components/portal/StatusPill";
+import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
 import { getProviderSettings } from "@/lib/data/provider-settings";
+import { providerTypeLabel, verificationStatusMeta } from "@/lib/portal-status";
 
 interface ProviderSettingsPageProps {
   searchParams: Promise<{
@@ -30,33 +33,20 @@ async function ProviderSettingsContent({
     redirect("/provider/onboarding?next=/provider/settings");
   }
 
-  return (
-    <div className="mx-auto max-w-4xl px-5 py-12 lg:px-8 lg:py-16">
-      <Link
-        href="/provider"
-        className="text-sm font-semibold text-[var(--emerald)]"
-      >
-        ← Back to provider workspace
-      </Link>
+  const verification = verificationStatusMeta(provider.verification_status);
 
-      <div className="mt-6">
-        <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
-          Landlord settings
-        </p>
-        <h1 className="mt-3 text-4xl font-bold tracking-tight text-[var(--forest)]">
-          Account and payout details
-        </h1>
-        <p className="mt-4 max-w-2xl leading-7 text-[var(--muted)]">
-          Keep the contact details students and the platform use to reach you up
-          to date. Business verification and payout configuration are reviewed
-          by the De Crown Cottage team.
-        </p>
-      </div>
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Account"
+        title="Settings & verification"
+        description="Keep the contact details De Crown Agency and students use to reach you up to date. Verification and payout details are managed by the platform team."
+      />
 
       {query.message ? (
         <div
           role="status"
-          className="mt-8 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"
+          className="rounded-xl border border-[var(--portal-green)]/25 bg-[var(--portal-green-soft)] px-4 py-3 text-sm font-medium text-[var(--portal-green)]"
         >
           {query.message}
         </div>
@@ -65,140 +55,121 @@ async function ProviderSettingsContent({
       {query.error ? (
         <div
           role="alert"
-          className="mt-8 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-900"
+          className="rounded-xl border-l-4 border-[var(--portal-red)] bg-[var(--portal-red-soft)] px-4 py-3 text-sm font-medium text-[var(--portal-red)]"
         >
           {query.error}
         </div>
       ) : null}
 
-      <section className="mt-8 rounded-3xl border border-[var(--border)] bg-white p-6 sm:p-8">
-        <h2 className="text-xl font-bold text-[var(--forest)]">
-          Contact details
-        </h2>
-        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-          These details are stored on your profile. Your sign-in email address is
-          managed through your authentication account.
-        </p>
-
-        <form
-          action={updateProviderProfile}
-          className="mt-6 grid gap-4 md:grid-cols-2"
+      <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
+        <SectionCard
+          title="Contact details"
+          description="Stored on your profile. Your sign-in email is managed through your authentication account."
         >
-          <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold text-[var(--forest)]">
-              Contact name
-            </span>
-            <input
-              required
-              minLength={2}
-              maxLength={100}
-              name="fullName"
-              autoComplete="name"
-              defaultValue={
-                profile?.full_name ?? user.user_metadata?.full_name ?? ""
-              }
-              className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--emerald)]"
-            />
-          </label>
+          <form
+            action={updateProviderProfile}
+            className="grid gap-4 sm:grid-cols-2"
+          >
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold text-[var(--portal-ink)]">
+                Contact name
+              </span>
+              <input
+                required
+                minLength={2}
+                maxLength={100}
+                name="fullName"
+                autoComplete="name"
+                defaultValue={
+                  profile?.full_name ?? user.user_metadata?.full_name ?? ""
+                }
+                className="w-full rounded-xl border border-[var(--portal-line)] bg-white px-3.5 py-2.5 text-sm text-[var(--portal-ink)] outline-none transition focus:border-[var(--portal-navy)]"
+              />
+            </label>
 
-          <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold text-[var(--forest)]">
-              Phone number
-            </span>
-            <input
-              name="phone"
-              type="tel"
-              autoComplete="tel"
-              defaultValue={profile?.phone ?? ""}
-              placeholder="e.g. 08012345678"
-              className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--emerald)]"
-            />
-          </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold text-[var(--portal-ink)]">
+                Phone number
+              </span>
+              <input
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                defaultValue={profile?.phone ?? ""}
+                placeholder="e.g. 08012345678"
+                className="w-full rounded-xl border border-[var(--portal-line)] bg-white px-3.5 py-2.5 text-sm text-[var(--portal-ink)] outline-none transition focus:border-[var(--portal-navy)]"
+              />
+            </label>
 
-          <div className="md:col-span-2">
-            <ActionSubmitButton
-              pendingText="Saving…"
-              className="rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-bold text-white transition hover:bg-[var(--emerald)]"
-            >
-              Save contact details
-            </ActionSubmitButton>
-          </div>
-        </form>
-      </section>
+            <div className="pt-1 sm:col-span-2">
+              <ActionSubmitButton
+                pendingText="Saving…"
+                className="inline-flex min-h-11 items-center rounded-xl bg-[var(--portal-navy)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--portal-blue)]"
+              >
+                Save contact details
+              </ActionSubmitButton>
+            </div>
+          </form>
+        </SectionCard>
 
-      <section className="mt-6 rounded-3xl border border-[var(--border)] bg-white p-6 sm:p-8">
-        <h2 className="text-xl font-bold text-[var(--forest)]">
-          Verification and payouts
-        </h2>
-
-        <dl className="mt-6 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-2xl bg-[var(--cream)] px-5 py-4">
-            <dt className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-              Sign-in email
-            </dt>
-            <dd className="mt-2 font-semibold text-[var(--forest)]">
-              {user.email ?? "Not provided"}
-            </dd>
-          </div>
-
-          <div className="rounded-2xl bg-[var(--cream)] px-5 py-4">
-            <dt className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-              Provider type
-            </dt>
-            <dd className="mt-2 font-semibold capitalize text-[var(--forest)]">
-              {provider.provider_type.replaceAll("_", " ")}
-            </dd>
-          </div>
-
-          <div className="rounded-2xl bg-[var(--cream)] px-5 py-4">
-            <dt className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-              Verification status
-            </dt>
-            <dd className="mt-2 font-semibold capitalize text-[var(--forest)]">
-              {provider.verification_status}
-            </dd>
-            <dd className="mt-1 text-xs leading-5 text-[var(--muted)]">
-              Managed by the De Crown Cottage review team.
-            </dd>
-          </div>
-
-          <div className="rounded-2xl bg-[var(--cream)] px-5 py-4">
-            <dt className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-              Public provider name
-            </dt>
-            <dd className="mt-2 font-semibold text-[var(--forest)]">
-              {provider.display_name ?? "Not set"}
-            </dd>
-            <dd className="mt-1 text-xs leading-5 text-[var(--muted)]">
-              Public business names are changed by the platform team.
-            </dd>
-          </div>
-
-          <div className="rounded-2xl bg-[var(--cream)] px-5 py-4 sm:col-span-2">
-            <dt className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-              Paystack payout account
-            </dt>
-            <dd className="mt-2 font-semibold text-[var(--forest)]">
-              {paymentAccount
-                ? `${paymentAccount.subaccount_code} · ${paymentAccount.status}`
-                : "Not configured yet"}
-            </dd>
-            <dd className="mt-1 text-xs leading-5 text-[var(--muted)]">
-              {paymentAccount
-                ? "Student payments settle to this subaccount after verification."
-                : "An admin must configure your Paystack subaccount before students can pay online."}
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      <div className="mt-8 flex flex-wrap gap-3">
-        <Link
-          href="/provider"
-          className="rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white"
+        <SectionCard
+          title="Verification & payouts"
+          description="Reviewed and configured by the De Crown Cottage team."
         >
-          Back to workspace
-        </Link>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-[var(--portal-line)] bg-[var(--portal-paper)] px-4 py-3.5">
+              <dt className="font-mono text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[var(--portal-muted)]">
+                Sign-in email
+              </dt>
+              <dd className="mt-1.5 truncate text-sm font-semibold text-[var(--portal-navy)]">
+                {user.email ?? "Not provided"}
+              </dd>
+            </div>
+
+            <div className="rounded-xl border border-[var(--portal-line)] bg-[var(--portal-paper)] px-4 py-3.5">
+              <dt className="font-mono text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[var(--portal-muted)]">
+                Provider type
+              </dt>
+              <dd className="mt-1.5 text-sm font-semibold text-[var(--portal-navy)]">
+                {providerTypeLabel(provider.provider_type)}
+              </dd>
+            </div>
+
+            <div className="rounded-xl border border-[var(--portal-line)] bg-[var(--portal-paper)] px-4 py-3.5">
+              <dt className="font-mono text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[var(--portal-muted)]">
+                Verification status
+              </dt>
+              <dd className="mt-2">
+                <StatusPill label={verification.label} tone={verification.tone} />
+              </dd>
+            </div>
+
+            <div className="rounded-xl border border-[var(--portal-line)] bg-[var(--portal-paper)] px-4 py-3.5">
+              <dt className="font-mono text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[var(--portal-muted)]">
+                Public provider name
+              </dt>
+              <dd className="mt-1.5 text-sm font-semibold text-[var(--portal-navy)]">
+                {provider.display_name ?? "Not set"}
+              </dd>
+            </div>
+
+            <div className="rounded-xl border border-[var(--portal-line)] bg-[var(--portal-paper)] px-4 py-3.5 sm:col-span-2">
+              <dt className="font-mono text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[var(--portal-muted)]">
+                Paystack payout account
+              </dt>
+              <dd className="mt-1.5 font-mono text-sm font-semibold text-[var(--portal-navy)]">
+                {paymentAccount
+                  ? `${paymentAccount.subaccount_code} · ${paymentAccount.status}`
+                  : "Not configured yet"}
+              </dd>
+              <dd className="mt-1 text-xs leading-5 text-[var(--portal-muted)]">
+                {paymentAccount
+                  ? "Student payments settle to this subaccount after verification."
+                  : "An admin must configure your Paystack subaccount before students can pay online."}
+              </dd>
+            </div>
+          </dl>
+        </SectionCard>
       </div>
     </div>
   );

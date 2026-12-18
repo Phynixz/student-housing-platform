@@ -31,26 +31,44 @@ interface NavItem {
   exact?: boolean;
 }
 
-const MONITORING_NAV: NavItem[] = [
-  { href: "/provider", label: "Overview", icon: "dashboard", exact: true },
-  { href: "/provider/properties", label: "Properties", icon: "properties" },
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    label: "Workspace",
+    items: [
+      { href: "/provider", label: "Overview", icon: "dashboard", exact: true },
+      { href: "/provider/properties", label: "Properties", icon: "properties" },
+      { href: "/provider/activity", label: "Agency activity", icon: "activity" },
+    ],
+  },
+  {
+    label: "Insights & records",
+    items: [
+      { href: "/provider/performance", label: "Performance", icon: "performance" },
+      { href: "/provider/reports", label: "Reports", icon: "reports" },
+      { href: "/provider/documents", label: "Documents", icon: "documents" },
+    ],
+  },
+  {
+    label: "Account",
+    items: [
+      { href: "/provider/settings", label: "Settings", icon: "settings" },
+    ],
+  },
+];
+
+const ALL_NAV_ITEMS: NavItem[] = [
+  ...NAV_GROUPS.flatMap((group) => group.items),
   {
     href: "/provider/properties/new",
     label: "Register a hostel",
     icon: "submit",
     exact: true,
   },
-  {
-    href: "/provider/performance",
-    label: "Performance",
-    icon: "performance",
-  },
-  {
-    href: "/provider/activity",
-    label: "Agency activity",
-    icon: "activity",
-  },
-  { href: "/provider/settings", label: "Settings", icon: "settings" },
 ];
 
 function NavIcon({ name }: { name: NavIconName }) {
@@ -202,7 +220,7 @@ export default function LandlordShell({
     };
   }, [open]);
 
-  const activeHref = MONITORING_NAV.filter((item) =>
+  const activeHref = ALL_NAV_ITEMS.filter((item) =>
     pathname === item.href || (!item.exact && pathname.startsWith(`${item.href}/`)),
   ).sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
@@ -217,15 +235,15 @@ export default function LandlordShell({
         aria-current={active ? "page" : undefined}
         className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
           active
-            ? "bg-[#102a56] text-white"
-            : "text-[#102a56]/65 hover:bg-[#f1e9dc] hover:text-[#102a56]"
+            ? "bg-[var(--portal-navy)] text-white shadow-sm"
+            : "text-[var(--portal-navy)]/75 hover:bg-[var(--portal-sand)]/70 hover:text-[var(--portal-navy)]"
         }`}
       >
         <span
           className={
             active
               ? "text-[#f2c572]"
-              : "text-[#5c6a7d]/65 group-hover:text-[#102a56]"
+              : "text-[var(--portal-muted)] group-hover:text-[var(--portal-navy)]"
           }
         >
           <NavIcon name={item.icon} />
@@ -234,7 +252,7 @@ export default function LandlordShell({
         {active ? (
           <span
             aria-hidden="true"
-            className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--portal-gold)]"
+            className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--portal-orange)]"
           />
         ) : null}
       </Link>
@@ -249,54 +267,85 @@ export default function LandlordShell({
           onNavigate={onNavigate}
           className="flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--portal-orange)]"
         >
-          <span className="flex h-10 w-10 items-center justify-center bg-[#e8622c] text-sm font-black tracking-tight text-white">
+          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--portal-navy)] font-serif text-sm font-semibold tracking-tight text-white">
             DC
+            <span
+              aria-hidden="true"
+              className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[var(--portal-orange)]"
+            />
           </span>
           <span className="min-w-0">
-            <span className="block truncate font-serif text-sm font-semibold tracking-tight text-[#102a56]">
+            <span className="block truncate font-serif text-base font-semibold tracking-tight text-[var(--portal-navy)]">
               De Crown Cottage
             </span>
-            <span className="block text-[0.62rem] font-bold uppercase tracking-[0.18em] text-[#5c6a7d]">
+            <span className="block font-mono text-[0.62rem] font-semibold uppercase tracking-[0.16em] text-[var(--portal-muted)]">
               Landlord portal
             </span>
           </span>
         </Link>
 
-        <div className="mt-5 rounded-lg border border-[var(--portal-line)] bg-[var(--portal-paper)] px-3.5 py-3">
-          <p className="truncate text-xs font-semibold text-[#102a56]">
+        <div className="mt-5 rounded-xl border border-[var(--portal-line)] bg-[var(--portal-paper)] px-3.5 py-3">
+          <p className="truncate text-xs font-semibold text-[var(--portal-navy)]">
             {provider.displayName || "Your portfolio"}
           </p>
-          <p className="mt-0.5 text-[0.62rem] font-bold uppercase tracking-[0.14em] text-[#5c6a7d]">
+          <p className="mt-0.5 font-mono text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[var(--portal-muted)]">
             {providerTypeLabel(provider.type)}
           </p>
           <div className="mt-2.5">
             <StatusPill label={verification.label} tone={verification.tone} />
           </div>
         </div>
+
+        <Link
+          href="/provider/properties/new"
+          onNavigate={onNavigate}
+          aria-current={activeHref === "/provider/properties/new" ? "page" : undefined}
+          className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--portal-orange)] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#d35421]"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            className="h-4 w-4"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          Register a hostel
+        </Link>
       </div>
 
       <nav
-        className="portal-scroll flex-1 overflow-y-auto px-3 py-4"
+        className="portal-scroll flex-1 space-y-5 overflow-y-auto px-3 py-4"
         aria-label="Landlord portal"
       >
-        <ul className="space-y-1">
-          {MONITORING_NAV.map((item) => (
-            <li key={item.href}>{navLink(item, onNavigate)}</li>
-          ))}
-        </ul>
+        {NAV_GROUPS.map((group) => (
+          <div key={group.label}>
+            <p className="px-3 pb-1.5 font-mono text-[0.62rem] font-semibold uppercase tracking-[0.16em] text-[var(--portal-muted)]">
+              {group.label}
+            </p>
+            <ul className="space-y-1">
+              {group.items.map((item) => (
+                <li key={item.href}>{navLink(item, onNavigate)}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
 
       <div className="border-t border-[var(--portal-line)] p-3">
-        <div className="rounded-lg bg-[var(--portal-paper)] p-3">
+        <div className="rounded-xl border border-[var(--portal-line)] bg-[var(--portal-paper)] p-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#102a56] text-[0.65rem] font-bold text-white">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--portal-navy)] text-[0.65rem] font-bold text-white">
               {avatar}
             </span>
             <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-[#102a56]">
+              <p className="truncate text-xs font-semibold text-[var(--portal-navy)]">
                 {account.name}
               </p>
-              <p className="truncate text-[0.65rem] text-[#5c6a7d]">
+              <p className="truncate text-[0.65rem] text-[var(--portal-muted)]">
                 {account.email}
               </p>
             </div>
@@ -304,14 +353,14 @@ export default function LandlordShell({
           <div className="mt-3 flex gap-2">
             <Link
               href="/explore"
-              className="flex-1 rounded-md border border-[var(--portal-line-strong)] px-3 py-2 text-center text-[0.7rem] font-semibold text-[#102a56] transition hover:border-[#102a56]/30 hover:bg-white"
+              className="flex-1 rounded-lg border border-[var(--portal-line-strong)] bg-white px-3 py-2 text-center text-[0.7rem] font-semibold text-[var(--portal-navy)] transition hover:border-[var(--portal-navy)]/30"
             >
-              Listings
+              Public site
             </Link>
             <form action={signOut} className="flex-1">
               <button
                 type="submit"
-                className="w-full rounded-md border border-[var(--portal-line-strong)] px-3 py-2 text-[0.7rem] font-semibold text-[#102a56] transition hover:border-[#102a56]/30 hover:bg-white"
+                className="w-full rounded-lg border border-[var(--portal-line-strong)] bg-white px-3 py-2 text-[0.7rem] font-semibold text-[var(--portal-navy)] transition hover:border-[var(--portal-navy)]/30"
               >
                 Sign out
               </button>
@@ -319,7 +368,7 @@ export default function LandlordShell({
           </div>
           <Link
             href="/support"
-            className="mt-2 block rounded-md border border-[var(--portal-line-strong)] px-3 py-2 text-center text-[0.7rem] font-semibold text-[#102a56] transition hover:border-[#102a56]/30 hover:bg-white"
+            className="mt-2 block rounded-lg border border-[var(--portal-line-strong)] bg-white px-3 py-2 text-center text-[0.7rem] font-semibold text-[var(--portal-navy)] transition hover:border-[var(--portal-navy)]/30"
           >
             Contact support
           </Link>
@@ -328,50 +377,74 @@ export default function LandlordShell({
     </>
   );
 
+  const mobileTabs: NavItem[] = [
+    { href: "/provider", label: "Overview", icon: "dashboard", exact: true },
+    { href: "/provider/properties", label: "Properties", icon: "properties" },
+    { href: "/provider/performance", label: "Performance", icon: "performance" },
+    { href: "/provider/activity", label: "Activity", icon: "activity" },
+  ];
+
   return (
     <div className="min-h-screen">
       <a className="skip-to-content" href="#landlord-content">Skip to content</a>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-[var(--portal-line)] bg-white text-[#102a56] min-[1200px]:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[268px] flex-col border-r border-[var(--portal-line)] bg-white text-[var(--portal-navy)] min-[1200px]:flex">
         {sidebarBody()}
       </aside>
 
-      <header className="border-b border-[var(--portal-line)] bg-[var(--portal-paper)] min-[1200px]:hidden">
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <header className="sticky top-0 z-20 border-b border-[var(--portal-line)] bg-[var(--portal-paper)]/95 backdrop-blur-sm min-[1200px]:hidden">
+        <div className="flex items-center justify-between gap-2 px-4 py-3">
           <Link href="/provider" className="flex min-w-0 items-center gap-2.5">
-            <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[var(--portal-navy)] text-xs font-bold text-white">DC</span>
-            <span className="truncate text-sm font-semibold text-[var(--portal-navy)]">Landlord portal</span>
+            <span className="relative grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--portal-navy)] font-serif text-xs font-semibold text-white">
+              DC
+              <span
+                aria-hidden="true"
+                className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border-2 border-[var(--portal-paper)] bg-[var(--portal-orange)]"
+              />
+            </span>
+            <span className="truncate font-serif text-sm font-semibold text-[var(--portal-navy)]">
+              Landlord portal
+            </span>
           </Link>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-expanded={open}
-          aria-controls="portal-drawer"
-          aria-label="Open portal menu"
-          className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--portal-line)] bg-white px-3 text-sm font-semibold text-[var(--portal-navy)]"
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            className="h-4 w-4"
-          >
-            <path d="M4 7h16M4 12h16M4 17h16" />
-          </svg>
-          Menu
-        </button>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/provider/properties/new"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[var(--portal-orange)] px-3 text-xs font-semibold text-white"
+            >
+              <span aria-hidden="true">+</span>
+              Register
+            </Link>
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              aria-expanded={open}
+              aria-controls="portal-drawer"
+              aria-label="Open portal menu"
+              className="flex min-h-10 items-center gap-2 rounded-lg border border-[var(--portal-line)] bg-white px-3 text-xs font-semibold text-[var(--portal-navy)]"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                className="h-4 w-4"
+              >
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+              Menu
+            </button>
+          </div>
         </div>
-        <nav aria-label="Main landlord sections" className="grid grid-cols-2 border-t border-[var(--portal-line)] bg-white px-2 min-[380px]:grid-cols-4">
-          {MONITORING_NAV.filter(({ icon }) => ["dashboard", "properties", "performance", "activity"].includes(icon)).map((item) => (
+        <nav aria-label="Main landlord sections" className="grid grid-cols-4 border-t border-[var(--portal-line)] bg-white px-1">
+          {mobileTabs.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               aria-current={activeHref === item.href ? "page" : undefined}
               className="flex min-h-11 items-center justify-center border-b-2 border-transparent px-1.5 text-center text-xs font-semibold text-[var(--portal-navy)] hover:bg-[var(--portal-paper)] aria-[current=page]:border-[var(--portal-orange)] aria-[current=page]:bg-[var(--portal-paper)]"
             >
-              {item.icon === "activity" ? "Activity" : item.label}
+              {item.label}
             </Link>
           ))}
         </nav>
@@ -407,7 +480,7 @@ export default function LandlordShell({
           {sidebarBody(() => setOpen(false))}
       </dialog>
 
-      <div className="min-[1200px]:pl-[264px]">
+      <div className="min-[1200px]:pl-[268px]">
         <main id="landlord-content" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 xl:px-10 xl:py-10">
           {children}
         </main>

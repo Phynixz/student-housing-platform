@@ -5,8 +5,11 @@ import { Suspense } from "react";
 
 import ActivityFeed from "@/components/portal/ActivityFeed";
 import DataWarning from "@/components/portal/DataWarning";
+import PageHeader from "@/components/portal/PageHeader";
 import PortalLoading from "@/components/portal/PortalLoading";
 import PropertySwitcher from "@/components/portal/PropertySwitcher";
+import SectionCard from "@/components/portal/SectionCard";
+import StatCard from "@/components/portal/StatCard";
 import StatusPill from "@/components/portal/StatusPill";
 import { requireLandlord } from "@/lib/data/landlord-auth";
 import {
@@ -18,7 +21,7 @@ import {
   toPropertyOptions,
 } from "@/lib/data/landlord-portal";
 import { getLatestPropertyDetailsStatuses } from "@/lib/data/property-details";
-import { formatCurrency, formatNumber } from "@/lib/format";
+import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
 import { isPubliclyLive, publicationStatusMeta } from "@/lib/portal-status";
 import { propertyImagePublicUrl } from "@/lib/property-images";
 import { detailsReviewMeta, getPropertyNextAction } from "@/lib/provider/listing-progress";
@@ -91,103 +94,185 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
 
   return (
     <div className="space-y-8">
-      <header className="rounded-xl border border-[#cbd8e8] bg-[#eaf1f8] p-5 sm:p-7">
-        <p className="font-mono text-xs font-semibold uppercase tracking-[0.15em] text-[var(--portal-blue)]">
-          {provider.display_name?.trim() || "Landlord portal"}
-        </p>
-        <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="break-words font-serif text-4xl font-medium tracking-tight text-[var(--portal-navy)] sm:text-5xl">Listing workspace</h1>
-            <p className="mt-2 text-sm leading-6 text-[var(--portal-muted)]">
-              {scopedProperty ? `Showing agency reviews and records for ${scopedProperty.name}.` : "Prepare listings, respond to agency feedback and monitor your properties."}
-            </p>
-          </div>
-          {workspace.properties.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        eyebrow={provider.display_name?.trim() || "Landlord portal"}
+        title="Listing workspace"
+        description={
+          scopedProperty
+            ? `Showing agency reviews and records for ${scopedProperty.name}.`
+            : "Prepare listings, respond to agency feedback and monitor your properties."
+        }
+        actions={
+          workspace.properties.length > 0 ? (
+            <>
               {workspace.properties.length > 1 ? (
-                <PropertySwitcher properties={toPropertyOptions(workspace.properties)} selectedId={scopedId} basePath="/provider" />
+                <PropertySwitcher
+                  properties={toPropertyOptions(workspace.properties)}
+                  selectedId={scopedId}
+                  basePath="/provider"
+                />
               ) : null}
-              <Link href="/provider/properties/new" className="inline-flex min-h-11 items-center rounded-lg bg-[var(--portal-navy)] px-4 text-sm font-bold text-white hover:bg-[var(--portal-blue)]">Register a hostel</Link>
-            </div>
-          ) : null}
-        </div>
-      </header>
+              <Link
+                href="/provider/properties/new"
+                className="inline-flex min-h-11 items-center rounded-xl bg-[var(--portal-navy)] px-4 text-sm font-semibold text-white transition hover:bg-[var(--portal-blue)]"
+              >
+                Register a hostel
+              </Link>
+            </>
+          ) : null
+        }
+      />
 
       <DataWarning warnings={workspace.warnings} />
       {detailStatusesResult.status === "unavailable" ? (
         <p
           role="status"
-          className="border-l-4 border-[var(--portal-amber)] bg-[var(--portal-amber-soft)] px-4 py-3 text-sm leading-6 text-[var(--portal-amber)]"
+          className="rounded-xl border-l-4 border-[var(--portal-amber)] bg-[var(--portal-amber-soft)] px-4 py-3 text-sm leading-6 text-[var(--portal-amber)]"
         >
           Details review status is temporarily unavailable.
         </p>
       ) : null}
-      <div className="grid items-start gap-4 min-[820px]:grid-cols-[minmax(0,1.6fr)_minmax(15rem,1fr)]">
-        <section aria-labelledby="landlord-next-action" className="overflow-hidden rounded-xl border border-[var(--portal-line)] bg-white">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--portal-line)] bg-[var(--midnight)] px-5 py-4 text-white sm:px-6">
-            <h2 id="landlord-next-action" className="font-serif text-2xl font-medium">Needs your attention</h2>
-            {primary ? <span className="text-xs font-semibold text-[#f2c572]">{nextActions.length} {nextActions.length === 1 ? "property" : "properties"}</span> : null}
+
+      <div className="grid items-start gap-5 min-[820px]:grid-cols-[minmax(0,1.6fr)_minmax(15rem,1fr)]">
+        <section
+          aria-labelledby="landlord-next-action"
+          className="overflow-hidden rounded-2xl border border-[var(--portal-line)] bg-white shadow-xs"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--portal-line)] bg-[var(--portal-navy-deep)] px-5 py-4 text-white sm:px-6">
+            <div>
+              <p className="font-mono text-[0.62rem] font-semibold uppercase tracking-[0.16em] text-[#f2c572]">
+                Priority queue
+              </p>
+              <h2 id="landlord-next-action" className="mt-0.5 font-serif text-2xl font-medium">
+                Needs your attention
+              </h2>
+            </div>
+            {primary ? (
+              <span className="rounded-full bg-white/10 px-2.5 py-1 font-mono text-xs font-semibold text-[#f2c572]">
+                {nextActions.length} {nextActions.length === 1 ? "property" : "properties"}
+              </span>
+            ) : null}
           </div>
           {primary ? (
             <ul className="divide-y divide-[var(--portal-line)] px-5 sm:px-6">
-              {nextActions.slice(0, 5).map(({ property, action }) => (
+              {nextActions.slice(0, 5).map(({ property, action }, index) => (
                 <li key={property.id}>
-                  <Link href={action.href} className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 text-sm text-[var(--portal-navy)] hover:underline">
-                    <span className="min-w-0">
-                      <strong className="block break-words">{property.name}</strong>
-                      <span className="mt-1 block leading-5 text-[var(--portal-muted)]">{action.label}</span>
+                  <Link
+                    href={action.href}
+                    className="group grid min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3.5 py-3.5 text-sm text-[var(--portal-navy)]"
+                  >
+                    <span className="font-mono text-xs font-semibold text-[var(--portal-muted)]">
+                      {String(index + 1).padStart(2, "0")}
                     </span>
-                    <span aria-hidden="true" className="grid size-8 place-items-center rounded-md bg-[var(--portal-blue-soft)] font-bold">→</span>
+                    <span className="min-w-0">
+                      <strong className="block break-words font-semibold group-hover:underline">
+                        {property.name}
+                      </strong>
+                      <span className="mt-0.5 block leading-5 text-[var(--portal-muted)]">
+                        {action.label}
+                      </span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="grid size-8 place-items-center rounded-lg bg-[var(--portal-blue-soft)] font-bold text-[var(--portal-navy)] transition group-hover:bg-[var(--portal-navy)] group-hover:text-white"
+                    >
+                      →
+                    </span>
                   </Link>
                 </li>
               ))}
             </ul>
           ) : (
             <div className="px-5 py-6 sm:px-6">
-              <h3 className="font-serif text-xl text-[var(--portal-navy)]">{metrics.propertyCount ? "No open listing tasks" : "Register your first hostel"}</h3>
-              <p className="mt-2 text-sm leading-6 text-[var(--portal-muted)]">{metrics.propertyCount ? "Check agency activity for updates on submitted listings." : "Save the hostel information, propose rent and add photos before sending your listing to De Crown Agency."}</p>
-              <Link href={metrics.propertyCount ? activityHref : "/provider/properties/new"} className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-[var(--portal-navy)] px-4 text-sm font-semibold text-white">
+              <h3 className="font-serif text-xl font-semibold text-[var(--portal-navy)]">
+                {metrics.propertyCount ? "No open listing tasks" : "Register your first hostel"}
+              </h3>
+              <p className="mt-2 text-sm leading-6 text-[var(--portal-muted)]">
+                {metrics.propertyCount
+                  ? "Check agency activity for updates on submitted listings."
+                  : "Save the hostel information, propose rent and add photos before sending your listing to De Crown Agency."}
+              </p>
+              <Link
+                href={metrics.propertyCount ? activityHref : "/provider/properties/new"}
+                className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[var(--portal-navy)] px-4 text-sm font-semibold text-white transition hover:bg-[var(--portal-blue)]"
+              >
                 {metrics.propertyCount ? "View agency activity" : "Register a hostel"}
               </Link>
             </div>
           )}
         </section>
+
         {metrics.propertyCount > 0 ? (
-          <section aria-labelledby="listing-status-summary" className="rounded-xl border border-[var(--portal-line)] bg-white px-5 py-4 sm:px-6">
-            <h2 id="listing-status-summary" className="font-serif text-2xl text-[var(--portal-navy)]">Listing status</h2>
-            <dl className="mt-2 divide-y divide-[var(--portal-line)]">
+          <SectionCard
+            title="Listing status"
+            description="Current agency review and publication breakdown."
+          >
+            <dl className="divide-y divide-[var(--portal-line)]">
               {statusRows.map(({ label, value }) => (
-                <div key={label} className="flex items-center justify-between gap-3 py-3">
+                <div key={label} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <dt className="text-sm text-[var(--portal-muted)]">{label}</dt>
-                  <dd className="font-mono text-sm font-bold text-[var(--portal-navy)]">{value === null ? "Unavailable" : formatNumber(value)}</dd>
+                  <dd className="portal-tabular font-mono text-sm font-bold text-[var(--portal-navy)]">
+                    {value === null ? "Unavailable" : formatNumber(value)}
+                  </dd>
                 </div>
               ))}
             </dl>
-            <Link href={propertiesHref} className="inline-flex min-h-10 items-center text-sm font-semibold text-[var(--portal-navy)] underline decoration-[var(--portal-orange)] underline-offset-4">{scopedId ? "Open property" : "Open property directory"}</Link>
-          </section>
+            <Link
+              href={propertiesHref}
+              className="mt-4 inline-flex min-h-10 items-center text-sm font-semibold text-[var(--portal-navy)] underline decoration-[var(--portal-orange)] underline-offset-4 hover:text-[var(--portal-blue)]"
+            >
+              {scopedId ? "Open property" : "Open property directory"}
+            </Link>
+          </SectionCard>
         ) : null}
       </div>
+
       {metrics.propertyCount > 0 ? (
         <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              label="Portfolio occupancy"
+              value={formatPercent(metrics.occupancyRate)}
+              detail={`${formatNumber(metrics.occupiedRooms)} of ${formatNumber(metrics.totalRooms)} rooms occupied`}
+              emphasis="positive"
+            />
+            <StatCard
+              label="Verified revenue"
+              value={paymentsAvailable ? formatCurrency(metrics.verifiedRevenue) : "Unavailable"}
+              detail={
+                paymentsAvailable
+                  ? `${formatNumber(metrics.verifiedPaymentCount)} recorded payments`
+                  : "Payment records temporarily unavailable"
+              }
+            />
+            <StatCard
+              label="Open inspections"
+              value={inspectionsAvailable ? formatNumber(metrics.openInspections) : "Unavailable"}
+              detail={
+                inspectionsAvailable
+                  ? `${formatNumber(metrics.completedInspections)} completed`
+                  : "Inspection records temporarily unavailable"
+              }
+            />
+            <StatCard
+              label="Public listings"
+              value={formatNumber(publishedCount)}
+              detail={`Out of ${formatNumber(metrics.propertyCount)} ${metrics.propertyCount === 1 ? "property" : "properties"}`}
+            />
+          </div>
+
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.6fr)]">
-            <section aria-labelledby="portfolio-title" className="rounded-xl border border-[var(--portal-line)] bg-white p-5 sm:p-6">
-              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--portal-line)] pb-3">
-                <div>
-                  <h2
-                    id="portfolio-title"
-                    className="mt-1 font-serif text-2xl font-semibold text-[var(--portal-navy)]"
-                  >
-                    Portfolio
-                  </h2>
-                </div>
+            <SectionCard
+              title="Portfolio"
+              action={
                 <Link
                   href={propertiesHref}
-                  className="text-sm font-semibold text-[var(--portal-navy)] underline-offset-4 hover:underline"
+                  className="text-xs font-semibold text-[var(--portal-navy)] underline-offset-4 hover:underline"
                 >
                   {scopedId ? "Open property" : "View all properties"}
                 </Link>
-              </div>
-
+              }
+            >
               <ul className="divide-y divide-[var(--portal-line)]">
                 {metrics.perProperty.slice(0, 5).map(({ property, metrics: item }) => {
                   const publication = publicationStatusMeta(
@@ -200,9 +285,9 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
                     <li key={property.id}>
                       <Link
                         href={`/provider/properties/${property.id}`}
-                        className="group grid grid-cols-[88px_minmax(0,1fr)] items-center gap-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-orange)] sm:grid-cols-[112px_minmax(0,1fr)_auto]"
+                        className="group grid grid-cols-[88px_minmax(0,1fr)] items-center gap-4 py-4 first:pt-0 last:pb-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--portal-orange)] sm:grid-cols-[112px_minmax(0,1fr)_auto]"
                       >
-                        <div className="relative aspect-[4/3] overflow-hidden bg-[var(--portal-sand)]">
+                        <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-[var(--portal-sand)]">
                           {cover ? (
                             <Image
                               src={propertyImagePublicUrl(cover.storage_path)}
@@ -219,15 +304,15 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
                           )}
                         </div>
                         <span className="min-w-0">
-                          <span className="block truncate text-base font-semibold text-[var(--portal-navy)] group-hover:underline">
+                          <span className="block truncate font-serif text-base font-semibold text-[var(--portal-navy)] group-hover:underline">
                             {property.name}
                           </span>
-                          <span className="mt-1 block truncate text-sm text-[var(--portal-muted)]">
+                          <span className="mt-0.5 block truncate text-xs text-[var(--portal-muted)]">
                             {property.universities?.name ?? "University not set"}
                             {" · "}
                             {property.area}
                           </span>
-                          <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
                             <StatusPill
                               label={publication.label}
                               tone={publication.tone}
@@ -252,13 +337,13 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
                             </span>
                           </span>
                           {detailsReview?.feedback ? (
-                            <span className="mt-1.5 block line-clamp-2 text-xs leading-5 text-[var(--portal-muted)]">
+                            <span className="mt-2 block line-clamp-2 border-l-2 border-[var(--portal-amber)] pl-2.5 text-xs leading-5 text-[var(--portal-ink)]">
                               Agency feedback: {detailsReview.feedback}
                             </span>
                           ) : null}
                         </span>
-                        <span className="hidden text-sm font-semibold text-[var(--portal-navy)] sm:block">
-                          Open property
+                        <span className="hidden rounded-lg border border-[var(--portal-line)] bg-[var(--portal-paper)] px-3 py-1.5 text-xs font-semibold text-[var(--portal-navy)] transition group-hover:border-[var(--portal-navy)] sm:block">
+                          Open
                         </span>
                       </Link>
                     </li>
@@ -269,48 +354,34 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
               {metrics.perProperty.length > 5 ? (
                 <Link
                   href={propertiesHref}
-                  className="mt-3 inline-flex text-sm font-semibold text-[var(--portal-navy)] underline-offset-4 hover:underline"
+                  className="mt-4 inline-flex text-sm font-semibold text-[var(--portal-navy)] underline-offset-4 hover:underline"
                 >
                   See all {formatNumber(metrics.propertyCount)} properties
                 </Link>
               ) : null}
-            </section>
+            </SectionCard>
 
             <aside className="space-y-5">
-              <section aria-labelledby="activity-title" className="rounded-xl border border-[var(--portal-line)] bg-white p-5">
-                <div className="border-b border-[var(--portal-line)] pb-3">
-                  <h2
-                    id="activity-title"
-                    className="mt-1 font-serif text-xl font-semibold text-[var(--portal-navy)]"
-                  >
-                    Agency activity
-                  </h2>
-                </div>
-                <div className="pt-4">
-                  <ActivityFeed
-                    events={activity}
-                    emptyLabel="Agency activity will appear here as it is recorded."
-                  />
+              <SectionCard
+                title="Agency activity"
+                action={
                   <Link
                     href={activityHref}
-                    className="mt-4 inline-flex text-sm font-semibold text-[var(--portal-navy)] underline-offset-4 hover:underline"
+                    className="text-xs font-semibold text-[var(--portal-navy)] underline-offset-4 hover:underline"
                   >
-                    View activity
+                    View all
                   </Link>
-                </div>
-              </section>
+                }
+              >
+                <ActivityFeed
+                  events={activity}
+                  emptyLabel="Agency activity will appear here as it is recorded."
+                />
+              </SectionCard>
 
-              <section aria-labelledby="accounting-title" className="rounded-xl border border-[var(--portal-line)] bg-white p-5">
-                <div className="border-b border-[var(--portal-line)] pb-3">
-                  <h2
-                    id="accounting-title"
-                    className="mt-1 font-serif text-xl font-semibold text-[var(--portal-navy)]"
-                  >
-                    Payments and inspections
-                  </h2>
-                </div>
+              <SectionCard title="Payments and inspections">
                 <dl className="divide-y divide-[var(--portal-line)] text-sm">
-                  <div className="flex justify-between gap-4 py-3">
+                  <div className="flex justify-between gap-4 py-3 first:pt-0">
                     <dt className="text-[var(--portal-muted)]">
                       Verified payments
                     </dt>
@@ -331,7 +402,7 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
                       {paymentsAvailable ? formatCurrency(metrics.pendingRevenue) : "Unavailable"}
                     </dd>
                   </div>
-                  <div className="flex justify-between gap-4 py-3">
+                  <div className="flex justify-between gap-4 py-3 last:pb-0">
                     <dt className="text-[var(--portal-muted)]">
                       Open inspections
                     </dt>
@@ -340,11 +411,11 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
                     </dd>
                   </div>
                 </dl>
-                <p className="mt-2 text-xs leading-5 text-[var(--portal-muted)]">
+                <p className="mt-3 border-t border-[var(--portal-line)] pt-3 text-xs leading-5 text-[var(--portal-muted)]">
                   Payment records are informational, not a payout or settlement
                   statement.
                 </p>
-              </section>
+              </SectionCard>
             </aside>
           </div>
         </>

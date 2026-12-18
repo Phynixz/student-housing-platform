@@ -43,9 +43,9 @@ export default function PropertyCard({
 
   return (
     <article
-      className="grid grid-cols-[76px_minmax(0,1fr)] gap-3 border-b border-[var(--portal-line)] py-5 transition-colors hover:bg-white/70 sm:grid-cols-[112px_minmax(0,1fr)_minmax(130px,0.55fr)] sm:gap-5"
+      className="portal-card-hover grid grid-cols-[84px_minmax(0,1fr)] gap-4 rounded-2xl border border-[var(--portal-line)] bg-white p-4 sm:grid-cols-[120px_minmax(0,1fr)_minmax(150px,0.55fr)] sm:gap-5 sm:p-5"
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-[var(--portal-sand)]">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-[var(--portal-sand)]">
         {cover ? (
           <Image
             src={propertyImagePublicUrl(cover.storage_path)}
@@ -65,13 +65,13 @@ export default function PropertyCard({
       </div>
 
       <div className="min-w-0 self-center">
-        <h3 className="break-words text-base font-semibold leading-snug text-[var(--portal-navy)] group-hover:underline">
-          <Link href={base} className="hover:underline">{property.name}</Link>
+        <h3 className="break-words font-serif text-lg font-semibold leading-snug text-[var(--portal-navy)]">
+          <Link href={base} className="underline-offset-4 hover:underline">{property.name}</Link>
         </h3>
-        <p className="mt-1 text-xs font-medium text-[var(--portal-muted)]">
+        <p className="mt-0.5 text-xs font-medium text-[var(--portal-muted)]">
           {property.universities?.name ?? "University not set"} · {property.area}
         </p>
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
           <StatusPill label={publication.label} tone={publication.tone} />
           <StatusPill
             label={
@@ -83,8 +83,8 @@ export default function PropertyCard({
           />
         </div>
         {detailsFeedback ? (
-          <p className="mt-2 line-clamp-2 text-xs leading-5 text-[var(--portal-muted)]">
-            Agency feedback: {detailsFeedback}
+          <p className="mt-2.5 line-clamp-2 border-l-2 border-[var(--portal-amber)] pl-2.5 text-xs leading-5 text-[var(--portal-ink)]">
+            <span className="font-semibold">Agency feedback:</span> {detailsFeedback}
           </p>
         ) : null}
         {isPubliclyLive(property) ? <div className="mt-3 max-w-sm">
@@ -100,14 +100,21 @@ export default function PropertyCard({
 
       <div className="col-span-2 flex items-center justify-between gap-4 border-t border-[var(--portal-line)] pt-3 sm:col-span-1 sm:flex-col sm:items-end sm:justify-center sm:border-0 sm:pt-0">
         <div className="sm:text-right">
-          <p className="text-[0.65rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
+          <p className="font-mono text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[var(--portal-muted)]">
             Recorded annual rent
           </p>
           <p className="portal-tabular mt-1 text-sm font-semibold text-[var(--portal-ink)]">
             {metrics.roomTypeCount > 0 ? rentLabel : "Not set"}
           </p>
         </div>
-        <Link href={next?.href ?? base} className="inline-flex min-h-10 items-center rounded-lg border border-[var(--portal-line)] bg-white px-3 text-sm font-semibold text-[var(--portal-navy)] hover:bg-[var(--portal-paper)]">
+        <Link
+          href={next?.href ?? base}
+          className={`inline-flex min-h-10 items-center justify-center rounded-xl px-3.5 text-xs font-semibold transition ${
+            next
+              ? "bg-[var(--portal-navy)] text-white hover:bg-[var(--portal-blue)]"
+              : "border border-[var(--portal-line)] bg-[var(--portal-paper)] text-[var(--portal-navy)] hover:border-[var(--portal-line-strong)]"
+          }`}
+        >
           {next?.label ?? "Manage property"}
         </Link>
       </div>

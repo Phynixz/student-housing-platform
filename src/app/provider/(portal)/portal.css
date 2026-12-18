@@ -89,8 +89,33 @@
 
 .portal .portal-table-wrap:focus-visible { outline-offset: -2px; }
 
+.portal-card-hover {
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.portal-card-hover:hover {
+  border-color: var(--portal-line-strong);
+  box-shadow: 0 8px 24px -12px rgb(16 42 86 / 12%);
+}
+
+.portal tbody tr {
+  transition: background-color 140ms ease;
+}
+
+.portal tbody tr:hover {
+  background-color: rgb(247 244 236 / 60%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .portal-skeleton {
     animation: none;
+  }
+
+  .portal-card-hover {
+    transition: none;
+  }
+
+  .portal-card-hover:hover {
+    transform: none;
   }
 }
