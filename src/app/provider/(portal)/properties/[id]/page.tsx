@@ -135,7 +135,7 @@ async function PropertyDetailContent({
         detailsResult.status === "unavailable"
           ? "Property details unavailable"
           : !detailsResult.roomCountAvailable
-            ? "Unavailable until the room-count database update is configured"
+            ? "Room count temporarily unavailable"
             : latestDetails?.reported_physical_room_count == null
               ? "Not provided"
               : `${latestDetails.reported_physical_room_count.toLocaleString("en-NG")} (for agency review)`,
@@ -313,9 +313,8 @@ async function PropertyDetailContent({
         <div className="pt-4">
         {detailsResult.status === "unavailable" ? (
           <p role="status" className="text-sm leading-6 text-[var(--portal-amber)]">
-            Property detail submissions are not available: the required
-            database migration has not been applied or the schema cache has
-            not refreshed. Contact De Crown Agency.
+            Property detail submissions are temporarily unavailable. Please
+            try again later or contact De Crown Agency.
           </p>
         ) : latestDetails && detailsStatus ? (
           <div className="space-y-3">

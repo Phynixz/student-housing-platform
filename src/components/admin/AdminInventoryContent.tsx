@@ -189,7 +189,7 @@ export default async function AdminInventoryContent({
                         {formatDate(session.starts_on)} –{" "}
                         {formatDate(session.ends_on)}
                       </p>
-                      <p className="mt-2 text-xs text-[var(--muted)]">{session.automatic === undefined ? "Automatic updates require a database update." : session.automatic ? "Automatic dates and yearly renewal enabled." : "Automatic updates paused."}</p>
+                      <p className="mt-2 text-xs text-[var(--muted)]">{session.automatic === undefined ? "Automatic updates are currently unavailable." : session.automatic ? "Automatic dates and yearly renewal enabled." : "Automatic updates paused."}</p>
                       {session.automatic && <p className="mt-1 text-xs text-[var(--muted)]">Scheduled sessions open on their start date and close on their end date. A next-year draft is created only when its dates do not overlap.</p>}
                       {session.automatic && annualSessionWouldOverlap(session.starts_on, session.ends_on) ? <p className="mt-1 text-xs text-amber-900">These dates span more than a year. Adjust them before a next-year session can be created without overlapping.</p> : null}
                       {session.automatic && session.status === "closed" ? <p className="mt-1 text-xs text-amber-900">This session is closed. Activate it manually if you want bookings to open; automation does not reopen a closed session.</p> : null}
@@ -438,7 +438,7 @@ export default async function AdminInventoryContent({
         />}
 
         {!inventory.roomProposals.available ? (
-          <p role="status" className="text-sm text-amber-800">Landlord room proposals are unavailable until the database update is installed. Individual room registration is still available.</p>
+          <p role="status" className="text-sm text-amber-800">Landlord room proposals are temporarily unavailable. Individual room registration is still available.</p>
         ) : null}
         {inventory.roomProposals.available ? (
           <section aria-labelledby="proposed-room-ranges" className="space-y-4">

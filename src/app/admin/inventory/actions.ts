@@ -109,7 +109,7 @@ function databaseFailureMessage(error: unknown, fallback: string) {
     databaseError.code === "PGRST202" ||
     databaseError.code === "PGRST205"
   ) {
-    return "The inventory database migration is not available in this Supabase environment.";
+    return "Inventory changes are temporarily unavailable. Please contact the platform team.";
   }
 
   if (

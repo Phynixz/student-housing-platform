@@ -33,14 +33,15 @@ test("checkout shows the exact room and stored annual charges without collecting
   const html = render();
   assert.match(html, /HJoy/); assert.match(html, /A01/); assert.match(html, /2027\/2028/);
   assert.match(html, /Rent/); assert.match(html, /Service/); assert.match(html, /25502\.50/);
-  assert.match(html, /Continue to Paystack/); assert.match(html, /name="obligationId"/);
+  assert.match(html, /Proceed to payment/); assert.match(html, /name="obligationId"/);
+  assert.doesNotMatch(html, /Paystack/);
   assert.doesNotMatch(html, /cc-number|cc-csc|card-number|name="amount"/);
 });
 
 test("checkout shows a disabled payment button while unavailable or in a nonpayable state", () => {
   for (const overrides of [{ checkoutAvailable: false }, { canPay: false }]) {
     const html = render(overrides);
-    assert.match(html, /<button[^>]*disabled[^>]*>Continue to Paystack/);
+    assert.match(html, /<button[^>]*disabled[^>]*>Proceed to payment/);
     assert.match(html, /id="payment-unavailable"/);
     assert.doesNotMatch(html, /name="obligationId"/);
   }
@@ -50,6 +51,14 @@ test("checkout shows a disabled payment button while unavailable or in a nonpaya
 test("checkout can prepare a summary but does not invent one", () => {
   const html = render({ summary: { status: "available", obligation: null }, error: true });
   assert.match(html, /Prepare payment summary/); assert.match(html, /could not be prepared/);
-  assert.doesNotMatch(html, /Continue to Paystack|25502\.50/);
+  assert.doesNotMatch(html, /Proceed to payment|25502\.50/);
   assert.match(render({ summary: { status: "unavailable" } }), /temporarily unavailable/);
+});
+
+test("an expired hold explains how to book again without enabling payment", () => {
+  const html = render({ booking: { ...booking, status: "expired" }, canPay: false });
+  assert.match(html, /room hold has expired/i);
+  assert.match(html, /href="\/explore"/);
+  assert.match(html, /<button[^>]*disabled[^>]*>Proceed to payment/);
+  assert.doesNotMatch(html, /name="obligationId"/);
 });

@@ -604,7 +604,7 @@ test("missing publication migration is reported explicitly", async () => {
       submissionId: "submission", decision: "approved",
     })), (error) => {
       const url = new URL(error.message.replace("REDIRECT:", ""), "https://example.test");
-      assert.match(url.searchParams.get("error"), /publication database update is not configured/i);
+      assert.match(url.searchParams.get("error"), /publication is temporarily unavailable/i);
       return true;
     });
   } finally { console.error = originalError; }

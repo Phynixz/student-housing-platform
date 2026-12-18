@@ -218,9 +218,9 @@ export async function reviewPropertyDetails(formData: FormData) {
         capacityRequired ? "Details are approved. Confirm how many people each proposed room can hold, then retry publication."
           : conflictingRoom ? "Details are approved, but an existing room differs from the proposal. Review the registered rooms before retrying."
           : missingPublicationFunction
-          ? "Details are approved, but the listing publication database update is not configured. Contact the platform team."
+          ? "Details are approved, but publication is temporarily unavailable. Contact the platform team."
           : outdatedDescriptionRule
-            ? "Details are approved, but an outdated description requirement is blocking publication. The optional-description database update must be applied before retrying."
+            ? "Details are approved, but an outdated description requirement is blocking publication. Contact the platform team."
           : missingListingPhoto
             ? "The details are approved, but the listing needs a photo. Ask the landlord to add one, then retry publication."
           : landlordNotVerified

@@ -27,10 +27,7 @@ export default function AdminError({ error, retry }: AdminErrorProps) {
           The dashboard could not load.
         </h1>
         <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
-          Check that the server-side Supabase secret key is configured for the
-          same project and that the deployment has been rebuilt. If it is
-          already configured, check the hosting runtime logs for the
-          corresponding server error.
+          Please try again. If the problem continues, contact the platform team.
         </p>
         {error.digest ? (
           <p className="mt-4 text-xs text-[var(--muted)]">

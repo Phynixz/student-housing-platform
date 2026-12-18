@@ -155,7 +155,7 @@ async function ProviderSettingsContent({
 
             <div className="rounded-xl border border-[var(--portal-line)] bg-[var(--portal-paper)] px-4 py-3.5 sm:col-span-2">
               <dt className="font-mono text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[var(--portal-muted)]">
-                Paystack payout account
+                Payment account
               </dt>
               <dd className="mt-1.5 font-mono text-sm font-semibold text-[var(--portal-navy)]">
                 {paymentAccount
@@ -164,8 +164,8 @@ async function ProviderSettingsContent({
               </dd>
               <dd className="mt-1 text-xs leading-5 text-[var(--portal-muted)]">
                 {paymentAccount
-                  ? "Student payments settle to this subaccount after verification."
-                  : "An admin must configure your Paystack subaccount before students can pay online."}
+                  ? "Student payments settle to this account after verification."
+                  : "Contact the agency to set up your payment account before students can pay online."}
               </dd>
             </div>
           </dl>

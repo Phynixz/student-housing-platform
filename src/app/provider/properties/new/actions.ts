@@ -115,7 +115,7 @@ export async function createPropertyDraft(
 
   if (!(await isReportedPhysicalRoomCountAvailable(provider.id))) {
     return {
-      error: "Registration is unavailable until the physical-room count database update is configured. Contact De Crown Agency.",
+      error: "Property registration is temporarily unavailable. Please try again later or contact De Crown Agency.",
     };
   }
 
@@ -150,7 +150,7 @@ export async function createPropertyDraft(
       error.message.includes("create_property_application_draft")
     ) {
       return {
-        error: "Registration is unavailable until the physical-room count database update is configured. Contact De Crown Agency.",
+        error: "Property registration is temporarily unavailable. Please try again later or contact De Crown Agency.",
       };
     }
     return {

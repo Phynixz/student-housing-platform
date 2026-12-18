@@ -48,7 +48,7 @@ export default function StudentPaymentAttempts({
                 ) : null}
                 {checkout ? <p className="mt-1 text-sm">Annual total: {formatKobo(checkout.exact_room_payment_obligations.amount_kobo)}</p> : null}
                 {checkout?.gateway_status === "failed" && !isVerifiedCheckout(checkout) ? (
-                  <p className="mt-1 text-sm">Paystack reports a failed payment. The reservation remains protected while it is reconciled.</p>
+                  <p className="mt-1 text-sm">The payment did not complete. The reservation remains protected while we review it.</p>
                 ) : null}
                 {checkout && isVerifiedCheckout(checkout) ? (
                   <Link href={`/account/payments/receipt?reference=${encodeURIComponent(checkout.reference)}`} className="mt-3 mr-4 inline-flex font-bold text-[var(--forest)] underline underline-offset-4">View receipt</Link>

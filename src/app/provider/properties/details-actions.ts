@@ -128,7 +128,7 @@ export async function savePropertyDetails(
 
   if (!(await isReportedPhysicalRoomCountAvailable(provider.id))) {
     return {
-      error: "Property details cannot be saved until the physical-room count database update is configured. Contact De Crown Agency.",
+      error: "Property details cannot be saved right now. Please try again later or contact De Crown Agency.",
     };
   }
 
@@ -204,7 +204,7 @@ export async function savePropertyDetails(
       error.message.includes("save_property_details_with_room_ranges")
     ) {
       return {
-        error: "Suggested room ranges cannot be saved until the database update is configured. Contact De Crown Agency.",
+        error: "Suggested room ranges cannot be saved right now. Please try again later or contact De Crown Agency.",
       };
     }
     if (
@@ -213,7 +213,7 @@ export async function savePropertyDetails(
       error.message.includes("save_property_details_draft_with_proposal")
     ) {
       return {
-        error: "Property details cannot be saved until the physical-room count database update is configured. Contact De Crown Agency.",
+        error: "Property details cannot be saved right now. Please try again later or contact De Crown Agency.",
       };
     }
     return {

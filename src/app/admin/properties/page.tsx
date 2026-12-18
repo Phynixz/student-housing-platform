@@ -60,7 +60,7 @@ async function PropertyRegister({ searchParams }: AdminRegisterPageProps) {
                 <div className="mt-4 space-y-2">
                   {isPublic ? <Link href={"/properties/" + encodeURIComponent(property.slug)} className="admin-row-action">View public listing</Link> : null}
                   <div><button type="button" disabled aria-describedby="unpublishing-dependency" className="admin-row-action">Disable listing</button></div>
-                  <p id="unpublishing-dependency" className="text-sm leading-6 text-[var(--muted)]">Disabling a published listing requires an agency unpublish operation in the database.</p>
+                  <p id="unpublishing-dependency" className="text-sm leading-6 text-[var(--muted)]">Disabling published listings is not currently available. Contact the platform team for help.</p>
                 </div>
               ) : null}
             </section>

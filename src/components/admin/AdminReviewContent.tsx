@@ -476,7 +476,7 @@ export default async function AdminReviewContent({
                               </dd>
                               <dd className="mt-1 text-xs leading-5 text-[var(--muted)]">
                                 {submission.reported_physical_room_count === undefined
-                                  ? "The room-count database update is required to display this figure."
+                                  ? "The room count is temporarily unavailable."
                                   : "The agency confirms room numbers and capacity when publishing."}
                               </dd>
                             </dl>

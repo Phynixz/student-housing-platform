@@ -50,7 +50,7 @@ export default function ExactRoomPaymentSummary({
             <p className="mt-3 text-sm text-[var(--muted)]">This is the full annual accommodation amount, including required property charges.{checkoutAvailable ? "" : " Checkout is not available yet."}</p>
             {checkoutMessage === "error" ? <p role="alert" className="mt-3 text-sm text-red-700">Checkout could not be started or confirmed. Check your booking status before trying again; an uncertain payment remains reserved.</p> : null}
             {checkoutMessage === "pending" ? <p role="status" className="mt-3 text-sm text-[var(--muted)]">Checkout is being processed. Your reservation remains protected while it is reconciled.</p> : null}
-            {checkoutMessage === "failed" ? <p role="status" className="mt-3 text-sm text-[var(--muted)]">Paystack confirmed that this payment did not complete. This booking no longer holds the room; check availability again before starting a new booking.</p> : null}
+            {checkoutMessage === "failed" ? <p role="status" className="mt-3 text-sm text-[var(--muted)]">This payment did not complete. This booking no longer holds the room; check availability again before starting a new booking.</p> : null}
             {receiptReference ? <Link className="mt-4 inline-flex font-bold underline" href={`/account/payments/receipt?reference=${encodeURIComponent(receiptReference)}`}>View payment receipt</Link> : null}
             {recheckReference ? <p className="mt-4"><a className="font-bold underline" href={`/book/payment/verify?reference=${encodeURIComponent(recheckReference)}`}>Check payment status</a></p> : null}
             {checkoutAvailable && canPay ? (
