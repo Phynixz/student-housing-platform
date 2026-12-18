@@ -16,27 +16,27 @@ values
   ('40000000-0000-4000-8000-000000000081', '30000000-0000-4000-8000-000000000081',
    '10000000-0000-4000-8000-000000000081', 'Readiness One', 'readiness-one', 'Malete', '', 'draft', 'unverified'),
   ('40000000-0000-4000-8000-000000000082', '30000000-0000-4000-8000-000000000081',
-   '10000000-0000-4000-8000-000000000081', 'Readiness Two', 'readiness-two', 'Malete', 'Short', 'pending_review', 'pending'),
+   '10000000-0000-4000-8000-000000000081', 'Readiness Two', 'readiness-two', 'Malete', '', 'pending_review', 'pending'),
   ('40000000-0000-4000-8000-000000000083', '30000000-0000-4000-8000-000000000081',
    '10000000-0000-4000-8000-000000000081', 'Readiness Three', 'readiness-three', 'Malete', 'A sufficiently long property description', 'pending_review', 'pending'),
   ('40000000-0000-4000-8000-000000000084', '30000000-0000-4000-8000-000000000081',
    '10000000-0000-4000-8000-000000000081', 'Readiness Four', 'readiness-four', 'Malete', 'A sufficiently long property description', 'pending_review', 'pending');
 insert into public.property_images (property_id, storage_path)
-values ('40000000-0000-4000-8000-000000000084', 'test/readiness.jpg');
+values ('40000000-0000-4000-8000-000000000084', 'test/readiness.jpg'),
+  ('40000000-0000-4000-8000-000000000082', 'test/readiness-short.jpg');
 
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000081', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
 select throws_ok(
   $$update public.properties set publication_status = 'pending_review', verification_status = 'pending'
     where id = '40000000-0000-4000-8000-000000000081'$$,
-  'P0001', 'A description of at least 20 characters is required.',
-  'a listing without a description cannot be submitted'
+  'P0001', 'At least one photo is required.',
+  'a listing without a photo cannot be submitted'
 );
 select set_config('request.jwt.claim.role', 'service_role', true);
-select throws_ok(
+select lives_ok(
   $$select public.record_listing_review('property_published', '40000000-0000-4000-8000-000000000082', null)$$,
-  'P0001', 'A description of at least 20 characters is required.',
-  'a short description prevents publication'
+  'an empty description does not prevent publication'
 );
 select throws_ok(
   $$select public.record_listing_review('property_published', '40000000-0000-4000-8000-000000000083', null)$$,
@@ -44,7 +44,7 @@ select throws_ok(
   'a listing without photos cannot be published'
 );
 select is((select count(*)::integer from public.verification_events
-  where property_id in ('40000000-0000-4000-8000-000000000082', '40000000-0000-4000-8000-000000000083')),
+  where property_id = '40000000-0000-4000-8000-000000000083'),
   0, 'failed publication leaves no audit success event');
 select lives_ok(
   $$select public.record_listing_review('property_published', '40000000-0000-4000-8000-000000000084', null)$$,

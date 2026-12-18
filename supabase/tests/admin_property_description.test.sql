@@ -1,0 +1,17 @@
+begin;
+select plan(5);
+insert into public.universities (id, name, slug, city, state) values ('10000000-0000-4000-8000-000000000091', 'Description Test', 'description-test', 'Ilorin', 'Kwara');
+insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at) values ('20000000-0000-4000-8000-000000000091', 'authenticated', 'authenticated', 'description-owner@example.test', '', now());
+insert into public.providers (id, profile_id, provider_type, display_name) values ('30000000-0000-4000-8000-000000000091', '20000000-0000-4000-8000-000000000091', 'landlord', 'Description Owner');
+insert into public.properties (id, provider_id, university_id, name, slug, area, description) values ('40000000-0000-4000-8000-000000000091', '30000000-0000-4000-8000-000000000091', '10000000-0000-4000-8000-000000000091', 'Description Property', 'description-property', 'Ilorin', 'Before');
+select set_config('request.jwt.claim.role', 'authenticated', true);
+select throws_ok($$select public.admin_update_property_description('40000000-0000-4000-8000-000000000091', 'Before', 'After', 'admin@example.test')$$, 'P0001', 'Trusted agency server access is required.', 'only the trusted agency server may edit');
+select set_config('request.jwt.claim.role', 'service_role', true);
+select throws_ok($$select public.admin_update_property_description('40000000-0000-4000-8000-000000000091', 'Stale', 'After', 'admin@example.test')$$, 'P0001', 'Property description has changed.', 'stale edits fail');
+insert into public.property_detail_submissions (property_id, provider_id, status) values ('40000000-0000-4000-8000-000000000091', '30000000-0000-4000-8000-000000000091', 'draft');
+select throws_ok($$select public.admin_update_property_description('40000000-0000-4000-8000-000000000091', 'Before', 'After', 'admin@example.test')$$, 'P0001', 'An active landlord submission must be resolved first.', 'active landlord drafts block edits');
+update public.property_detail_submissions set status = 'rejected' where property_id = '40000000-0000-4000-8000-000000000091';
+select lives_ok($$select public.admin_update_property_description('40000000-0000-4000-8000-000000000091', 'Before', 'After', 'admin@example.test')$$, 'agency can update the description');
+select is((select count(*)::integer from public.property_description_edits where property_id = '40000000-0000-4000-8000-000000000091' and previous_description = 'Before' and new_description = 'After' and actor_email = 'admin@example.test'), 1, 'edit is audited');
+select * from finish();
+rollback;

@@ -1,6 +1,6 @@
 begin;
 
-select plan(52);
+select plan(55);
 
 insert into public.universities (id, name, slug, city, state)
 values (
@@ -18,7 +18,10 @@ values
   ('20000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'student-two@example.test', '', now()),
   ('20000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'student-three@example.test', '', now()),
   ('20000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', 'student-four@example.test', '', now()),
-  ('20000000-0000-4000-8000-000000000006', 'authenticated', 'authenticated', 'student-five@example.test', '', now());
+  ('20000000-0000-4000-8000-000000000006', 'authenticated', 'authenticated', 'student-five@example.test', '', now()),
+  ('20000000-0000-4000-8000-000000000007', 'authenticated', 'authenticated', 'inventory-admin@example.test', '', now());
+
+update public.profiles set role = 'admin' where id = '20000000-0000-4000-8000-000000000007';
 
 update public.profiles
 set university_id = '10000000-0000-4000-8000-000000000001'
@@ -60,6 +63,9 @@ values
   ('50000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001', 'Private', 100000, 1),
   ('50000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000001', 'Shared', 80000, 4),
   ('50000000-0000-4000-8000-000000000003', '40000000-0000-4000-8000-000000000001', 'Legacy', 70000, 2);
+
+insert into public.property_images (property_id, storage_path)
+values ('40000000-0000-4000-8000-000000000001', 'test/occupancy.jpg');
 
 insert into public.academic_sessions (
   id, university_id, name, starts_on, ends_on, status
@@ -323,6 +329,8 @@ select is(
   'public exact-room discovery never exposes unverified rooms'
 );
 
+-- The publication guard permits only an administrator to change this fixture.
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000007', true);
 update public.properties
 set publication_status = 'draft'
 where id = '40000000-0000-4000-8000-000000000001';
@@ -340,6 +348,7 @@ update public.properties
 set publication_status = 'published'
 where id = '40000000-0000-4000-8000-000000000001';
 
+select set_config('request.jwt.claim.sub', '', true);
 select set_config('request.jwt.claim.role', 'service_role', true);
 
 select is(
@@ -666,6 +675,13 @@ select is(
   'verified payment outcome reaches the paid allocation state'
 );
 
+select is(
+  private.room_available_slot_count(
+    (select room_id from occupancy_test_rooms where label = 'private'),
+    '60000000-0000-4000-8000-000000000001'
+  ), 0, 'a paid room remains unavailable while allocation is pending'
+);
+
 create temporary table occupancy_test_allocations (
   allocation_id uuid not null
 ) on commit drop;
@@ -683,6 +699,19 @@ select is(
   ),
   (select allocation_id from occupancy_test_allocations limit 1),
   'repeated exact-room allocation returns the existing allocation'
+);
+
+select is(
+  private.room_available_slot_count(
+    (select room_id from occupancy_test_rooms where label = 'private'),
+    '60000000-0000-4000-8000-000000000001'
+  ), 0, 'an allocated paid room remains unavailable for the same session'
+);
+
+select throws_ok(
+  $$select public.rename_property_room(r.id, r.room_code, 'renamed') from public.property_rooms r where r.id=(select room_id from occupancy_test_rooms where label='private')$$,
+  'P0001', 'A room with booking history cannot be renamed.',
+  'a room with booking history cannot be renamed'
 );
 
 select set_config('request.jwt.claim.role', 'authenticated', true);
