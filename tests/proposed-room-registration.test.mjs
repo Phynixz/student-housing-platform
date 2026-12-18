@@ -24,7 +24,7 @@ mock.module(file("src/lib/data/admin.ts"), {
 mock.module(file("src/lib/supabase/secret-rest.ts"), {
   namedExports: { supabaseSecretRest: async (...args) => { calls.push(args); return 3; } },
 });
-const { registerProposedRoomRange } = await import("../src/app/admin/inventory/actions.ts");
+const { registerProposedRoomRange, registerPhysicalRoomBatch } = await import("../src/app/admin/inventory/actions.ts");
 
 function form() {
   const data = new FormData();
@@ -63,4 +63,21 @@ test("registers the selected proposal with verified capacity, not client-supplie
     p_max_occupancy: 2,
     p_feature_keys: ["wifi"],
   });
+});
+
+test("registers several explicitly named rooms in one authorized operation", async () => {
+  const data = form(); data.set("roomCodes", "A01\nA02\nA03"); data.set("operationalStatus", "available");
+  calls = []; authorized = false;
+  await assert.rejects(registerPhysicalRoomBatch(data), /forbidden/);
+  authorized = true;
+  await assert.rejects(registerPhysicalRoomBatch(data), /3\+rooms\+registered/);
+  assert.equal(calls[0][0], "rpc/register_verified_room_batch");
+  assert.deepEqual(JSON.parse(calls[0][1].body).p_room_codes, ["A01", "A02", "A03"]);
+});
+
+test("rejects duplicate room names before making a database request", async () => {
+  const data = form(); data.set("roomCodes", "A01\na01"); data.set("operationalStatus", "available");
+  calls = [];
+  await assert.rejects(registerPhysicalRoomBatch(data), /unique\+room\+names/);
+  assert.equal(calls.length, 0);
 });

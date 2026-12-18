@@ -3,6 +3,7 @@ import Link from "next/link";
 import AdminRecordTable from "@/components/admin/AdminRecordTable";
 import AdminRoomCapacityFields from "@/components/admin/AdminRoomCapacityFields";
 import AdminRoomManagement from "@/components/admin/AdminRoomManagement";
+import AdminBulkRoomForm from "@/components/admin/AdminBulkRoomForm";
 import AdminActionFeedback from "@/components/admin/AdminActionFeedback";
 import { requireAdmin } from "@/lib/data/admin";
 import AdminPageHeading from "@/components/admin/AdminPageHeading";
@@ -510,6 +511,7 @@ export default async function AdminInventoryContent({
           </section>
         ) : null}
 
+        <div className="grid items-start gap-4 xl:grid-cols-2">
         <form
           action={registerPhysicalRoom}
           id="register-room"
@@ -517,10 +519,10 @@ export default async function AdminInventoryContent({
         >
           {propertyId ? <input type="hidden" name="propertyId" value={propertyId} /> : null}
           <h3 className="font-serif text-2xl text-[var(--forest)]">
-            Register a physical room
+            Add one room
           </h3>
           <p className="mt-1 text-sm leading-5 text-[var(--muted)]">
-            Register each physical room individually after confirming its location and capacity.
+            Enter a room name and confirm its capacity.
           </p>
           <label className="mt-4 block text-sm font-semibold text-[var(--forest)]">
             Approved property and room type
@@ -623,6 +625,9 @@ export default async function AdminInventoryContent({
             </p>
           ) : null}
         </form>
+        <AdminBulkRoomForm propertyId={propertyId} features={inventory.features} fieldClassName={fieldClassName} buttonClassName={buttonClassName}
+          roomTypes={approvedProperties.filter((property) => !propertyId || property.id === propertyId).flatMap((property) => inventory.roomTypes.filter((roomType) => roomType.property_id === property.id).map((roomType) => ({ id: roomType.id, label: `${property.name} · ${roomType.name}` })))} />
+        </div>
       </section>
     </div>
   );

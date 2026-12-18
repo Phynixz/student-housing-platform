@@ -27,6 +27,9 @@ registerHooks({
     if (specifier === "@/lib/provider/listing-progress") {
       return { url: new URL("../src/lib/provider/listing-progress.ts", import.meta.url).href, shortCircuit: true };
     }
+    if (specifier === "@/lib/admin/room-numbers") {
+      return { url: new URL("../src/lib/admin/room-numbers.ts", import.meta.url).href, shortCircuit: true };
+    }
     if (specifier in mocks) {
       return { url: `data:text/javascript,${encodeURIComponent(mocks[specifier])}`, shortCircuit: true };
     }

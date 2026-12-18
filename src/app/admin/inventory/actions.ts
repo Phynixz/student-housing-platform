@@ -134,6 +134,7 @@ function databaseFailureMessage(error: unknown, fallback: string) {
   }
   if (databaseError.message === "A room with booking history cannot be renamed.") return "This room has booking history and cannot be renamed.";
   if (databaseError.message === "That room name is already in use.") return "Another room at this property already has that name.";
+  if (databaseError.message === "A room name is already registered for this property.") return "One or more room names are already registered. Check the list; no rooms were added.";
   if (databaseError.message === "The room name has changed. Refresh and try again.") return "The room name changed. Refresh and try again.";
 
   if (
@@ -427,6 +428,31 @@ export async function renamePhysicalRoom(formData: FormData) {
     reportActionFailure(error, "Room rename failed.", "The room name could not be changed. Refresh and try again.", "rooms", propertyId);
   }
   inventoryRedirect("message", "Room name updated.", "rooms", propertyId);
+}
+
+export async function registerPhysicalRoomBatch(formData: FormData) {
+  await requireAdmin("/admin/inventory");
+  const propertyId = textField(formData, "propertyId");
+  const roomTypeId = textField(formData, "roomTypeId");
+  const codes = String(formData.get("roomCodes") ?? "").split(/\r?\n/).map((code) => code.trim()).filter(Boolean);
+  const occupancy = occupancyCapacity(formData);
+  const operationalStatus = textField(formData, "operationalStatus");
+  if (!isUuid(roomTypeId) || codes.length < 1 || codes.length > 500 || codes.some((code) => code.length > 80) ||
+      new Set(codes.map((code) => code.toLowerCase())).size !== codes.length || !occupancy || occupancy.capacity > 20 ||
+      !["available", "maintenance", "inactive"].includes(operationalStatus)) {
+    inventoryRedirect("error", "Choose a room type, enter up to 500 unique room names and confirm their capacity.", "rooms", propertyId);
+  }
+  let count: number;
+  try {
+    count = await supabaseSecretRest<number>("rpc/register_verified_room_batch", {
+      method: "POST", body: JSON.stringify({ p_room_type_id: roomTypeId, p_room_codes: codes, p_operational_status: operationalStatus,
+        p_occupancy_arrangement: occupancy.arrangement, p_max_occupancy: occupancy.capacity, p_feature_keys: repeatedTextFields(formData, "featureKeys") }),
+    });
+  } catch (error) {
+    reportActionFailure(error, "Room batch registration failed.", "The rooms could not be registered. Check the list and try again.", "rooms", propertyId);
+  }
+  if (count !== codes.length) inventoryRedirect("error", "Room registration could not be confirmed. Check the room register before retrying.", "rooms", propertyId);
+  inventoryRedirect("message", `${count} ${count === 1 ? "room" : "rooms"} registered.`, "rooms", propertyId);
 }
 
 export async function registerProposedRoomRange(formData: FormData) {
