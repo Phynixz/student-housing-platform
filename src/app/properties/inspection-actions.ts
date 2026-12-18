@@ -202,7 +202,7 @@ export async function requestInspection(
       };
     }
 
-    await supabaseAuthenticatedRest("inspection_requests", {
+    const created = await supabaseAuthenticatedRest<Array<{ id: string }>>("inspection_requests?select=id", {
       method: "POST",
       prefer: "return=representation",
       body: JSON.stringify({
@@ -216,7 +216,9 @@ export async function requestInspection(
         status: "requested",
       }),
     });
-  } catch {
+    if (created.length !== 1) throw new Error("Inspection request was not created.");
+  } catch (error) {
+    console.error("Inspection request could not be created.", { reason: error instanceof Error ? error.name : "unknown" });
     return {
       status: "error",
       message:
@@ -225,6 +227,8 @@ export async function requestInspection(
   }
 
   revalidatePath("/account");
+  revalidatePath("/account/inspections");
+  revalidatePath("/admin/inspections");
   revalidatePath("/list-property");
 
   return {

@@ -722,13 +722,13 @@ export default async function StudentAccountContent({
                         </p>
                         <p className="mt-1 text-xs text-[var(--muted)]">
                           {item.status === "requested"
-                            ? "Waiting for the provider to respond."
+                            ? "Waiting for the agency to respond."
                             : item.status === "confirmed"
-                              ? "The provider confirmed this inspection."
+                              ? "The agency confirmed this inspection."
                               : item.status === "completed"
                                 ? "This inspection has been marked complete."
                                 : item.status === "declined"
-                                  ? "The provider declined this inspection request."
+                                  ? "The agency declined this inspection request."
                                   : "This inspection request was cancelled."}
                         </p>
                       </div>
@@ -840,7 +840,7 @@ export default async function StudentAccountContent({
                           {item.status === "confirmed" ? (
                             <p className="mt-3 text-xs leading-5 text-[var(--muted)]">
                               Changing a confirmed date sends the request back
-                              to requested so the provider can confirm the new
+                              to requested so the agency can confirm the new
                               date.
                             </p>
                           ) : null}

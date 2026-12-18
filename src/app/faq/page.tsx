@@ -44,7 +44,7 @@ const faqSections = [
       {
         question: "Does an inspection request reserve a room?",
         answer:
-          "No. An inspection request is an enquiry to coordinate a viewing; it does not reserve a room or create a tenancy. Wait for the provider to respond and confirm arrangements with them.",
+          "No. An inspection request is an enquiry to coordinate a viewing; it does not reserve a room or create a tenancy. Wait for the agency to respond and confirm arrangements with them.",
       },
       {
         question: "How do I check an inspection request?",

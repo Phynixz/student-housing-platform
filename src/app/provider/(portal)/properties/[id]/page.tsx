@@ -698,10 +698,8 @@ async function PropertyDetailContent({
             </div>
           </dl>
 
-          <p className="mt-4 text-[0.68rem] leading-5 text-[var(--portal-muted)]">
-            Student contact details are limited to the phone number and group
-            size shared with the inspection request.
-          </p>
+          <p className="mt-4 text-xs leading-5 text-[var(--portal-muted)]">The agency coordinates and confirms visits. You can follow their progress here.</p>
+          {workspace.warnings.includes("inspections") ? <p role="status" className="mt-4 text-sm text-[var(--portal-muted)]">Inspection requests are temporarily unavailable.</p> : workspace.inspections.filter((item) => item.property_id === property.id).length === 0 ? <p className="mt-4 text-sm text-[var(--portal-muted)]">No inspection requests for this property yet.</p> : <ul className="mt-4 space-y-2">{workspace.inspections.filter((item) => item.property_id === property.id).slice(0, 10).map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--portal-paper)] px-4 py-3 text-sm"><span>{formatDate(item.preferred_date)} · {item.room_types?.name ?? "Room type not specified"}</span><span className="font-semibold capitalize text-[var(--portal-ink)]">{item.status}</span></li>)}</ul>}
         </SectionCard>
       </div>
 

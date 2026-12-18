@@ -107,7 +107,7 @@ export async function rescheduleStudentInspection(formData: FormData) {
   revalidatePath("/list-property");
   redirect(
     accountMessage(
-      "Inspection rescheduled. The provider will need to confirm the new date.",
+      "Inspection rescheduled. The agency will need to confirm the new date.",
     ),
   );
 }

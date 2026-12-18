@@ -112,7 +112,7 @@ export default function InspectionRequestForm({
           {selectedRoomType
             ? `You selected ${selectedRoomType.name}. `
             : ""}
-          The request does not reserve a room. Continue to the booking review
+          The agency will review your request. This does not reserve a room. Continue to the booking review
           whenever you are ready; no booking or payment is created here.
         </p>
 
@@ -123,10 +123,10 @@ export default function InspectionRequestForm({
           Continue to booking review
         </Link>
         <Link
-          href="/account"
+          href="/account/inspections"
           className="mt-4 inline-flex text-sm font-semibold text-[var(--emerald)] underline-offset-4 hover:underline"
         >
-          View My Account
+          Track inspection request
         </Link>
       </div>
     );
@@ -188,7 +188,7 @@ export default function InspectionRequestForm({
 
       <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
         An inspection is optional and separate from booking. Choose a preferred
-        date and provide the phone number the provider should use to coordinate
+        date and provide the phone number the agency should use to coordinate
         a visit. You will be asked to sign in if you are not already using a
         student account.
       </p>
@@ -278,7 +278,7 @@ export default function InspectionRequestForm({
           ))}
         </div>
         <p className="mt-2 text-xs leading-5 text-[var(--muted)]">
-          This helps the provider understand your accommodation needs. We do not ask for photos or unnecessary identity documents.
+          This helps the agency understand your accommodation needs. We do not ask for photos or unnecessary identity documents.
         </p>
       </fieldset>
 
@@ -290,7 +290,7 @@ export default function InspectionRequestForm({
           name="note"
           rows={4}
           maxLength={1000}
-          placeholder="Anything the provider should know before the inspection?"
+          placeholder="Anything the agency should know before the inspection?"
           className="w-full resize-y rounded-xl border border-[var(--border)] px-4 py-3 outline-none transition focus:border-[var(--emerald)]"
         />
       </label>

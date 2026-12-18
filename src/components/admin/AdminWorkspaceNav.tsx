@@ -23,6 +23,7 @@ const groups = [
   {
     label: "Operations & records",
     items: [
+      { href: "/admin/inspections", section: "inspections", label: "Inspections", icon: "review" },
       { href: "/admin/operations", section: "operations", label: "Support & reports", icon: "support" },
       { href: "/admin/payments", section: "payments", label: "Payments & allocations", icon: "payments" },
       { href: "/admin/applications", section: "applications", label: "Student applications", icon: "file" },
