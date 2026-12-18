@@ -20,13 +20,13 @@ function adminRedirect(
   message: string,
   result: "message" | "error" = "message",
   returnPath: "/admin/reviews" | "/admin/operations" = "/admin/reviews",
-) {
+): never {
   const query = new URLSearchParams({ [result]: message });
   redirect(returnPath + "?" + query + "#action-feedback");
 }
 
-function adminError(message: string, returnPath?: "/admin/reviews" | "/admin/operations") {
-  adminRedirect(message, "error", returnPath);
+function adminError(message: string, returnPath?: "/admin/reviews" | "/admin/operations"): never {
+  return adminRedirect(message, "error", returnPath);
 }
 
 async function publishApprovedPhotos(submissionId: string) {
@@ -72,8 +72,12 @@ export async function reviewPropertyDetails(formData: FormData) {
   await requireAdmin();
 
   const submissionId = String(formData.get("submissionId") ?? "").trim();
-  const decision = String(formData.get("decision") ?? "").trim();
+  const requestedDecision = String(formData.get("decision") ?? "").trim();
+  const verifyAndApprove = requestedDecision === "verify_and_approve";
+  const decision = verifyAndApprove ? "approved" : requestedDecision;
   const notes = String(formData.get("notes") ?? "").trim();
+  const capacityText = String(formData.get("roomCapacity") ?? "").trim();
+  const roomCapacity = capacityText === "" ? null : Number(capacityText);
   const adminSession = await getAdminSession();
   const detailStatus = String(formData.get("detailStatus") ?? "");
   const detailOffset = String(formData.get("detailOffset") ?? "");
@@ -108,10 +112,51 @@ export async function reviewPropertyDetails(formData: FormData) {
   if (notes.length > 2000) {
     returnToDetailQueue("Feedback must be 2,000 characters or fewer.");
   }
+  if ((decision === "approved" || decision === "retry_photos") && roomCapacity !== null && (!Number.isInteger(roomCapacity) || roomCapacity < 1 || roomCapacity > 20)) {
+    returnToDetailQueue("Choose a room capacity between 1 and 20 people.");
+  }
 
   const reviewerEmail = adminSession?.email;
   if (!reviewerEmail) {
     returnToDetailQueue("Your agency session has expired. Sign in again to review this submission.");
+  }
+
+  if ((decision === "approved" || decision === "retry_photos") && formData.get("roomProposalEditor") === "1") {
+    const roomCodes = formData.getAll("roomCode").map((value) => String(value).trim());
+    const unique = new Set(roomCodes.map((code) => code.toLowerCase()));
+    let expectedCodes: unknown;
+    try { expectedCodes = JSON.parse(String(formData.get("expectedRoomCodes") ?? "null")); } catch { returnToDetailQueue("Refresh the page before saving the room list."); }
+    if (roomCodes.length > 500 || roomCodes.some((code) => !code || code.length > 80) || unique.size !== roomCodes.length ||
+      !(expectedCodes === null || (Array.isArray(expectedCodes) && expectedCodes.every((code) => typeof code === "string")))) {
+      returnToDetailQueue("Give each room a unique name of up to 80 characters.");
+    }
+    if (roomCodes.length > 0 && roomCapacity === null) returnToDetailQueue("Confirm the maximum number of students in each room before publishing.");
+    try {
+      const saved = await supabaseSecretRest<string>("rpc/set_admin_room_proposal", {
+        method: "POST", body: JSON.stringify({ p_submission_id: submissionId, p_expected: expectedCodes, p_codes: roomCodes, p_actor_email: reviewerEmail }),
+      });
+      if (saved !== submissionId) throw new Error("Room proposal update returned an unexpected result.");
+    } catch (error) {
+      console.error("Room proposal update failed.");
+      if (error instanceof Error && error.message.includes("The room list has changed.")) returnToDetailQueue("The room list changed. Refresh the page and review it again.");
+      returnToDetailQueue("The room list could not be saved. Refresh and try again.");
+    }
+  }
+
+  if (verifyAndApprove) {
+    let submission: { provider_id: string; status: string } | undefined;
+    try {
+      const rows = await supabaseSecretRest<Array<{ provider_id: string; status: string }>>(
+        `property_detail_submissions?id=eq.${encodeURIComponent(submissionId)}&select=provider_id,status&limit=1`,
+      );
+      submission = rows[0];
+    } catch {
+      returnToDetailQueue("The landlord account could not be checked. Please try again.");
+    }
+    if (!submission || submission.status !== "pending_review") {
+      returnToDetailQueue("This property submission is no longer awaiting review.");
+    }
+    await recordListingReview("provider_verified", submission.provider_id, "Verified during property approval");
   }
 
   if (decision !== "retry_photos") {
@@ -128,7 +173,9 @@ export async function reviewPropertyDetails(formData: FormData) {
     } catch (error) {
       console.error("Property details review failed.", error);
       returnToDetailQueue(
-        "The property details could not be reviewed. Refresh the queue and try again.",
+        verifyAndApprove
+          ? "The landlord was verified, but the property could not be approved. Refresh the queue and try again."
+          : "The property details could not be reviewed. Refresh the queue and try again.",
       );
     }
   }
@@ -147,9 +194,9 @@ export async function reviewPropertyDetails(formData: FormData) {
     }
 
     try {
-      const publishedPropertyId = await supabaseSecretRest<string>("rpc/publish_approved_property_details", {
+      const publishedPropertyId = await supabaseSecretRest<string>("rpc/publish_property_with_rooms", {
         method: "POST",
-        body: JSON.stringify({ p_submission_id: submissionId, p_notes: notes }),
+        body: JSON.stringify({ p_submission_id: submissionId, p_notes: notes, p_capacity: roomCapacity }),
       });
       if (publishedPropertyId !== approvedPropertyId) {
         throw new Error("Publication returned an unexpected property.");
@@ -158,14 +205,28 @@ export async function reviewPropertyDetails(formData: FormData) {
       console.error("Approved property listing publication failed.", error);
       const missingPublicationFunction = error instanceof Error &&
         /"code"\s*:\s*"PGRST202"/.test(error.message) &&
-        error.message.includes("publish_approved_property_details");
-      const missingListingContent = error instanceof Error &&
-        /"message"\s*:\s*"The listing needs a description of at least 20 characters and a photo\."/.test(error.message);
+        error.message.includes("publish_property_with_rooms");
+      const capacityRequired = error instanceof Error && error.message.includes("Confirm the maximum occupants for the proposed rooms.");
+      const conflictingRoom = error instanceof Error && error.message.includes("An existing room conflicts with the approved room proposal.");
+      const missingListingPhoto = error instanceof Error &&
+        /"message"\s*:\s*"(?:The listing needs a photo|At least one photo is required)\."/.test(error.message);
+      const outdatedDescriptionRule = error instanceof Error &&
+        /"message"\s*:\s*"(?:The listing needs a description of at least 20 characters and a photo|A description of at least 20 characters is required)\."/.test(error.message);
+      const landlordNotVerified = error instanceof Error && error.message.includes("The landlord must be verified before publication.");
+      const missingRoomType = error instanceof Error && error.message.includes("The property needs an approved room type before publication.");
       returnToDetailQueue(
-        missingPublicationFunction
+        capacityRequired ? "Details are approved. Confirm how many people each proposed room can hold, then retry publication."
+          : conflictingRoom ? "Details are approved, but an existing room differs from the proposal. Review the registered rooms before retrying."
+          : missingPublicationFunction
           ? "Details are approved, but the listing publication database update is not configured. Contact the platform team."
-          : missingListingContent
-            ? "Ask the landlord to save a new property details draft, add a description of at least 20 characters and a photo, then resubmit it for review."
+          : outdatedDescriptionRule
+            ? "Details are approved, but an outdated description requirement is blocking publication. The optional-description database update must be applied before retrying."
+          : missingListingPhoto
+            ? "The details are approved, but the listing needs a photo. Ask the landlord to add one, then retry publication."
+          : landlordNotVerified
+            ? "Details are approved. Verify the landlord in the provider queue, then return here and retry publication."
+          : missingRoomType
+            ? "Details are approved. Add an approved room type in inventory, then return here and retry publication."
           : "Details are approved, but publication could not be confirmed. Check the listing status, verify the landlord and listing requirements, then retry if needed.",
         "error",
         true,
@@ -220,6 +281,28 @@ export async function verifyProvider(formData: FormData) {
   adminRedirect("Provider verified successfully.");
 }
 
+export async function verifyProviderForSubmission(formData: FormData) {
+  await requireAdmin();
+  const submissionId = String(formData.get("submissionId") ?? "");
+  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  if (!uuid.test(submissionId)) adminError("Property submission could not be found.");
+  let submission: { provider_id: string; status: string } | undefined;
+  try {
+    const rows = await supabaseSecretRest<Array<{ provider_id: string; status: string }>>(
+      `property_detail_submissions?id=eq.${encodeURIComponent(submissionId)}&select=provider_id,status&limit=1`,
+    );
+    submission = rows[0];
+  } catch {
+    adminError("The landlord account could not be checked. Please try again.");
+  }
+  if (!submission || !uuid.test(submission.provider_id) || !["pending_review", "approved"].includes(submission.status)) {
+    adminError("This property submission is no longer available for review.");
+  }
+  await recordListingReview("provider_verified", submission.provider_id, "Verified during property review");
+  const params = new URLSearchParams({ queue: "property-details", detailStatus: submission.status, record: submissionId, feedbackSection: "property-details", message: "Landlord verified. You can continue reviewing this property." });
+  redirect(`/admin/reviews?${params.toString()}#action-feedback`);
+}
+
 export async function approveProperty(formData: FormData) {
   await requireAdmin();
   const propertyId = String(formData.get("propertyId") ?? "");
@@ -258,9 +341,6 @@ export async function approveProperty(formData: FormData) {
   if (detailBlocker) adminError(detailBlocker);
 
   const blocker = listingReviewBlocker(property.description, property.property_images.length);
-  if (blocker === "description") {
-    adminError("The listing needs a description of at least 20 characters. Return it to the landlord for correction.");
-  }
   if (blocker === "photos") {
     adminError("The listing needs at least one photo. Return it to the landlord for correction.");
   }

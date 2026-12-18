@@ -85,13 +85,6 @@ export async function submitPropertyForReview(
   }
 
   const blocker = listingReviewBlocker(draft[0].description, draft[0].property_images.length);
-  if (blocker === "description") {
-    return {
-      error:
-        "Add a property description of at least 20 characters before submitting.",
-    };
-  }
-
   if (blocker === "photos") {
     return {
       error:

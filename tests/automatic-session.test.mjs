@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { selectAutomaticSession } from "../src/lib/booking/automatic-session.ts";
+import { annualSessionWouldOverlap, selectAutomaticSession } from "../src/lib/booking/automatic-session.ts";
+
+test("warns when the next annual session would overlap, including leap years", () => {
+  assert.equal(annualSessionWouldOverlap("2027-01-19", "2028-11-29"), true);
+  assert.equal(annualSessionWouldOverlap("2027-01-19", "2028-01-19"), false);
+  assert.equal(annualSessionWouldOverlap("2028-02-29", "2029-03-01"), true);
+  assert.equal(annualSessionWouldOverlap("2028-02-29", "2029-02-28"), false);
+});
 
 const session = (id, university_id, starts_on, ends_on) => ({
   id, university_id, name: id, starts_on, ends_on,

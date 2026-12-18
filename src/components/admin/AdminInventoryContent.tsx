@@ -1,4 +1,5 @@
 import AdminStatus from "@/components/admin/AdminStatus";
+import Link from "next/link";
 import AdminRecordTable from "@/components/admin/AdminRecordTable";
 import AdminRoomCapacityFields from "@/components/admin/AdminRoomCapacityFields";
 import AdminRoomManagement from "@/components/admin/AdminRoomManagement";
@@ -13,9 +14,13 @@ import {
   registerPhysicalRoom,
   registerProposedRoomRange,
   setAcademicSessionStatus,
+  updateAcademicSessionDates,
+  setSessionAutomation,
 } from "@/app/admin/inventory/actions";
 import { getAdminInventory } from "@/lib/data/admin-inventory";
 import { isSupabaseSecretKeyConfigured } from "@/lib/supabase/secret-rest";
+import { roomProposalProgress } from "@/lib/provider/room-proposal-progress";
+import { annualSessionWouldOverlap } from "@/lib/booking/automatic-session";
 
 interface AdminInventoryContentProps {
   searchParams: Promise<{
@@ -106,6 +111,9 @@ export default async function AdminInventoryContent({
   const unverifiedRooms = visibleRooms.filter(
     (room) => room.capacity_verified_at === null,
   );
+  const roomProposals = inventory.roomProposals.submissions.filter(
+    (submission) => !propertyId || submission.property_id === propertyId,
+  );
   const propertyById = new Map(
     inventory.properties.map((property) => [property.id, property]),
   );
@@ -180,7 +188,28 @@ export default async function AdminInventoryContent({
                         {formatDate(session.starts_on)} –{" "}
                         {formatDate(session.ends_on)}
                       </p>
+                      <p className="mt-2 text-xs text-[var(--muted)]">{session.automatic === undefined ? "Automatic updates require a database update." : session.automatic ? "Automatic dates and yearly renewal enabled." : "Automatic updates paused."}</p>
+                      {session.automatic && <p className="mt-1 text-xs text-[var(--muted)]">Scheduled sessions open on their start date and close on their end date. A next-year draft is created only when its dates do not overlap.</p>}
+                      {session.automatic && annualSessionWouldOverlap(session.starts_on, session.ends_on) ? <p className="mt-1 text-xs text-amber-900">These dates span more than a year. Adjust them before a next-year session can be created without overlapping.</p> : null}
+                      {session.automatic && session.status === "closed" ? <p className="mt-1 text-xs text-amber-900">This session is closed. Activate it manually if you want bookings to open; automation does not reopen a closed session.</p> : null}
                     </div>
+                    {session.status !== "archived" ? <details className="w-full rounded-2xl border border-[var(--border)] bg-white p-4 sm:max-w-xs">
+                      <summary className="cursor-pointer text-sm font-semibold text-[var(--forest)]">Edit dates</summary>
+                      <form action={updateAcademicSessionDates} className="mt-3 space-y-3">
+                        <input type="hidden" name="sessionId" value={session.id} />
+                        <input type="hidden" name="expectedStartsOn" value={session.starts_on} />
+                        <input type="hidden" name="expectedEndsOn" value={session.ends_on} />
+                        <label className="block text-sm font-semibold">Starts on<input className={fieldClassName} type="date" name="startsOn" defaultValue={session.starts_on} required /></label>
+                        <label className="block text-sm font-semibold">Ends on<input className={fieldClassName} type="date" name="endsOn" defaultValue={session.ends_on} required /></label>
+                        <p className="text-xs leading-5 text-[var(--muted)]">Dates cannot change once a booking references this session. Dates must not overlap another session for the same institution.</p>
+                        <ActionSubmitButton pendingText="Saving…" className={buttonClassName}>Save dates</ActionSubmitButton>
+                      </form>
+                    </details> : null}
+                    {session.status !== "archived" && session.automatic !== undefined ? <form action={setSessionAutomation} className="shrink-0">
+                      <input type="hidden" name="sessionId" value={session.id} />
+                      <input type="hidden" name="automatic" value={String(!session.automatic)} />
+                      <ActionSubmitButton pendingText="Saving…" className="admin-row-action">{session.automatic ? "Pause automatic updates" : "Enable automatic updates"}</ActionSubmitButton>
+                    </form> : null}
                     {session.status === "archived" ? (
                       <span className="text-xs font-medium text-[var(--muted)]">
                         Archived
@@ -224,8 +253,7 @@ export default async function AdminInventoryContent({
             Create an academic session
           </h3>
           <p className="mt-1 text-sm leading-5 text-[var(--muted)]">
-            New sessions start as drafts. Dates for the same institution cannot
-            overlap.
+            New sessions start as drafts and open on their start date. A next-year draft is prepared automatically when dates do not overlap. You can pause automation. Dates for the same institution cannot overlap.
           </p>
           <label className="mt-4 block text-sm font-semibold text-[var(--forest)]">
             Institution
@@ -364,7 +392,16 @@ export default async function AdminInventoryContent({
           <button type="submit" className="admin-row-action self-end justify-center">Apply filters</button>
         </form>
 
-        <AdminRecordTable
+        {propertyId ? <div className="grid gap-3 lg:grid-cols-2">
+          {visibleRooms.length === 0 ? <p className="rounded-2xl border border-[var(--border)] bg-white p-5 text-sm text-[var(--muted)]">No rooms are registered for this property yet. Add a room below.</p> : null}
+          {visibleRooms.map((room) => <details key={room.id} className="group rounded-2xl border border-[var(--border)] bg-white shadow-sm">
+            <summary className="flex min-h-20 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl p-4 focus-visible:outline-2 focus-visible:outline-[var(--emerald)] [&::-webkit-details-marker]:hidden">
+              <span><span className="block font-serif text-xl text-[var(--forest)]">Room {room.room_code}</span><span className="mt-1 block text-xs text-[var(--muted)]">{roomTypeById.get(room.room_type_id)?.name ?? "Room type"} · {room.capacity_verified_at ? `${room.max_occupancy} ${room.max_occupancy === 1 ? "place" : "places"}` : "Capacity needs verification"}</span></span>
+              <span className="flex items-center gap-2"><StatusBadge status={room.operational_status} /><span className="text-sm font-semibold text-[var(--emerald)] group-open:hidden">Manage</span><span className="hidden text-sm font-semibold text-[var(--emerald)] group-open:inline">Close</span></span>
+            </summary>
+            <div className="border-t border-[var(--border)] p-4"><AdminRoomManagement room={room} propertyName={propertyById.get(room.property_id)?.name ?? "Property"} roomTypeName={roomTypeById.get(room.room_type_id)?.name ?? "Room type"} features={inventory.features} fieldClassName={fieldClassName} buttonClassName={buttonClassName} /></div>
+          </details>)}
+        </div> : <AdminRecordTable
           key={propertyId + ":" + roomTypeId}
           label="Registered rooms table"
           columns={["Room", "Room type", "Verified capacity", "Room status"]}
@@ -397,35 +434,53 @@ export default async function AdminInventoryContent({
               detail: <AdminRoomManagement room={room} propertyName={propertyName} roomTypeName={roomTypeName} features={inventory.features} fieldClassName={fieldClassName} buttonClassName={buttonClassName} />,
             };
           })}
-        />
+        />}
 
         {!inventory.roomProposals.available ? (
           <p role="status" className="text-sm text-amber-800">Landlord room proposals are unavailable until the database update is installed. Individual room registration is still available.</p>
         ) : null}
-        {inventory.roomProposals.submissions.length > 0 ? (
+        {inventory.roomProposals.available ? (
           <section aria-labelledby="proposed-room-ranges" className="space-y-4">
             <div>
               <h3 id="proposed-room-ranges" className="font-serif text-2xl text-[var(--forest)]">Landlord room proposals</h3>
               <p className="mt-1 text-sm text-[var(--muted)]">Confirm the rooms and their shared capacity before registering a range.</p>
             </div>
-            {inventory.roomProposals.submissions.flatMap((submission) => {
-              const property = approvedProperties.find((item) => item.id === submission.property_id);
+            {roomProposals.length === 0 ? <p className="admin-card rounded-2xl p-5 text-sm text-[var(--muted)]">No approved property submissions are available for this selection yet. Review the property details first.</p> : null}
+            {roomProposals.flatMap((submission) => {
+              const property = inventory.properties.find((item) => item.id === submission.property_id);
               if (!property || (propertyId && property.id !== propertyId)) return [];
+              const readyToRegister = property.publication_status === "published" && property.verification_status === "verified";
               const types = inventory.roomTypes.filter((type) => type.property_id === property.id);
               const registered = new Set(inventory.rooms.filter((room) => room.property_id === property.id).map((room) => room.room_code.toLowerCase()));
+              if (submission.proposed_room_ranges.length === 0) return [
+                <article key={submission.id} className="admin-card max-w-2xl rounded-2xl p-5">
+                  <h4 className="font-semibold">{property.name}</h4>
+                  <p className="mt-2 text-sm text-[var(--muted)]">{submission.reported_physical_room_count == null ? "The landlord did not report a room count." : `The landlord reported ${submission.reported_physical_room_count} physical rooms.`} No individual room numbers were proposed. {registered.size} rooms are registered.</p>
+                  {readyToRegister ? <a href="#register-room" className="admin-row-action mt-3">Register rooms individually</a> : <>
+                    <p className="mt-2 text-sm text-amber-900">Finish publishing this property before registering its rooms.</p>
+                    <Link className="admin-row-action mt-3" href={"/admin/reviews?queue=property-details&detailStatus=approved&record=" + encodeURIComponent(submission.id)}>Finish property publication</Link>
+                  </>}
+                </article>,
+              ];
               return submission.proposed_room_ranges.map((range, index) => {
-                const first = range.prefix + String(range.start).padStart(range.width, "0");
-                const last = range.prefix + String(range.end).padStart(range.width, "0");
-                const conflicts = Array.from({ length: range.end - range.start + 1 }, (_, offset) =>
-                  (range.prefix + String(range.start + offset).padStart(range.width, "0")).toLowerCase(),
-                ).some((code) => registered.has(code));
+                const { first, last, total, registeredCount } = roomProposalProgress(range, registered);
+                const conflicts = registeredCount > 0;
+                if (!readyToRegister || registeredCount === total) return (
+                  <article key={`${submission.id}:${index}`} className="admin-card max-w-2xl rounded-2xl p-5">
+                    <h4 className="font-semibold">{property.name}: {first}–{last}</h4>
+                    {registeredCount === total ? <p className="mt-2 text-sm text-emerald-800">All {total} rooms in this range are registered.</p> : <>
+                      <p className="mt-2 text-sm text-amber-900">{total} proposed rooms are waiting. Publish and verify the property before registering its rooms.</p>
+                      <Link className="admin-row-action mt-3" href={"/admin/reviews?queue=property-details&detailStatus=approved&record=" + encodeURIComponent(submission.id)}>Finish property publication</Link>
+                    </>}
+                  </article>
+                );
                 return (
                   <form key={`${submission.id}:${index}`} action={registerProposedRoomRange} className="admin-card max-w-2xl space-y-3 p-5">
                     <input type="hidden" name="submissionId" value={submission.id} />
                     <input type="hidden" name="rangeIndex" value={index} />
                     <div>
                       <h4 className="font-semibold">{property.name}: {first}–{last}</h4>
-                      <p className="text-sm text-[var(--muted)]">{range.end - range.start + 1} proposed rooms. Every room in this range will receive the capacity and features below.</p>
+                      <p className="text-sm text-[var(--muted)]">{total} proposed rooms. Every room in this range will receive the capacity and features below.</p>
                     </div>
                     <label className="block text-sm font-semibold">Approved room type
                       <select name="roomTypeId" required defaultValue="" className={fieldClassName}>
@@ -446,7 +501,7 @@ export default async function AdminInventoryContent({
                         </div>
                       </fieldset>
                     ) : null}
-                    {conflicts ? <p role="status" className="text-sm text-amber-800">Some identifiers are already registered. Register any remaining rooms individually.</p> : null}
+                    {conflicts ? <p role="status" className="text-sm text-amber-800">{registeredCount} of {total} rooms are already registered. Register the remaining rooms individually below.</p> : null}
                     <ActionSubmitButton pendingText="Registering rooms…" disabled={conflicts} className={buttonClassName}>Confirm and register rooms</ActionSubmitButton>
                   </form>
                 );
@@ -460,6 +515,7 @@ export default async function AdminInventoryContent({
           id="register-room"
           className="admin-card max-w-2xl scroll-mt-24 p-5"
         >
+          {propertyId ? <input type="hidden" name="propertyId" value={propertyId} /> : null}
           <h3 className="font-serif text-2xl text-[var(--forest)]">
             Register a physical room
           </h3>
@@ -471,13 +527,13 @@ export default async function AdminInventoryContent({
             <select
               name="roomTypeId"
               required
-              defaultValue=""
+              defaultValue={propertyId && visibleRoomTypes.length === 1 ? visibleRoomTypes[0].id : ""}
               className={fieldClassName}
             >
               <option value="" disabled>
                 Select a room type
               </option>
-              {approvedProperties.map((property) => {
+              {approvedProperties.filter((property) => !propertyId || property.id === propertyId).map((property) => {
                 const propertyTypes = inventory.roomTypes.filter(
                   (roomType) => roomType.property_id === property.id,
                 );

@@ -77,7 +77,7 @@ test("legacy inspection counts do not claim that a property is full", () => {
     propertyName: "Property",
     roomTypes: [{ id: "room", name: "Room", annualRent: 100, availableRooms: 0 }],
   }));
-  assert.match(html, /Room availability has not been confirmed/);
-  assert.match(html, /does not mean the residence is full/);
+  assert.match(html, /No rooms available to inspect right now/);
+  assert.match(html, /does not necessarily mean the residence is full/);
   assert.doesNotMatch(html, /No rooms are currently available|fully occupied/);
 });

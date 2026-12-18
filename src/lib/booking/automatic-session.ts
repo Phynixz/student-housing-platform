@@ -1,5 +1,13 @@
 import type { OpenAcademicSession } from "@/lib/data/academic-session-options";
 
+export function annualSessionWouldOverlap(startsOn: string, endsOn: string) {
+  const [year, month, day] = startsOn.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(year + 1, month, 0)).getUTCDate();
+  const nextStart = new Date(Date.UTC(year + 1, month - 1, Math.min(day, lastDay)))
+    .toISOString().slice(0, 10);
+  return endsOn > nextStart;
+}
+
 export function selectAutomaticSession(
   sessions: OpenAcademicSession[],
   universityId: string,

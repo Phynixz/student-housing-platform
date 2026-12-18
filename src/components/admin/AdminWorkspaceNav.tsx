@@ -14,6 +14,7 @@ const groups = [
   {
     label: "Properties & inventory",
     items: [
+      { href: "/admin/clients", section: "clients", label: "Clients", icon: "clients" },
       { href: "/admin/properties", section: "properties", label: "Property register", icon: "property" },
       { href: "/admin/reviews", section: "reviews", label: "Property review", icon: "review" },
       { href: "/admin/inventory", section: "inventory", label: "Sessions & rooms", icon: "rooms" },
@@ -33,6 +34,7 @@ const iconPaths = {
   overview: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   review: "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 9 2 2 4-4",
   property: "M4 21V7l8-4 8 4v14H4Zm4-10h2m4 0h2m-8 4h2m4 0h2M10 21v-3h4v3",
+  clients: "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm10 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
   rooms: "m3 10 9-7 9 7v10H3zM10 20v-7h4v7",
   support: "M4 5h16v11H9l-5 4zM8 9h8m-8 3h5",
   file: "M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6",

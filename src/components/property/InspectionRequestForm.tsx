@@ -35,6 +35,7 @@ interface InspectionRequestFormProps {
   universityId?: string | null;
   sessionId?: string;
   roomTypes: InspectionRoomTypeOption[];
+  availabilityUnavailable?: boolean;
 }
 
 function bookingReviewHref(context: InspectionBookingContext) {
@@ -73,6 +74,7 @@ export default function InspectionRequestForm({
   universityId,
   sessionId,
   roomTypes,
+  availabilityUnavailable = false,
 }: InspectionRequestFormProps) {
   const [state, formAction, isPending] = useActionState(
     requestInspection,
@@ -134,7 +136,7 @@ export default function InspectionRequestForm({
     return (
       <div
         id="inspection-request"
-        className="rounded-3xl border border-[var(--border)] bg-white p-6"
+        className="rounded-[1.75rem] border border-[#dce6f1] bg-white p-6 shadow-[0_18px_45px_-30px_rgba(16,42,86,0.3)] sm:p-7"
       >
         <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
           Request an inspection
@@ -148,12 +150,12 @@ export default function InspectionRequestForm({
           </p>
         ) : null}
         <h2 className="mt-3 text-2xl font-bold text-[var(--forest)]">
-          Room availability has not been confirmed.
+          {availabilityUnavailable ? "Room availability is temporarily unavailable." : "No rooms available to inspect right now."}
         </h2>
         <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
-          The listing&apos;s room summary does not verify physical-room capacity
-          for an academic session. Check the session status above; this does not
-          mean the residence is full.
+          {availabilityUnavailable
+            ? "We can’t confirm rooms for the current booking period right now. Please check again later."
+            : "There are no verified rooms available to select for the current booking period. This does not necessarily mean the residence is full."}
         </p>
         <Link
           href="/explore"
@@ -169,7 +171,7 @@ export default function InspectionRequestForm({
     <form
       id="inspection-request"
       action={formAction}
-      className="rounded-3xl border border-[var(--border)] bg-white p-6"
+      className="rounded-[1.75rem] border border-[#dce6f1] bg-white p-6 shadow-[0_18px_45px_-30px_rgba(16,42,86,0.3)] sm:p-7"
     >
       <input type="hidden" name="propertyId" value={propertyId} />
       <input type="hidden" name="propertySlug" value={propertySlug} />
@@ -208,7 +210,7 @@ export default function InspectionRequestForm({
           <select
             required
             name="roomTypeId"
-            value={selectedRoomTypeId}
+            value={availableRoomTypes.some((room) => room.id === selectedRoomTypeId) ? selectedRoomTypeId : availableRoomTypes[0]?.id ?? ""}
             onChange={(event) => setSelectedRoomTypeId(event.target.value)}
             className="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--emerald)]"
           >

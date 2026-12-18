@@ -80,10 +80,11 @@ export default function AdminPropertyEvidence({ property }: { property: AdminPro
             View detail submissions
           </Link>
         </div>
+        <Link href={"/admin/properties?property=" + encodeURIComponent(property.id)} className="mt-2 inline-block text-sm font-semibold text-[var(--emerald)] underline underline-offset-4">Open property and edit description</Link>
         <dl className="admin-review-definition">
           <div><dt>Area</dt><dd>{property.area}</dd></div>
           <div><dt>Institution</dt><dd>{property.universities?.name ?? "Institution unavailable"}</dd></div>
-          <div><dt>Provider</dt><dd>{property.providers?.display_name ?? "Unnamed provider"}</dd>{property.providers ? <dd className="capitalize text-[var(--muted)]">{property.providers.provider_type.replaceAll("_", " ")}</dd> : null}</div>
+          <div><dt>Provider</dt><dd>{property.providers ? <Link className="font-semibold text-[var(--emerald)] underline underline-offset-4" href={"/admin/clients?record=" + encodeURIComponent(property.providers.id)}>{property.providers.display_name ?? "Unnamed provider"}</Link> : "Unnamed provider"}</dd>{property.providers ? <dd className="capitalize text-[var(--muted)]">{property.providers.provider_type.replaceAll("_", " ")}</dd> : null}</div>
           <div><dt>Location note</dt><dd>{property.distance_label || "None supplied"}</dd></div>
         </dl>
         <h4 className="mt-4 text-sm text-[var(--forest)]">Description</h4>

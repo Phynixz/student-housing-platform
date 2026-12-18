@@ -18,8 +18,10 @@ function inventoryRedirect(
   kind: RedirectKind,
   message: string,
   section: InventorySection,
+  propertyId?: string,
 ): never {
   const query = new URLSearchParams({ [kind]: message, feedbackSection: section });
+  if (propertyId && isUuid(propertyId)) query.set("propertyId", propertyId);
   redirect(`/admin/inventory?${query.toString()}#action-feedback`);
 }
 
@@ -124,6 +126,16 @@ function databaseFailureMessage(error: unknown, fallback: string) {
     return "Those dates overlap another session for the selected institution.";
   }
 
+  if (databaseError.message === "Academic session institution and dates cannot change after a booking references the session.") {
+    return "This session has bookings, so its dates cannot be changed. Create a separate session instead.";
+  }
+  if (databaseError.message === "Academic session dates have changed. Refresh and try again.") {
+    return "The dates changed since this page was opened. Refresh and try again.";
+  }
+  if (databaseError.message === "A room with booking history cannot be renamed.") return "This room has booking history and cannot be renamed.";
+  if (databaseError.message === "That room name is already in use.") return "Another room at this property already has that name.";
+  if (databaseError.message === "The room name has changed. Refresh and try again.") return "The room name changed. Refresh and try again.";
+
   if (
     databaseError.message ===
     "This inventory change would reduce room-type capacity below existing bookings."
@@ -160,6 +172,7 @@ function reportActionFailure(
   logMessage: string,
   fallback: string,
   section: InventorySection,
+  propertyId?: string,
 ): never {
   const databaseError = readDatabaseError(error);
   console.error(logMessage, { code: databaseError.code ?? "unknown" });
@@ -167,6 +180,7 @@ function reportActionFailure(
     "error",
     databaseFailureMessage(error, fallback),
     section,
+    propertyId,
   );
 }
 
@@ -254,6 +268,43 @@ export async function createAcademicSession(formData: FormData) {
   inventoryRedirect("message", "Academic session saved as a draft.", "sessions");
 }
 
+export async function updateAcademicSessionDates(formData: FormData) {
+  await requireAdmin("/admin/inventory");
+  const sessionId = textField(formData, "sessionId");
+  const startsOn = textField(formData, "startsOn");
+  const endsOn = textField(formData, "endsOn");
+  const expectedStartsOn = textField(formData, "expectedStartsOn");
+  const expectedEndsOn = textField(formData, "expectedEndsOn");
+  if (!isUuid(sessionId) || ![startsOn, endsOn, expectedStartsOn, expectedEndsOn].every(isCalendarDate) || endsOn <= startsOn) {
+    inventoryRedirect("error", "Enter valid session dates. The end date must be after the start date.", "sessions");
+  }
+  try {
+    const updated = await supabaseSecretRest<string>("rpc/update_academic_session_dates", {
+      method: "POST", body: JSON.stringify({ p_session_id: sessionId, p_expected_starts_on: expectedStartsOn, p_expected_ends_on: expectedEndsOn, p_starts_on: startsOn, p_ends_on: endsOn }),
+    });
+    if (updated !== sessionId) throw new Error("Session update returned an unexpected result.");
+  } catch (error) {
+    reportActionFailure(error, "Academic session date update failed.", "The session dates could not be changed. Refresh and try again.", "sessions");
+  }
+  inventoryRedirect("message", "Session dates updated.", "sessions");
+}
+
+export async function setSessionAutomation(formData: FormData) {
+  await requireAdmin("/admin/inventory");
+  const sessionId = textField(formData, "sessionId");
+  const automatic = textField(formData, "automatic");
+  if (!isUuid(sessionId) || !["true", "false"].includes(automatic)) inventoryRedirect("error", "Choose a valid session and automation setting.", "sessions");
+  try {
+    const updated = await supabaseSecretRest<string>("rpc/set_academic_session_automation", {
+      method: "POST", body: JSON.stringify({ p_session_id: sessionId, p_automatic: automatic === "true" }),
+    });
+    if (updated !== sessionId) throw new Error("Session automation update returned an unexpected result.");
+  } catch (error) {
+    reportActionFailure(error, "Academic session automation update failed.", "The session automation setting could not be changed.", "sessions");
+  }
+  inventoryRedirect("message", automatic === "true" ? "Automatic session updates enabled." : "Automatic session updates paused.", "sessions");
+}
+
 export async function setAcademicSessionStatus(formData: FormData) {
   await requireAdmin("/admin/inventory");
 
@@ -296,19 +347,21 @@ export async function registerPhysicalRoom(formData: FormData) {
   await requireAdmin("/admin/inventory");
 
   const roomTypeId = textField(formData, "roomTypeId");
+  const propertyId = textField(formData, "propertyId");
   const roomCode = textField(formData, "roomCode");
   const operationalStatus = textField(formData, "operationalStatus");
   const occupancy = occupancyCapacity(formData);
   const featureKeys = repeatedTextFields(formData, "featureKeys");
 
   if (!isUuid(roomTypeId)) {
-    inventoryRedirect("error", "Choose a property room type.", "rooms");
+    inventoryRedirect("error", "Choose a property room type.", "rooms", propertyId);
   }
   if (!roomCode || roomCode.length > 80) {
     inventoryRedirect(
       "error",
       "Enter a room identifier of 1 to 80 characters.",
       "rooms",
+      propertyId,
     );
   }
   if (!["available", "maintenance", "inactive"].includes(operationalStatus)) {
@@ -316,6 +369,7 @@ export async function registerPhysicalRoom(formData: FormData) {
       "error",
       "Choose a valid room status.",
       "rooms",
+      propertyId,
     );
   }
   if (!occupancy) {
@@ -323,6 +377,7 @@ export async function registerPhysicalRoom(formData: FormData) {
       "error",
       "Private rooms require capacity 1; shared rooms require verified capacity of at least 2.",
       "rooms",
+      propertyId,
     );
   }
 
@@ -344,6 +399,7 @@ export async function registerPhysicalRoom(formData: FormData) {
       "Physical room registration failed.",
       "The room could not be registered. Check the room type and try again.",
       "rooms",
+      propertyId,
     );
   }
 
@@ -351,7 +407,26 @@ export async function registerPhysicalRoom(formData: FormData) {
     "message",
     "Physical room registered with verified occupancy.",
     "rooms",
+    propertyId,
   );
+}
+
+export async function renamePhysicalRoom(formData: FormData) {
+  await requireAdmin("/admin/inventory");
+  const roomId = textField(formData, "roomId");
+  const propertyId = textField(formData, "propertyId");
+  const expectedCode = textField(formData, "expectedCode");
+  const roomCode = textField(formData, "roomCode");
+  if (!isUuid(roomId) || !expectedCode || !roomCode || roomCode.length > 80) inventoryRedirect("error", "Enter a room name of up to 80 characters.", "rooms", propertyId);
+  try {
+    const updated = await supabaseSecretRest<string>("rpc/rename_property_room", {
+      method: "POST", body: JSON.stringify({ p_room_id: roomId, p_expected_code: expectedCode, p_code: roomCode }),
+    });
+    if (updated !== roomId) throw new Error("Room rename returned an unexpected result.");
+  } catch (error) {
+    reportActionFailure(error, "Room rename failed.", "The room name could not be changed. Refresh and try again.", "rooms", propertyId);
+  }
+  inventoryRedirect("message", "Room name updated.", "rooms", propertyId);
 }
 
 export async function registerProposedRoomRange(formData: FormData) {
@@ -394,6 +469,7 @@ export async function updatePhysicalRoomOccupancy(formData: FormData) {
   await requireAdmin("/admin/inventory");
 
   const roomId = textField(formData, "roomId");
+  const propertyId = textField(formData, "propertyId");
   const occupancy = occupancyCapacity(formData);
   const featureKeys = repeatedTextFields(formData, "featureKeys");
 
@@ -405,6 +481,7 @@ export async function updatePhysicalRoomOccupancy(formData: FormData) {
       "error",
       "Private rooms require capacity 1; shared rooms require verified capacity of at least 2.",
       "rooms",
+      propertyId,
     );
   }
 
@@ -424,6 +501,7 @@ export async function updatePhysicalRoomOccupancy(formData: FormData) {
       "Physical room occupancy update failed.",
       "The room occupancy could not be verified. Check the entries and try again.",
       "rooms",
+      propertyId,
     );
   }
 
@@ -431,6 +509,7 @@ export async function updatePhysicalRoomOccupancy(formData: FormData) {
     "message",
     "Physical room occupancy and features saved.",
     "rooms",
+    propertyId,
   );
 }
 
@@ -438,13 +517,14 @@ export async function setPhysicalRoomStatus(formData: FormData) {
   await requireAdmin("/admin/inventory");
 
   const roomId = textField(formData, "roomId");
+  const propertyId = textField(formData, "propertyId");
   const operationalStatus = textField(formData, "operationalStatus");
 
   if (
     !isUuid(roomId) ||
     !["available", "maintenance", "inactive"].includes(operationalStatus)
   ) {
-    inventoryRedirect("error", "Choose a valid room and status.", "rooms");
+    inventoryRedirect("error", "Choose a valid room and status.", "rooms", propertyId);
   }
 
   try {
@@ -461,8 +541,9 @@ export async function setPhysicalRoomStatus(formData: FormData) {
       "Physical room status update failed.",
       "The room status could not be updated. Refresh and try again.",
       "rooms",
+      propertyId,
     );
   }
 
-  inventoryRedirect("message", "Physical room status updated.", "rooms");
+  inventoryRedirect("message", "Physical room status updated.", "rooms", propertyId);
 }

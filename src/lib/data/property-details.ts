@@ -61,6 +61,8 @@ export interface PropertyDetailSubmission {
   amenity_ids: string[];
   photo_paths: string[];
   reported_physical_room_count?: number | null;
+  proposed_room_ranges?: Array<{ prefix: string; start: number; end: number; width: number }>;
+  admin_room_codes?: string[] | null;
   proposed_room_type_name: string;
   proposed_annual_rent: number | null;
   proposed_required_fees: PropertyDetailFeeProposal[];
@@ -269,7 +271,7 @@ export async function getAdminPropertyDetailSubmissions(
         : `status=eq.${status}`;
     const { rows } = await fetchWithOptionalRoomCount<PropertyDetailSubmission>(
       supabaseSecretRest,
-      `property_detail_submissions?${statusFilter}&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,reported_physical_room_count,proposed_room_type_name,proposed_annual_rent,proposed_required_fees,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at,properties(id,name,slug,area,publication_status,verification_status,universities(name),providers(display_name,verification_status))&order=submitted_at.desc,id.desc&limit=${ADMIN_PROPERTY_DETAIL_PAGE_SIZE + 1}&offset=${Math.max(0, Math.trunc(offset))}${propertyId ? "&property_id=eq." + encodeURIComponent(propertyId) : ""}`,
+      `property_detail_submissions?${statusFilter}&select=id,property_id,provider_id,description,facility_notes,security_details,utility_details,connectivity_details,amenity_ids,photo_paths,reported_physical_room_count,proposed_room_ranges,admin_room_codes,proposed_room_type_name,proposed_annual_rent,proposed_required_fees,status,feedback,submitted_at,reviewed_at,photos_published_at,updated_at,properties(id,name,slug,area,publication_status,verification_status,universities(name),providers(display_name,verification_status))&order=submitted_at.desc,id.desc&limit=${ADMIN_PROPERTY_DETAIL_PAGE_SIZE + 1}&offset=${Math.max(0, Math.trunc(offset))}${propertyId ? "&property_id=eq." + encodeURIComponent(propertyId) : ""}`,
     );
     const hasMore = rows.length > ADMIN_PROPERTY_DETAIL_PAGE_SIZE;
     const submissions = rows.slice(0, ADMIN_PROPERTY_DETAIL_PAGE_SIZE);

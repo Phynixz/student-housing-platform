@@ -40,9 +40,9 @@ export default function HostelRegistrationForm({
         <input name="name" defaultValue={property?.name} autoComplete="organization" required minLength={3} maxLength={120} className={fieldClass} />
       </label>
       <label>
-        <span className={labelClass}>Description (optional for the draft)</span>
+        <span className={labelClass}>Description (optional)</span>
         <textarea name="description" defaultValue={property?.description} maxLength={4000} rows={4} className={fieldClass} />
-        <span className="mt-1 block text-xs text-[var(--portal-muted)]">The final listing needs a description of at least 20 characters.</span>
+        <span className="mt-1 block text-xs text-[var(--portal-muted)]">You can leave this blank and add details later.</span>
       </label>
     </div>
   );

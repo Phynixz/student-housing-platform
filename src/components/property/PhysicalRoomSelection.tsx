@@ -79,21 +79,20 @@ export default function PhysicalRoomSelection({
   return (
     <section
       id="physical-rooms"
-      className="scroll-mt-24 border-t border-[var(--border)] pt-8"
+      className="scroll-mt-24 pt-7 sm:pt-8"
     >
-      <div className="flex flex-col gap-5 border-b border-[var(--border)] pb-5 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-5 border-b border-[#e4edf5] pb-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#c94e1d]">
-            Verified inventory · {rooms.length}{" "}
+            Rooms for your stay · {rooms.length}{" "}
             {rooms.length === 1 ? "room" : "rooms"} with open capacity
           </p>
           <h2 className="mt-2 font-serif text-2xl font-medium tracking-tight text-[#102a56] sm:text-3xl">
             Choose the room you want
           </h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">
-            These are individual rooms at {propertyName} for the selected
-            booking period determined by the agency. Your choice is checked again before a hold; we
-            will not substitute another room.
+            Explore room types at {propertyName}, then choose your exact room.
+            Availability is checked again before a hold.
           </p>
           <p className="mt-2 text-xs leading-5 text-slate-500">
             Continue from a room card to confirm your details and review the
@@ -101,7 +100,7 @@ export default function PhysicalRoomSelection({
             shown after a hold is created.
           </p>
         </div>
-        <nav
+        {rooms.length > 0 ? <nav
           aria-label="Filter rooms by occupancy arrangement"
           className="flex flex-wrap gap-2"
         >
@@ -124,7 +123,7 @@ export default function PhysicalRoomSelection({
               {label}
             </Link>
           ))}
-        </nav>
+        </nav> : null}
       </div>
 
       {selectedRoomIsFilteredOut ? (
@@ -146,15 +145,16 @@ export default function PhysicalRoomSelection({
       ) : null}
 
       {visibleRooms.length === 0 ? (
-        <div className="border-b border-[var(--border)] px-4 py-10 sm:px-6">
+        <div className="mt-5 rounded-2xl bg-[#f2f7fc] px-5 py-7 sm:px-6">
           <p className="font-serif text-xl text-[#102a56]">
             {rooms.length === 0
               ? "No verified rooms have open capacity for this session."
               : `No ${selectedArrangement} rooms have open capacity for this session.`}
           </p>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-            Availability is specific to the open booking period. Return to
-            Explore to compare residences.
+            {rooms.length === 0
+              ? "Rooms may still be awaiting verification or may have no open places. Check back later or explore another residence."
+              : "Try another room filter to see more options."}
           </p>
           <Link
             href="/explore"
@@ -164,8 +164,22 @@ export default function PhysicalRoomSelection({
           </Link>
         </div>
       ) : (
-        <div className="grid gap-4 pt-5 xl:grid-cols-2">
-          {visibleRooms.map((physicalRoom) => {
+        <div className="space-y-4 pt-5">
+          {roomTypes.map((group) => {
+            const groupRooms = visibleRooms.filter((room) => room.room_type_id === group.id);
+            if (groupRooms.length === 0) return null;
+            const groupTotal = getAnnualAccommodationCost(group).total;
+            return (
+              <details key={group.id} open={groupRooms.some((room) => room.room_id === selectedRoomId) || undefined} className="group overflow-hidden rounded-3xl border border-[#dce7f2] bg-white shadow-sm">
+                <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-4 rounded-3xl px-5 py-5 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#102a56] sm:px-7 [&::-webkit-details-marker]:hidden">
+                  <span className="flex items-center gap-4">
+                    <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#e9f3fa] text-lg font-semibold text-[#244c77]">{groupRooms.length}</span>
+                    <span><span className="block font-serif text-xl font-medium text-[#102a56] sm:text-2xl">{group.name}</span><span className="mt-1 block text-sm text-slate-600">{groupRooms.length} {groupRooms.length === 1 ? "room" : "rooms"} available · {currencyFormatter.format(groupTotal)} total per year</span></span>
+                  </span>
+                  <span className="flex items-center gap-2 rounded-full bg-[#102a56] px-4 py-2.5 text-xs font-semibold text-white"><span className="group-open:hidden">View rooms</span><span className="hidden group-open:inline">Hide rooms</span><span aria-hidden="true" className="transition-transform group-open:rotate-180">⌄</span></span>
+                </summary>
+                <div className="grid gap-4 border-t border-[#e4edf5] bg-[#f6f9fc] p-4 sm:p-5 xl:grid-cols-2">
+          {groupRooms.map((physicalRoom) => {
             const roomType = roomTypes.find(
               (room) => room.id === physicalRoom.room_type_id,
             );
@@ -179,7 +193,7 @@ export default function PhysicalRoomSelection({
             return (
               <article
                 key={physicalRoom.room_id}
-                className={`flex flex-col border bg-white p-5 transition-colors sm:p-6 ${inBooking ? "rounded-2xl shadow-[var(--dc-shadow)]" : ""} ${
+                className={`relative flex flex-col rounded-2xl border bg-white p-5 transition-colors hover:border-[#e8622c] focus-within:ring-2 focus-within:ring-[#e8622c] sm:p-6 ${inBooking ? "shadow-[var(--dc-shadow)]" : ""} ${
                   isSelected
                     ? "border-[#e8622c] ring-1 ring-[#e8622c]"
                     : "border-slate-200 hover:border-slate-400"
@@ -262,7 +276,7 @@ export default function PhysicalRoomSelection({
                         </strong>
                       </p>
                     </div>
-                    <details className="max-w-40 text-right text-xs text-slate-600">
+                    <details className="relative z-[2] max-w-40 text-right text-xs text-slate-600">
                       <summary className="cursor-pointer font-semibold text-[#102a56] underline underline-offset-2">
                         Fee breakdown
                       </summary>
@@ -284,13 +298,17 @@ export default function PhysicalRoomSelection({
 
                   <Link
                     href={bookingHref(physicalRoom.room_id)}
-                    className={inBooking ? "dc-button mt-5 w-full" : "mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 bg-[#e8622c] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#cc4d1f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#102a56]"}
+                    className={`${inBooking ? "dc-button mt-5 w-full" : "mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#e8622c] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#cc4d1f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#102a56]"} after:absolute after:inset-0 after:z-[1] after:rounded-2xl after:content-['']`}
                   >
                     Continue with room {physicalRoom.room_code}
                     <span aria-hidden="true">→</span>
                   </Link>
                 </div>
               </article>
+            );
+          })}
+                </div>
+              </details>
             );
           })}
         </div>

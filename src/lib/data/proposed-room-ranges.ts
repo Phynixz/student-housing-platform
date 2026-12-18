@@ -33,9 +33,10 @@ export async function getApprovedRoomRanges() {
     const rows = await supabaseSecretRest<Array<{
       id: string;
       property_id: string;
+      reported_physical_room_count: number | null;
       proposed_room_ranges: ProposedRoomRange[];
     }>>(
-      "property_detail_submissions?status=eq.approved&select=id,property_id,proposed_room_ranges&order=updated_at.desc,id.desc",
+      "property_detail_submissions?status=eq.approved&select=id,property_id,reported_physical_room_count,proposed_room_ranges&order=updated_at.desc,id.desc",
     );
     const seen = new Set<string>();
     return {
@@ -44,7 +45,7 @@ export async function getApprovedRoomRanges() {
         if (!Array.isArray(row.proposed_room_ranges)) throw new Error("An approved room proposal is invalid.");
         if (seen.has(row.property_id)) return false;
         seen.add(row.property_id);
-        return row.proposed_room_ranges.length > 0;
+        return true;
       }),
     };
   } catch (error) {

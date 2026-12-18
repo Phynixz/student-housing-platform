@@ -9,7 +9,7 @@ const reactUrl = import.meta.resolve("react");
 const mocks = {
   "next/link": `import {createElement} from "${reactUrl}"; export default function Link({href,children,...props}) { return createElement("a",{href,...props},children); }`,
   "next/image": `import {createElement} from "${reactUrl}"; export default function Image({alt}) { return createElement("span",null,alt); }`,
-  "@/app/admin/reviews/actions": "export async function approveProperty() {} export async function rejectProperty() {} export async function reviewPropertyDetails() {} export async function verifyProvider() {}",
+  "@/app/admin/reviews/actions": "export async function approveProperty() {} export async function rejectProperty() {} export async function reviewPropertyDetails() {} export async function verifyProvider() {} export async function verifyProviderForSubmission() {}",
   "@/components/ui/ActionSubmitButton": `import {createElement} from "${reactUrl}"; export default function Button({children,disabled}) { return createElement("button",{disabled},children); }`,
   "@/lib/data/admin": "export async function getPendingPropertyReviews() { return globalThis.adminTestPendingProperties ?? []; } export async function getPendingProviderVerifications() { return []; } export async function getListingDetailStatuses(ids) { return new Map(ids.map(id => [id, globalThis.adminTestListingDetails ?? null])); } export async function requireAdmin() {}",
   "@/lib/data/property-details": "export const ADMIN_PROPERTY_DETAIL_PAGE_SIZE = 20; export async function getAdminPropertyDetailSubmissions() { return {status:'available',submissions:[globalThis.adminTestSubmission],hasMore:false}; }",
@@ -21,7 +21,7 @@ const mocks = {
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (["AdminPageHeading", "AdminActionFeedback", "AdminRecordTable", "AdminStatus", "AdminPropertyEvidence"].some((component) => specifier === "@/components/admin/" + component)) {
+    if (["AdminPageHeading", "AdminActionFeedback", "AdminRecordTable", "AdminStatus", "AdminPropertyEvidence", "AdminProposalRooms"].some((component) => specifier === "@/components/admin/" + component)) {
       return { url: new URL("../src/" + specifier.slice(2) + ".tsx", import.meta.url).href, shortCircuit: true };
     }
     if (specifier === "@/lib/provider/listing-progress") {
@@ -50,7 +50,7 @@ const { default: AdminReviewContent } = await import("../src/components/admin/Ad
 
 async function renderReview(publicationStatus, verificationStatus, params = { queue: "property-details", record: "submission" }) {
   globalThis.adminTestSubmission = {
-    id: "submission", property_id: "property", status: "approved", photos_published_at: "2026-01-01",
+    id: "submission", property_id: "property", provider_id: "owner", status: "approved", photos_published_at: "2026-01-01",
     submitted_at: "2026-01-01", description: "", facility_notes: "",
     security_details: "", utility_details: "", connectivity_details: "",
     proposed_room_type_name: "", reported_physical_room_count: null,
@@ -72,6 +72,34 @@ test("approved property details do not imply a draft listing is public", async (
   assert.match(html, /Not public/);
   assert.match(html, /Publish approved listing/);
   assert.match(html, /href="\/admin\/inventory\?propertyId=property#rooms"/);
+});
+
+test("review offers landlord verification inside the property decision", async () => {
+  await renderReview("draft", "unverified");
+  globalThis.adminTestSubmission.properties.providers.verification_status = "pending";
+  const html = renderToStaticMarkup(await AdminReviewContent({ searchParams: Promise.resolve({ queue: "property-details", record: "submission" }) }));
+  assert.match(html, /confirm the landlord account/i);
+  assert.match(html, /Verify landlord/);
+  assert.match(html, /<button disabled="">Publish approved listing<\/button>/);
+});
+
+test("property review shows individual proposed rooms and controls before approval", async () => {
+  await renderReview("draft", "unverified");
+  globalThis.adminTestSubmission.status = "pending_review";
+  globalThis.adminTestSubmission.proposed_room_ranges = [{ prefix: "A", start: 1, end: 2, width: 2 }];
+  const html = renderToStaticMarkup(await AdminReviewContent({ searchParams: Promise.resolve({ queue: "property-details", record: "submission" }) }));
+  assert.match(html, /Rooms for this property/);
+  assert.match(html, /name="roomCode"[^>]*value="A01"/);
+  assert.match(html, /name="roomCode"[^>]*value="A02"/);
+  assert.match(html, /Add a room/);
+  assert.match(html, /Remove room A01/);
+});
+
+test("review opens property submissions by default", async () => {
+  await renderReview("draft", "unverified");
+  const html = renderToStaticMarkup(await AdminReviewContent({ searchParams: Promise.resolve({}) }));
+  assert.match(html, /Property submissions/);
+  assert.match(html, /review photos, pricing and the landlord/i);
 });
 
 test("only published and verified listings are shown as public", async () => {
@@ -124,7 +152,7 @@ test("listing queue shows current issues and opens only the selected record for 
   }
 });
 
-test("listing review identifies missing description and photos and blocks publication", async () => {
+test("listing review treats descriptions as optional but requires a photo", async () => {
   globalThis.adminTestPendingProperties = [{
     id: "listing", name: "Incomplete hostel", area: "Yaba", description: "Short",
     providers: { id: "provider", display_name: "Owner", provider_type: "landlord", verification_status: "verified" },
@@ -132,11 +160,11 @@ test("listing review identifies missing description and photos and blocks public
   }];
   try {
     const queue = await renderReview("draft", "unverified", { queue: "properties" });
-    assert.match(queue, /description.*20 characters/i);
+    assert.doesNotMatch(queue, /description.*20 characters/i);
     assert.match(queue, /no photos/i);
     const review = await renderReview("draft", "unverified", { queue: "properties", record: "listing" });
     assert.match(review, /<button disabled="">Approve and publish<\/button>/);
-    assert.match(review, /description.*20 characters/i);
+    assert.doesNotMatch(review, /description.*20 characters/i);
     assert.match(review, /at least one.*photo/i);
   } finally {
     globalThis.adminTestPendingProperties = [];

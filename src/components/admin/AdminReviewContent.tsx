@@ -10,6 +10,7 @@ import {
   rejectProperty,
   reviewPropertyDetails,
   verifyProvider,
+  verifyProviderForSubmission,
 } from "@/app/admin/reviews/actions";
 import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
 import {
@@ -27,6 +28,7 @@ import { getAmenities } from "@/lib/data/amenities";
 import { listingReviewRequirements, listingSubmissionBlocker } from "@/lib/provider/listing-progress";
 import { isSupabaseSecretKeyConfigured } from "@/lib/supabase/secret-rest";
 import AdminDataUnavailable from "@/components/admin/AdminDataUnavailable";
+import AdminProposalRooms from "@/components/admin/AdminProposalRooms";
 
 interface AdminReviewContentProps {
   searchParams: Promise<{
@@ -42,9 +44,9 @@ interface AdminReviewContentProps {
 }
 
 const reviewQueues = [
-  { id: "properties", label: "Listings" },
-  { id: "property-details", label: "Property updates" },
-  { id: "providers", label: "Provider verification" },
+  { id: "property-details", label: "Property submissions" },
+  { id: "properties", label: "Listing reviews" },
+  { id: "providers", label: "Landlords" },
 ] as const;
 
 const propertyDetailFilters: {
@@ -113,6 +115,16 @@ function adminDate(value: string | null) {
   }).format(new Date(value))} UTC`;
 }
 
+function LandlordReview({ submissionId, verificationStatus }: { submissionId: string; verificationStatus?: string }) {
+  if (verificationStatus === "verified") return <p className="admin-review-verified">Landlord verified</p>;
+  if (!verificationStatus) return <p role="status" className="admin-review-warning">Landlord information is unavailable. Refresh before continuing.</p>;
+  return <form action={verifyProviderForSubmission} className="admin-review-landlord">
+    <div><strong>Landlord verification</strong><p>Confirm the landlord account before publishing this property.</p></div>
+    <input type="hidden" name="submissionId" value={submissionId} />
+    <ActionSubmitButton pendingText="Verifying…" className="admin-row-action">Verify landlord</ActionSubmitButton>
+  </form>;
+}
+
 export default async function AdminReviewContent({
   searchParams,
 }: AdminReviewContentProps) {
@@ -124,7 +136,7 @@ export default async function AdminReviewContent({
 
   const params = await searchParams;
   const currentQueue = reviewQueues.find(({ id }) => id === params.queue)?.id ??
-    (params.feedbackSection === "property-details" || params.detailStatus || params.detailOffset ? "property-details" : "properties");
+    "property-details";
   const propertyId = typeof params.propertyId === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.propertyId) ? params.propertyId : undefined;
   const requestedDetailStatus = Array.isArray(params.detailStatus)
     ? params.detailStatus[0]
@@ -134,7 +146,7 @@ export default async function AdminReviewContent({
     : params.detailOffset;
   const selectedDetailStatus =
     propertyDetailFilters.find((filter) => filter.value === requestedDetailStatus)
-      ?.value ?? "all";
+      ?.value ?? (!params.queue && !params.record ? "pending_review" : "all");
   const parsedDetailOffset =
     requestedDetailOffset && /^\d{1,8}$/.test(requestedDetailOffset)
       ? Number(requestedDetailOffset)
@@ -168,15 +180,10 @@ export default async function AdminReviewContent({
   });
 
   return (
-    <div className="admin-page">
+    <div className="admin-page admin-property-review">
       <AdminPageHeading title="Property review">
-        Review submissions, property updates and provider eligibility.
+        Review the property, check the landlord, and make a decision in one place.
       </AdminPageHeading>
-      <ol className="admin-review-process" aria-label="How property review works">
-        <li><strong>1. Review submitted details</strong><span>Check features, photos, and room and rent proposals.</span></li>
-        <li><strong>2. Confirm the provider</strong><span>Check that the landlord or agent is verified.</span></li>
-        <li><strong>3. Publish the listing</strong><span>Approving the property details also publishes a ready listing for a verified landlord.</span></li>
-      </ol>
       <nav className="admin-review-queues" aria-label="Review queues">
         {reviewQueues.map(({ id, label }) => (
           <Link key={id} href={"/admin/reviews?queue=" + id} aria-current={id === currentQueue ? "page" : undefined}>
@@ -206,7 +213,7 @@ export default async function AdminReviewContent({
               detailStatus: details?.status,
               photoPublicationPending: Boolean(details?.photo_paths.length && !details.photos_published_at),
             });
-            const issues = [!providerVerified && "Provider verification", !property.room_types.length && "No room types", detailBlocker && "Property details not ready", missing.description && "Description under 20 characters", missing.photos && "No photos"].filter(Boolean);
+            const issues = [!providerVerified && "Provider verification", !property.room_types.length && "No room types", detailBlocker && "Property details not ready", missing.photos && "No photos"].filter(Boolean);
             return {
               id: property.id,
               title: property.name,
@@ -260,10 +267,9 @@ export default async function AdminReviewContent({
                     {detailBlocker ? (
                       <p role="status" className="mt-2 text-sm font-semibold text-amber-900">{detailBlocker}</p>
                     ) : null}
-                    {missing.description || missing.photos ? (
+                    {missing.photos ? (
                       <p role="status" className="mt-2 text-sm font-semibold text-amber-900">
                         Return this listing for correction: {[
-                          missing.description && "a description of at least 20 characters is required",
                           missing.photos && "at least one photo is required",
                         ].filter(Boolean).join("; ")}.
                       </p>
@@ -284,7 +290,7 @@ export default async function AdminReviewContent({
                       />
                       <ActionSubmitButton
                         pendingText="Publishing…"
-                        disabled={!providerVerified || Boolean(detailBlocker) || missing.description || missing.photos}
+                        disabled={!providerVerified || Boolean(detailBlocker) || missing.photos}
                         className="w-full rounded-xl bg-[var(--gold)] px-4 py-3 text-sm font-bold text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45"
                       >
                         Approve and publish
@@ -331,10 +337,10 @@ export default async function AdminReviewContent({
             id="property-details-title"
 
           >
-            Property detail changes
+            Property submissions
           </h2>
           <p className="admin-section-description">
-            Inspect proposed details, private photos, amenities, and prior feedback. Listing publication has its own review.
+            Open a submission to review photos, pricing and the landlord, then approve it for publication.
           </p>
         </div>
 
@@ -406,6 +412,7 @@ export default async function AdminReviewContent({
                           </p>
                           {property ? (
                             <div className="mt-3 text-xs leading-5 text-[var(--muted)]">
+                              <Link href={"/admin/clients?record=" + encodeURIComponent(submission.provider_id)} className="font-semibold text-[var(--emerald)] underline underline-offset-4">Open client account</Link>
                               <p>
                                 Listing status:{" "}
                                 <span className="capitalize">
@@ -470,7 +477,7 @@ export default async function AdminReviewContent({
                               <dd className="mt-1 text-xs leading-5 text-[var(--muted)]">
                                 {submission.reported_physical_room_count === undefined
                                   ? "The room-count database update is required to display this figure."
-                                  : "The agency verifies and registers each physical room separately."}
+                                  : "The agency confirms room numbers and capacity when publishing."}
                               </dd>
                             </dl>
                             <dl className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -581,6 +588,8 @@ export default async function AdminReviewContent({
                         </div>
 
                           {submission.status === "pending_review" ? (
+                            <div className="space-y-3">
+                            <LandlordReview submissionId={submission.id} verificationStatus={property?.providers?.verification_status} />
                             <form
                               id="detail-decision"
                               action={reviewPropertyDetails}
@@ -599,6 +608,7 @@ export default async function AdminReviewContent({
                               <input type="hidden" name="detailOffset" value={detailOffset} />
                               <input type="hidden" name="reviewPropertyId" value={submission.property_id} />
                               {propertyId ? <input type="hidden" name="propertyId" value={propertyId} /> : null}
+                              <AdminProposalRooms ranges={submission.proposed_room_ranges} savedCodes={submission.admin_room_codes} published={property?.publication_status === "published"} />
                               <label className="block">
                                 <span className="text-sm font-semibold text-[var(--forest)]">
                                   Feedback to landlord
@@ -614,11 +624,12 @@ export default async function AdminReviewContent({
                               <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
                                 <ActionSubmitButton
                                   name="decision"
-                                  value="approved"
+                                  value={property?.providers?.verification_status === "verified" ? "approved" : "verify_and_approve"}
+                                  disabled={!property?.providers?.verification_status}
                                   pendingText="Approving…"
                                   className="col-span-full min-h-11 rounded-lg bg-[var(--forest)] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[var(--admin-action)]"
                                 >
-                                  Approve and publish
+                                  {property?.providers?.verification_status === "verified" ? "Approve and publish" : "Verify landlord and publish"}
                                 </ActionSubmitButton>
                                 <ActionSubmitButton
                                   name="decision"
@@ -638,8 +649,11 @@ export default async function AdminReviewContent({
                                 </ActionSubmitButton>
                               </div>
                             </form>
+                            </div>
                           ) : submission.status === "approved" && property &&
-                          (!submission.photos_published_at || ["draft", "rejected", "pending_review"].includes(property.publication_status)) ? (
+                          (!submission.photos_published_at || ["draft", "rejected", "pending_review"].includes(property.publication_status) || Boolean(submission.proposed_room_ranges?.length)) ? (
+                            <div className="space-y-3">
+                            <LandlordReview submissionId={submission.id} verificationStatus={property.providers?.verification_status} />
                             <form
                               id="detail-decision"
                               action={reviewPropertyDetails}
@@ -658,15 +672,18 @@ export default async function AdminReviewContent({
                               <input type="hidden" name="detailOffset" value={detailOffset} />
                               <input type="hidden" name="reviewPropertyId" value={submission.property_id} />
                               {propertyId ? <input type="hidden" name="propertyId" value={propertyId} /> : null}
+                              <AdminProposalRooms ranges={submission.proposed_room_ranges} savedCodes={submission.admin_room_codes} published={property.publication_status === "published"} />
                               <ActionSubmitButton
                                 name="decision"
                                 value="retry_photos"
+                                disabled={property.providers?.verification_status !== "verified"}
                                 pendingText="Publishing listing…"
                                 className="mt-4 min-h-11 w-full rounded-lg bg-[var(--forest)] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[var(--admin-action)]"
                               >
                                 {submission.photos_published_at ? "Publish approved listing" : "Retry photos and publish"}
                               </ActionSubmitButton>
                             </form>
+                            </div>
                           ) : (
                             <section className="admin-review-evidence-section">
                               <h3>Details decision</h3>

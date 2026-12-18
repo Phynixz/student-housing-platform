@@ -19,6 +19,7 @@ export interface AdminInventoryData {
     starts_on: string;
     ends_on: string;
     status: "draft" | "open" | "closed" | "archived";
+    automatic?: boolean;
     created_at: string;
   }>;
   properties: Array<{
@@ -64,9 +65,7 @@ export async function getAdminInventory(): Promise<AdminInventoryData> {
       supabaseSecretRest<AdminInventoryData["universities"]>(
         "universities?select=id,name,city,state&order=name.asc",
       ),
-      supabaseSecretRest<AdminInventoryData["sessions"]>(
-        "academic_sessions?select=id,university_id,name,starts_on,ends_on,status,created_at&order=starts_on.desc,name.asc",
-      ),
+      getSessionsWithOptionalAutomation(),
       supabaseSecretRest<AdminInventoryData["properties"]>(
         "properties?select=id,name,university_id,publication_status,verification_status&order=name.asc",
       ),
@@ -104,4 +103,14 @@ export async function getAdminInventory(): Promise<AdminInventoryData> {
       feature_keys: featureKeysByRoom.get(room.id) ?? [],
     })),
   };
+}
+
+async function getSessionsWithOptionalAutomation() {
+  const fields = "id,university_id,name,starts_on,ends_on,status,created_at";
+  try {
+    return await supabaseSecretRest<AdminInventoryData["sessions"]>(`academic_sessions?select=${fields},automatic&order=starts_on.desc,name.asc`);
+  } catch (error) {
+    if (!(error instanceof Error) || !/"code"\s*:\s*"42703"/.test(error.message) || !error.message.includes("automatic")) throw error;
+    return supabaseSecretRest<AdminInventoryData["sessions"]>(`academic_sessions?select=${fields}&order=starts_on.desc,name.asc`);
+  }
 }

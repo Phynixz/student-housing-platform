@@ -273,8 +273,8 @@ async function PropertyDetailContent({
         <section id="listing-feedback" className="scroll-mt-6 rounded-lg border border-[var(--portal-line)] bg-[var(--portal-amber-soft)] p-4 text-sm">
           <h2 className="font-semibold text-[var(--portal-navy)]">Listing feedback</h2>
           <p className="mt-1 whitespace-pre-line text-[var(--portal-ink)]">{propertyReviewFeedback?.notes?.trim() || "The listing was returned. Contact De Crown Agency for the review notes."}</p>
-          {listingBlocker ? <Link className="mt-2 inline-flex font-semibold underline" href={propertyHref + (listingBlocker === "description" ? "/edit" : latestDetails ? "/details#property-photos" : "/images")}>
-            {listingBlocker === "description" ? "Add the required description" : "Review the photo requirement"}
+          {listingBlocker ? <Link className="mt-2 inline-flex font-semibold underline" href={propertyHref + (latestDetails ? "/details#property-photos" : "/images")}>
+            Review the photo requirement
           </Link> : null}
         </section>
       ) : null}

@@ -10,16 +10,14 @@ export const detailsReviewMeta = {
   rejected: { label: "Details rejected", tone: "danger" },
 } satisfies Record<PropertyDetailsStatus, PortalStatusMeta>;
 
-export function listingReviewRequirements(description: string, photoCount: number) {
+export function listingReviewRequirements(_description: string, photoCount: number) {
   return {
-    description: description.trim().length < 20,
     photos: photoCount === 0,
   };
 }
 
 export function listingReviewBlocker(description: string, photoCount: number) {
   const missing = listingReviewRequirements(description, photoCount);
-  if (missing.description) return "description";
   if (missing.photos) return "photos";
   return null;
 }
@@ -75,7 +73,6 @@ export function listingNextAction({ propertyId, publication, detailStatus, descr
   if (publication === "draft") {
     if (detailStatus === "draft") return { label: "Continue registration", href: base + "/details", priority: 1 };
     const blocker = listingReviewBlocker(description, photoCount);
-    if (blocker === "description") return { label: "Add a listing description", href: base + "/edit", priority: 1 };
     if (blocker === "photos") {
       if (photoPublicationPending || detailStatus === "pending_review" || detailStatus === undefined) return null;
       return { label: "Add property photos", href: base + (detailStatus === null ? "/images" : "/details#property-photos"), priority: 1 };

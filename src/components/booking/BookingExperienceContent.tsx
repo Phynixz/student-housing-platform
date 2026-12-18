@@ -131,7 +131,8 @@ const stepNames: Record<BookingStep, string> = {
 function ProgressIndicator({ current }: { current: BookingStep }) {
   const active = current === "review" ? 2 : current === "student" ? 1 : 0;
   return (
-    <div role="group" aria-label="Booking progress" className="rounded-xl border border-[var(--dc-line)] bg-white p-2 shadow-[var(--dc-shadow)]">
+    <div role="group" aria-label="Booking progress" className="rounded-2xl border border-[var(--dc-line)] bg-white p-3 shadow-[var(--dc-shadow)]">
+      <p className="px-2 pb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--dc-muted)]">Your booking journey</p>
       <ol className="grid grid-cols-3 gap-1 lg:grid-cols-1 lg:gap-1.5">
         {visualStages.map((stage, index) => (
           <li
@@ -173,7 +174,7 @@ function BookingFrame({
               <span aria-hidden="true">/</span>
               <span>Book a room</span>
             </div>
-            <h1 className="dc-display mt-1 max-w-3xl text-4xl text-[var(--dc-navy)] sm:text-6xl">{title}</h1>
+            <h1 className="dc-display mt-1 max-w-3xl text-3xl leading-tight text-[var(--dc-navy)] sm:text-5xl">{title}</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--dc-muted)] sm:text-base">{description}</p>
           </div>
           <ProgressIndicator current={step} />
@@ -201,7 +202,7 @@ function Notice({
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={`border-l-4 px-4 py-3 text-sm leading-6 ${toneClass}`}
+      className={`rounded-r-xl border-l-4 px-4 py-3 text-sm leading-6 ${toneClass}`}
     >
       {children}
     </div>
@@ -500,7 +501,7 @@ function AccommodationStep({
                     imagePriority={index === 0}
                     primaryAction={
                       <Link
-                        href={stepHref("property", {
+                        href={stepHref("roomType", {
                           universityId: university.id,
                           propertyId: property.id,
                           roomTypeId: isSelected ? selectedRoom?.id : undefined,
@@ -508,10 +509,10 @@ function AccommodationStep({
                         className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--forest)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
                       >
                         {isSelected
-                          ? "Continue with this home"
+                          ? "Continue to rooms"
                           : hasAvailableRoomType
-                            ? "Choose this home"
-                            : "View this home"}
+                            ? "Choose a room"
+                            : "View rooms"}
                       </Link>
                     }
                   />
@@ -539,7 +540,7 @@ function SelectedPropertySummary({
   const coverImage = property.images[0];
 
   return (
-    <div className="grid min-w-0 overflow-hidden border border-[var(--border)] bg-white sm:grid-cols-[minmax(12rem,0.8fr)_1.2fr]">
+    <div className="grid min-w-0 overflow-hidden rounded-2xl border border-[var(--border)] bg-white sm:grid-cols-[minmax(12rem,0.8fr)_1.2fr]">
       <div className="relative min-h-48 bg-[var(--cream)] sm:min-h-56">
         {coverImage ? (
           <Image

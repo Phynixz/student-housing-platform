@@ -218,6 +218,31 @@ body:has(.admin-drawer[open]) { overflow: hidden; }
 .admin-review-definition dt { color: var(--muted); font-size: .75rem; font-weight: 650; }
 .admin-review-definition dd { white-space: pre-line; font-size: .86rem; line-height: 1.5; }
 .admin-review-empty { margin-top: .5rem; color: var(--muted); font-size: .85rem; }
+
+/* The review desk keeps the queue and the decision close together. */
+.admin-property-review { --review-blue: #173f75; --review-tint: #edf4fc; --review-border: #cfdded; }
+.admin-property-review .admin-page-heading { padding: clamp(1.2rem, 2.5vw, 2rem); border: 1px solid #c8d9ec; border-radius: 1.6rem; background: linear-gradient(115deg, #eff6ff 0%, #f9fbff 72%); }
+.admin-property-review .admin-page-heading h1 { font-size: clamp(2rem, 3vw, 3.1rem); }
+.admin-property-review .admin-review-queues { gap: .45rem; margin: 1rem 0 1.4rem; padding: .35rem; width: fit-content; max-width: 100%; border: 1px solid var(--review-border); border-radius: 1.15rem; background: #e9f1fa; }
+.admin-property-review .admin-review-queues a { min-height: 2.7rem; padding: .55rem .95rem; border: 0; border-radius: .85rem; color: #365a81; }
+.admin-property-review .admin-review-queues a[aria-current="page"] { background: white; color: #173f75; box-shadow: 0 2px 10px #163a6214; }
+.admin-property-review .admin-review-queues span { border-radius: 999px; background: #e5effb; color: #173f75; padding: .12rem .48rem; }
+.admin-property-review .admin-records, .admin-property-review .admin-review-workspace { border-radius: 1.35rem; overflow: hidden; box-shadow: 0 12px 36px #153b6810; }
+.admin-property-review .admin-record-filters { padding: 1rem; background: #f7faff; }
+.admin-property-review .admin-record-filters label:first-child { max-width: 24rem; }
+.admin-property-review .admin-record-filters :is(input, select) { border-radius: .85rem; padding-inline: .85rem; }
+.admin-property-review .admin-record-table :is(th, td) { padding: 1rem; }
+.admin-property-review .admin-record-table thead { background: #f3f7fc; }
+.admin-property-review .admin-record-table tbody tr:hover { background: #f7faff; }
+.admin-property-review .admin-review-workspace-header { padding: 1rem 1.25rem; background: #f1f6fc; }
+.admin-property-review .admin-review-workspace-body { padding: clamp(1rem, 2.5vw, 1.75rem); }
+.admin-property-review .admin-review-evidence-section, .admin-property-review .admin-card { border-radius: 1.15rem; }
+.admin-property-review .admin-row-action { border-radius: .85rem; min-height: 2.7rem; }
+.admin-review-landlord, .admin-review-verified, .admin-review-warning { border: 1px solid #c9daee; border-radius: 1.15rem; padding: 1rem; background: #edf5ff; color: #173f75; font-size: .85rem; }
+.admin-review-landlord { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.admin-review-landlord p { margin-top: .2rem; color: #4e6885; line-height: 1.5; }
+.admin-review-verified { border-color: #bbdfd0; background: #edf8f2; color: #145d3d; font-weight: 700; }
+.admin-review-warning { border-color: #ebd4a7; background: #fff8e9; color: #79500c; }
 @media (min-width: 700px) { .admin-review-process { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 @media (max-width: 380px) {

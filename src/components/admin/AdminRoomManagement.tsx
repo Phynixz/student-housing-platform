@@ -1,6 +1,6 @@
 "use client";
 
-import { setPhysicalRoomStatus, updatePhysicalRoomOccupancy } from "@/app/admin/inventory/actions";
+import { renamePhysicalRoom, setPhysicalRoomStatus, updatePhysicalRoomOccupancy } from "@/app/admin/inventory/actions";
 import AdminRoomCapacityFields from "@/components/admin/AdminRoomCapacityFields";
 import AdminStatus from "@/components/admin/AdminStatus";
 import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
@@ -30,9 +30,21 @@ export default function AdminRoomManagement({
         <AdminStatus tone={verified ? "positive" : "pending"}>{verified ? "Capacity verified" : "Needs verification"}</AdminStatus>
       </div>
 
+      <form action={renamePhysicalRoom} className="admin-card rounded-2xl p-4 sm:p-5">
+        <input type="hidden" name="roomId" value={room.id} />
+        <input type="hidden" name="propertyId" value={room.property_id} />
+        <input type="hidden" name="expectedCode" value={room.room_code} />
+        <label className="block text-sm font-semibold">Room name
+          <input name="roomCode" required maxLength={80} defaultValue={room.room_code} className={fieldClassName} />
+        </label>
+        <p className="mt-2 text-xs text-[var(--muted)]">Rooms with booking history keep their existing name.</p>
+        <ActionSubmitButton pendingText="Saving name…" className="admin-row-action mt-3">Save room name</ActionSubmitButton>
+      </form>
+
       <div className="grid items-start gap-4 min-[820px]:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <form action={updatePhysicalRoomOccupancy} className="admin-card space-y-4 p-4 sm:p-5">
           <input type="hidden" name="roomId" value={room.id} />
+          <input type="hidden" name="propertyId" value={room.property_id} />
           <div>
             <h3 className="text-base">{verified ? "Edit verified capacity" : "Verify room capacity"}</h3>
             <p className="mt-1 text-sm leading-5 text-[var(--muted)]">
@@ -60,6 +72,7 @@ export default function AdminRoomManagement({
 
         <form action={setPhysicalRoomStatus} className="admin-card space-y-4 p-4 sm:p-5">
           <input type="hidden" name="roomId" value={room.id} />
+          <input type="hidden" name="propertyId" value={room.property_id} />
           <div>
             <h3 className="text-base">Room status</h3>
             <p className="mt-1 text-sm leading-5 text-[var(--muted)]">Use Maintenance or Inactive to take the room out of service. Existing bookings can block the change.</p>
@@ -73,6 +86,7 @@ export default function AdminRoomManagement({
             </select>
           </label>
           <ActionSubmitButton pendingText="Saving status…" className="admin-row-action">Save room status</ActionSubmitButton>
+          <p className="text-xs leading-5 text-[var(--muted)]">Choose Inactive to remove a room from new bookings. Its history is kept, and it can be reactivated later.</p>
         </form>
       </div>
     </div>

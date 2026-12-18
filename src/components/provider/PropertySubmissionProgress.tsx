@@ -60,9 +60,8 @@ export default function PropertySubmissionProgress({
       ? "Property details are approved. The listing is not published yet. De Crown Agency is reviewing it."
       : "De Crown Agency is reviewing the listing for publication.";
   }
-  if (publicationStatus === "draft" && detailStatus === "approved" && !photoPublicationPending && (missing.description || missing.photos)) {
-    const requirements = [missing.description && "a description of at least 20 characters", missing.photos && "a listing photo"].filter(Boolean);
-    message = "Property details are approved. Before the agency can publish, add " + requirements.join(" and ") + ".";
+  if (publicationStatus === "draft" && detailStatus === "approved" && !photoPublicationPending && missing.photos) {
+    message = "Property details are approved. Add a listing photo so the agency can publish your property.";
   }
   if (photoPublicationPending) message = "The property details are approved. De Crown Agency is finishing the photo update.";
   if (publicationStatus === "published") {

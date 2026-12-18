@@ -7,12 +7,15 @@ import AdminPageHeading from "@/components/admin/AdminPageHeading";
 import AdminRecordTable from "@/components/admin/AdminRecordTable";
 import AdminStatus from "@/components/admin/AdminStatus";
 import AdminWorkspaceNav from "@/components/admin/AdminWorkspaceNav";
+import AdminActionFeedback from "@/components/admin/AdminActionFeedback";
+import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
+import { updatePropertyDescription } from "@/app/admin/properties/actions";
 import { getAdminPropertyEvidence, requireAdmin } from "@/lib/data/admin";
 import { getAdminPropertyRegister, propertyStateLabels } from "@/lib/data/admin-property-register";
 import { isSupabaseSecretKeyConfigured } from "@/lib/supabase/secret-rest";
 
 interface AdminRegisterPageProps {
-  searchParams: Promise<{ property?: string }>;
+  searchParams: Promise<{ property?: string; message?: string; error?: string }>;
 }
 
 async function PropertyRegister({ searchParams }: AdminRegisterPageProps) {
@@ -22,7 +25,7 @@ async function PropertyRegister({ searchParams }: AdminRegisterPageProps) {
     return <AdminDataUnavailable section="Property register" />;
   }
 
-  const { property: selectedId } = await searchParams;
+  const { property: selectedId, message, error } = await searchParams;
   if (typeof selectedId === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(selectedId)) {
     const property = await getAdminPropertyEvidence(selectedId);
     const isPublic = property?.publication_status === "published" && property.verification_status === "verified" && property.room_types.length > 0;
@@ -32,11 +35,20 @@ async function PropertyRegister({ searchParams }: AdminRegisterPageProps) {
         <AdminPageHeading title={property?.name ?? "Property unavailable"}>
           {property ? "Inspect the recorded property information and listing status." : "Return to the property register to find this record."}
         </AdminPageHeading>
+        <AdminActionFeedback message={message} error={error} />
         {property ? (
           <div className="admin-listing-evidence mt-5">
             <AdminPropertyEvidence property={property} />
             <section className="admin-review-evidence-section self-start">
               <h3>Listing controls</h3>
+              <form action={updatePropertyDescription} className="mt-4 space-y-3 border-b border-[var(--border)] pb-5">
+                <input type="hidden" name="propertyId" value={property.id} />
+                <input type="hidden" name="expectedDescription" value={property.description} />
+                <label className="block text-sm font-semibold" htmlFor="agency-description">Listing description</label>
+                <textarea id="agency-description" name="description" maxLength={4000} rows={6} defaultValue={property.description} className="w-full rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-sm" />
+                <p className="text-sm text-[var(--muted)]">Optional. Active landlord drafts or reviews must be resolved before an agency edit can be saved.</p>
+                <ActionSubmitButton pendingText="Saving description…" className="admin-row-action">Save description</ActionSubmitButton>
+              </form>
               <div className="mt-2 flex flex-wrap gap-2">
                 <AdminStatus>{property.publication_status.replaceAll("_", " ")}</AdminStatus>
                 <AdminStatus>{property.verification_status}</AdminStatus>

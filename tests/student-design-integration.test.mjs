@@ -167,6 +167,9 @@ test("room selection carries the exact physical room without putting a session i
   );
   const bookingLink = html.match(/href="(\/book\?step=student[^"]+)"/)?.[1];
   assert.ok(bookingLink, "The room card offers a booking link");
+  assert.match(html, /<article[^>]*class="[^"]*\brelative\b/, "The room card establishes the clickable area");
+  assert.match(html, /<a[^>]*class="[^"]*after:absolute[^\"]*after:inset-0/, "The booking link covers the card");
+  assert.match(html, /<details[^>]*class="[^"]*relative[^\"]*z-\[2\]/, "Fee details stay usable above the card link");
   const booking = new URL(bookingLink.replaceAll("&amp;", "&"), "http://localhost");
   assert.equal(booking.searchParams.get("step"), "student");
   assert.equal(booking.searchParams.get("sessionId"), null);

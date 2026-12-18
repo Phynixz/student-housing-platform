@@ -61,7 +61,7 @@ registerHooks({
   },
 });
 
-const { approveProperty, rejectProperty, reviewPropertyDetails, verifyProvider } = await import("../src/app/admin/reviews/actions.ts");
+const { approveProperty, rejectProperty, reviewPropertyDetails, verifyProvider, verifyProviderForSubmission } = await import("../src/app/admin/reviews/actions.ts");
 const { submitPropertyForReview } = await import("../src/app/provider/properties/actions.ts");
 const { getPropertyNextAction, listingSubmissionBlocker } = await import("../src/lib/provider/listing-progress.ts");
 const { default: PropertySubmissionProgress } = await import("../src/components/provider/PropertySubmissionProgress.tsx");
@@ -95,14 +95,14 @@ test("property progress does not offer listing submission before details are app
 
 test("approved details show missing requirements and the next actionable link", () => {
   const html = renderProgress({ description: "", photoCount: 0 });
-  assert.match(html, /description.*20 characters/i);
+  assert.doesNotMatch(html, /description.*20 characters/i);
   assert.match(html, /listing photo/i);
-  assert.match(html, /href="\/provider\/properties\/property\/edit"/);
+  assert.match(html, /href="\/provider\/properties\/property\/details#property-photos"/);
   assert.equal(getPropertyNextAction({
     id: "property", description: "A sufficiently detailed property description.",
     property_images: [], publication_status: "draft",
   }, "approved").href, "/provider/properties/property/details#property-photos");
-  assert.match(renderProgress({ description: "" }), /description.*20 characters/i);
+  assert.doesNotMatch(renderProgress({ description: "" }), /description.*20 characters/i);
   assert.match(renderProgress({ photoCount: 0 }), /href="\/provider\/properties\/property\/details#property-photos"/);
 });
 
@@ -132,7 +132,7 @@ test("approved details on a published listing do not ask for another submission"
 
 test("landlord shortcuts follow listing requirements and keep details review independent", () => {
   const draft = { id: "property", description: "A hostel near the university campus.", property_images: [], publication_status: "draft" };
-  assert.equal(getPropertyNextAction({ ...draft, description: "Short" }, null).href, "/provider/properties/property/edit");
+  assert.equal(getPropertyNextAction({ ...draft, description: "Short" }, null).href, "/provider/properties/property/images");
   assert.equal(getPropertyNextAction(draft, "pending_review"), null);
   assert.equal(getPropertyNextAction(draft, "draft").label, "Continue registration");
   assert.equal(getPropertyNextAction(draft, null).href, "/provider/properties/property/images");
@@ -182,7 +182,7 @@ function setup({
     if (path.startsWith("providers?")) return [{ id: "owner", verification_status: providerStatus }];
     if (path === "rpc/record_listing_review") return JSON.parse(options.body).p_target_id;
     if (path === "rpc/review_property_details") return "property";
-    if (path === "rpc/publish_approved_property_details") return "property";
+    if (path === "rpc/publish_property_with_rooms") return "property";
     if (path.startsWith("property_detail_submissions?")) return [{ property_id: "property", photo_paths: ["property/submission/photo.jpg"], photos_published_at: null }];
     if (path === "rpc/finish_property_detail_photo_publication") return "property";
     throw new Error(`Unexpected secret request: ${path}`);
@@ -199,16 +199,15 @@ async function redirected(action) {
   await assert.rejects(action, /REDIRECT:/);
 }
 
-test("landlord submission checks ownership, description and photos before moving to review", async () => {
+test("landlord submission permits an optional description and requires a photo", async () => {
   let state = setup({ draft: { id: "property", description: "Short", property_images: [{ id: "photo" }] } });
-  let result = await submitPropertyForReview({}, form({ propertyId: "property" }));
-  assert.match(result.error, /description/i);
-  assert.equal(state.calls.length, 1);
+  await redirected(submitPropertyForReview({}, form({ propertyId: "property" })));
+  assert.equal(state.calls.length, 2);
   assert.match(state.calls[0].path, /provider_id=eq\.owner/);
   assert.match(state.calls[0].path, /publication_status=in\.\(draft,rejected\)/);
 
   state = setup({ draft: { id: "property", description: "A sufficiently detailed property description.", property_images: [] } });
-  result = await submitPropertyForReview({}, form({ propertyId: "property" }));
+  const result = await submitPropertyForReview({}, form({ propertyId: "property" }));
   assert.match(result.error, /photograph/i);
   assert.equal(state.calls.length, 1);
 
@@ -316,10 +315,8 @@ test("listing approval fails closed when property details or photos are not read
   }
 });
 
-test("listing approval rejects missing listing requirements even for legacy pending submissions", async () => {
+test("listing approval still requires a photo for legacy pending submissions", async () => {
   for (const [listing, expected] of [
-    [{ description: "x".repeat(19) }, /description.*20 characters/i],
-    [{ description: " ".repeat(20) }, /description.*20 characters/i],
     [{ property_images: [] }, /photo/i],
   ]) {
     const state = setup({ listing });
@@ -331,8 +328,8 @@ test("listing approval rejects missing listing requirements even for legacy pend
   }
 });
 
-test("listing approval accepts a trimmed description of exactly 20 characters", async () => {
-  const state = setup({ listing: { description: `  ${"x".repeat(20)}  ` } });
+test("listing approval accepts an empty description", async () => {
+  const state = setup({ listing: { description: "" } });
   await redirected(approveProperty(form({ propertyId: "property" })));
   assert.equal(state.calls[2].path, "rpc/record_listing_review");
 });
@@ -368,6 +365,58 @@ test("provider verification uses the atomic review operation", async () => {
     p_action: "provider_verified", p_target_id: "owner", p_notes: "Reviewed",
   });
   assert.equal(state.calls.length, 1);
+});
+
+test("verification in a property review uses the submission's landlord and returns to the review", async () => {
+  const state = setup();
+  const submissionId = "10000000-0000-4000-8000-000000000001";
+  const providerId = "20000000-0000-4000-8000-000000000001";
+  const secret = state.secret;
+  state.secret = async (path, options) => path.startsWith("property_detail_submissions?")
+    ? [{ provider_id: providerId, status: "pending_review" }]
+    : secret(path, options);
+  await assert.rejects(verifyProviderForSubmission(form({ submissionId, providerId: "untrusted" })), (error) => {
+    const url = new URL(error.message.replace("REDIRECT:", ""), "https://example.test");
+    assert.equal(url.searchParams.get("record"), submissionId);
+    assert.equal(url.searchParams.get("detailStatus"), "pending_review");
+    return true;
+  });
+  assert.equal(JSON.parse(state.calls[0].body).p_target_id, providerId);
+  state.admin = false;
+  await assert.rejects(verifyProviderForSubmission(form({ submissionId })), /ADMIN_REQUIRED/);
+});
+
+test("one explicit decision verifies the submission landlord and then approves and publishes", async () => {
+  const state = setup();
+  const secret = state.secret;
+  state.secret = async (path, options) => path.includes("select=provider_id,status")
+    ? [{ provider_id: "owner", status: "pending_review" }]
+    : secret(path, options);
+  await assert.rejects(reviewPropertyDetails(form({ submissionId: "submission", decision: "verify_and_approve" })), /REDIRECT:.*message=/);
+  assert.equal(state.calls[0].path, "rpc/record_listing_review");
+  assert.equal(JSON.parse(state.calls[0].body).p_target_id, "owner");
+  assert.equal(state.calls[1].path, "rpc/review_property_details");
+  assert.equal(JSON.parse(state.calls[1].body).p_decision, "approved");
+  assert.equal(state.calls.at(-1).path, "rpc/publish_property_with_rooms");
+});
+
+test("combined approval reports when verification succeeds but property review fails", async () => {
+  const state = setup();
+  const secret = state.secret;
+  state.secret = async (path, options) => {
+    if (path.includes("select=provider_id,status")) return [{ provider_id: "owner", status: "pending_review" }];
+    if (path === "rpc/review_property_details") throw new Error("review unavailable");
+    return secret(path, options);
+  };
+  const originalError = console.error; console.error = () => {};
+  try {
+    await assert.rejects(reviewPropertyDetails(form({ submissionId: "submission", decision: "verify_and_approve" })), (error) => {
+      const url = new URL(error.message.replace("REDIRECT:", ""), "https://example.test");
+      assert.match(url.searchParams.get("error"), /landlord was verified.*could not be approved/i);
+      return true;
+    });
+    assert.ok(state.calls.every((call) => call.path !== "rpc/publish_property_with_rooms"));
+  } finally { console.error = originalError; }
 });
 
 test("an uncertain review response directs the admin to check the outcome before retrying", async () => {
@@ -414,8 +463,8 @@ test("details rejection never publishes; approval publishes only after photo pro
   assert.match(state.calls[1].path, /status=eq\.approved/);
   assert.equal(state.copies.length, 1);
   assert.equal(state.calls[2].path, "rpc/finish_property_detail_photo_publication");
-  assert.equal(state.calls[3].path, "rpc/publish_approved_property_details");
-  assert.deepEqual(JSON.parse(state.calls[3].body), { p_submission_id: "submission", p_notes: "" });
+  assert.equal(state.calls[3].path, "rpc/publish_property_with_rooms");
+  assert.deepEqual(JSON.parse(state.calls[3].body), { p_submission_id: "submission", p_notes: "", p_capacity: null });
   assert.ok(state.calls.every((call) => !call.path.startsWith("properties?")));
 });
 
@@ -423,7 +472,7 @@ test("publication failure remains visible and permits retrying an approved submi
   const state = setup();
   const secret = state.secret;
   state.secret = async (path, options) => {
-    if (path === "rpc/publish_approved_property_details") throw new Error("not ready");
+    if (path === "rpc/publish_property_with_rooms") throw new Error("not ready");
     return secret(path, options);
   };
   const originalError = console.error;
@@ -442,12 +491,45 @@ test("publication failure remains visible and permits retrying an approved submi
   } finally { console.error = originalError; }
 });
 
-test("explains missing listing description or photos when publication is blocked", async () => {
+test("publication sends the reviewer-confirmed room capacity and rejects invalid values", async () => {
+  let state = setup();
+  await redirected(reviewPropertyDetails(form({ submissionId: "submission", decision: "approved", roomCapacity: "2" })));
+  const publication = state.calls.find((call) => call.path === "rpc/publish_property_with_rooms");
+  assert.equal(JSON.parse(publication.body).p_capacity, 2);
+  state = setup();
+  await assert.rejects(reviewPropertyDetails(form({ submissionId: "submission", decision: "approved", roomCapacity: "21" })), /room\+capacity/);
+  assert.equal(state.calls.length, 0);
+});
+
+test("approval saves the administrator's room names before publishing", async () => {
+  const state = setup();
+  const original = state.secret;
+  state.secret = async (path, options) => {
+    if (path === "rpc/set_admin_room_proposal") { state.calls.push({ path, ...options }); return "submission"; }
+    return original(path, options);
+  };
+  const data = form({ submissionId: "submission", decision: "approved", roomProposalEditor: "1", expectedRoomCodes: "null", roomCapacity: "1" });
+  data.append("roomCode", "A01"); data.append("roomCode", "A02");
+  await redirected(reviewPropertyDetails(data));
+  const call = state.calls.find((item) => item.path === "rpc/set_admin_room_proposal");
+  assert.deepEqual(JSON.parse(call.body).p_codes, ["A01", "A02"]);
+  assert.ok(state.calls.indexOf(call) < state.calls.findIndex((item) => item.path === "rpc/review_property_details"));
+});
+
+test("approval rejects duplicate room names before changing the submission", async () => {
+  const state = setup();
+  const data = form({ submissionId: "submission", decision: "approved", roomProposalEditor: "1", expectedRoomCodes: "null", roomCapacity: "1" });
+  data.append("roomCode", "A01"); data.append("roomCode", "a01");
+  await assert.rejects(reviewPropertyDetails(data), /unique\+name/);
+  assert.equal(state.calls.length, 0);
+});
+
+test("explains a missing photo when publication is blocked", async () => {
   const state = setup();
   const secret = state.secret;
   state.secret = async (path, options) => {
-    if (path === "rpc/publish_approved_property_details") {
-      throw new Error('Supabase server request failed with status 400: {"code":"P0001","message":"The listing needs a description of at least 20 characters and a photo."}');
+    if (path === "rpc/publish_property_with_rooms") {
+      throw new Error('Supabase server request failed with status 400: {"code":"P0001","message":"The listing needs a photo."}');
     }
     return secret(path, options);
   };
@@ -458,19 +540,60 @@ test("explains missing listing description or photos when publication is blocked
       submissionId: "submission", decision: "retry_photos",
     })), (error) => {
       const url = new URL(error.message.replace("REDIRECT:", ""), "https://example.test");
-      assert.match(url.searchParams.get("error"), /description of at least 20 characters and a photo/i);
+      assert.match(url.searchParams.get("error"), /needs a photo/i);
       assert.match(url.searchParams.get("error"), /landlord/i);
       return true;
     });
   } finally { console.error = originalError; }
 });
 
+test("identifies the old description rule instead of returning a generic publication error", async () => {
+  for (const reason of ["The listing needs a description of at least 20 characters and a photo.", "A description of at least 20 characters is required."]) {
+    const state = setup();
+    const secret = state.secret;
+    state.secret = async (path, options) => {
+      if (path === "rpc/publish_property_with_rooms") throw new Error(`Database failed: ${JSON.stringify({ code: "P0001", message: reason })}`);
+      return secret(path, options);
+    };
+    const old = console.error; console.error = () => {};
+    try {
+      await assert.rejects(reviewPropertyDetails(form({ submissionId: "submission", decision: "retry_photos" })), (error) => {
+        const url = new URL(error.message.replace("REDIRECT:", ""), "https://example.test");
+        assert.match(url.searchParams.get("error"), /outdated description requirement/i);
+        return true;
+      });
+    } finally { console.error = old; }
+  }
+});
+
+test("approved listings explain when landlord verification or room setup is needed", async () => {
+  for (const [reason, expected] of [
+    ["The landlord must be verified before publication.", /verify the landlord/i],
+    ["The property needs an approved room type before publication.", /room type in inventory/i],
+  ]) {
+    const state = setup();
+    const secret = state.secret;
+    state.secret = async (path, options) => {
+      if (path === "rpc/publish_property_with_rooms") throw new Error(reason);
+      return secret(path, options);
+    };
+    const originalError = console.error; console.error = () => {};
+    try {
+      await assert.rejects(reviewPropertyDetails(form({ submissionId: "submission", decision: "retry_photos" })), (error) => {
+        const url = new URL(error.message.replace("REDIRECT:", ""), "https://example.test");
+        assert.match(url.searchParams.get("error"), expected);
+        return true;
+      });
+    } finally { console.error = originalError; }
+  }
+});
+
 test("missing publication migration is reported explicitly", async () => {
   const state = setup();
   const secret = state.secret;
   state.secret = async (path, options) => {
-    if (path === "rpc/publish_approved_property_details") {
-      throw new Error('{"code":"PGRST202","message":"publish_approved_property_details not found"}');
+    if (path === "rpc/publish_property_with_rooms") {
+      throw new Error('{"code":"PGRST202","message":"publish_property_with_rooms not found"}');
     }
     return secret(path, options);
   };
@@ -497,7 +620,7 @@ test("retry publishes an already approved submission without reviewing it twice"
     return true;
   });
   assert.ok(state.calls.every((call) => call.path !== "rpc/review_property_details"));
-  assert.equal(state.calls.at(-1).path, "rpc/publish_approved_property_details");
+  assert.equal(state.calls.at(-1).path, "rpc/publish_property_with_rooms");
 });
 
 test("requesting detail corrections requires feedback and does not publish", async () => {
