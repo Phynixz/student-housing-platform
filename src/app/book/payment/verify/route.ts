@@ -22,8 +22,8 @@ export async function GET(request: Request) {
     if (result.status === "failed") destination.searchParams.set("checkout", "failed");
     else if (result.status !== "allocated") destination.searchParams.set("checkout", "pending");
     return NextResponse.redirect(destination);
-  } catch (error) {
-    console.error("Exact-room payment verification failed.", { reference, error });
+  } catch {
+    console.error("Exact-room payment verification failed.", { reference });
     const destination = new URL("/account/bookings", url);
     destination.searchParams.set("error", "Payment verification could not be completed. Check your booking status or contact support.");
     return NextResponse.redirect(destination);

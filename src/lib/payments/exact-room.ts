@@ -73,8 +73,8 @@ export async function beginExactRoomCheckout(bookingId: string, obligationId: st
         `exact_room_checkouts?reference=eq.${encodeURIComponent(checkout.reference)}&initialization_status=eq.initializing`,
         { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ initialization_status: "uncertain", updated_at: new Date().toISOString() }) },
       );
-    } catch (recordError) {
-      console.error("Could not record uncertain checkout initialization.", recordError);
+    } catch {
+      console.error("Could not record uncertain checkout initialization.", { reference: checkout.reference });
     }
     throw error;
   }
@@ -100,8 +100,8 @@ export async function verifyAndAllocateExactRoom(reference: string, options: { s
   } catch (error) {
     try {
       await rpc("mark_exact_room_checkout_uncertain", { p_reference: reference });
-    } catch (recordError) {
-      console.error("Could not record inconclusive payment verification.", { reference, error: recordError });
+    } catch {
+      console.error("Could not record inconclusive payment verification.", { reference });
     }
     throw error;
   }
@@ -116,8 +116,8 @@ export async function verifyAndAllocateExactRoom(reference: string, options: { s
   try {
     await rpc<string>("allocate_exact_room_for_paid_booking", { p_booking_id: bookingId });
     return { bookingId, status: "allocated" as const };
-  } catch (error) {
-    console.error("Verified exact-room payment awaits allocation.", { reference, error });
+  } catch {
+    console.error("Verified exact-room payment awaits allocation.", { reference });
     return { bookingId, status: "allocation_pending" as const };
   }
 }

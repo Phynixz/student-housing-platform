@@ -68,8 +68,8 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Allocation requires retry." }, { status: 500 });
       }
       return NextResponse.json({ received: true });
-    } catch (error) {
-      console.error("Exact-room webhook processing failed.", { reference, error });
+    } catch {
+      console.error("Exact-room webhook processing failed.", { reference });
       return NextResponse.json({ error: "Payment verification could not be completed." }, { status: 500 });
     }
   }

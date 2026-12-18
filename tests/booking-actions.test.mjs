@@ -27,6 +27,7 @@ const booking = "90000000-0000-4000-8000-000000000001";
 let account = { user: { id: "student" }, profile: { role: "student" } };
 let create;
 let find;
+let prepare = async () => {};
 let savedRows = [];
 let savedWrites = [];
 
@@ -38,6 +39,9 @@ mock.module(file("src/lib/data/room-bookings.ts"), {
     createExactRoomHold: (...args) => create(...args),
     findExactRoomBooking: (...args) => find(...args),
   },
+});
+mock.module(file("src/lib/data/payment-obligations.ts"), {
+  namedExports: { prepareExactRoomPaymentObligation: (...args) => prepare(...args) },
 });
 mock.module("next/navigation.js", {
   namedExports: {
@@ -74,9 +78,25 @@ test("authenticated hold sends room and idempotency key but ignores a client ses
   data.set("sessionId", session);
   data.set("price", "1");
   data.set("available", "true");
-  await assert.rejects(confirmRoomHold({ error: "" }, data), /REDIRECT:\/book\/status/);
-  await assert.rejects(confirmRoomHold({ error: "" }, data), /REDIRECT:\/book\/status/);
+  const quotes = []; prepare = async (id) => { quotes.push(id); };
+  await assert.rejects(confirmRoomHold({ error: "" }, data), /REDIRECT:\/book\/checkout\?bookingId=/);
+  await assert.rejects(confirmRoomHold({ error: "" }, data), /REDIRECT:\/book\/checkout\?bookingId=/);
   assert.deepEqual(calls, [[room, key], [room, key]]);
+  assert.deepEqual(quotes, [booking, booking]);
+});
+
+test("a successful hold remains accessible when preparing its payment summary fails", async () => {
+  create = async () => booking;
+  prepare = async () => { throw new Error("internal details"); };
+  await assert.rejects(confirmRoomHold({ error: "" }, form()), (error) => /REDIRECT:\/book\/checkout\?/.test(error.message) && /paymentSummary=error/.test(error.message) && !error.message.includes("internal details"));
+  prepare = async () => {};
+});
+
+test("an invalid hold response cannot advance to checkout", async () => {
+  create = async () => "not-a-booking";
+  prepare = () => { throw new Error("must not prepare"); };
+  assert.match((await confirmRoomHold({ error: "" }, form())).error, /could not be confirmed/);
+  prepare = async () => {};
 });
 
 test("invalid inputs and non-students cannot create a hold", async () => {

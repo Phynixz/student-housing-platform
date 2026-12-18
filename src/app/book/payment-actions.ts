@@ -16,9 +16,10 @@ export async function preparePaymentSummary(formData: FormData) {
   if (!isUuid(bookingId)) {
     redirect("/account/bookings");
   }
+  const returnPath = formData.get("returnTo") === "checkout" ? "/book/checkout" : "/book/status";
   const account = await getCurrentAccount();
   if (!account.user || account.profile?.role !== "student") {
-    redirect(`/login?next=${encodeURIComponent(`/book/status?bookingId=${bookingId}`)}`);
+    redirect(`/login?next=${encodeURIComponent(`${returnPath}?bookingId=${bookingId}`)}`);
   }
   let failed = false;
   try {
@@ -31,7 +32,7 @@ export async function preparePaymentSummary(formData: FormData) {
   }
   const params = new URLSearchParams({ bookingId });
   if (failed) params.set("paymentSummary", "error");
-  redirect(`/book/status?${params}`);
+  redirect(`${returnPath}?${params}`);
 }
 
 export async function startExactRoomPayment(formData: FormData) {
@@ -55,8 +56,8 @@ export async function startExactRoomPayment(formData: FormData) {
     destination = result.status === "ready"
       ? result.authorizationUrl
       : `/book/status?${new URLSearchParams({ bookingId, checkout: "pending" })}`;
-  } catch (error) {
-    console.error("Could not start exact-room checkout.", error);
+  } catch {
+    console.error("Could not start exact-room checkout.");
     destination = `/book/status?${new URLSearchParams({ bookingId, checkout: "error" })}`;
   }
   redirect(destination);

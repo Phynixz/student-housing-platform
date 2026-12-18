@@ -1,4 +1,4 @@
-import { preparePaymentSummary, startExactRoomPayment } from "@/app/book/payment-actions";
+import { preparePaymentSummary } from "@/app/book/payment-actions";
 import { formatKobo } from "@/lib/data/exact-room-checkouts";
 import type { ExactRoomPaymentObligation } from "@/lib/data/payment-obligations";
 import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
@@ -54,13 +54,7 @@ export default function ExactRoomPaymentSummary({
             {receiptReference ? <Link className="mt-4 inline-flex font-bold underline" href={`/account/payments/receipt?reference=${encodeURIComponent(receiptReference)}`}>View payment receipt</Link> : null}
             {recheckReference ? <p className="mt-4"><a className="font-bold underline" href={`/book/payment/verify?reference=${encodeURIComponent(recheckReference)}`}>Check payment status</a></p> : null}
             {checkoutAvailable && canPay ? (
-              <form action={startExactRoomPayment} className="mt-4">
-                <input type="hidden" name="bookingId" value={bookingId} />
-                <input type="hidden" name="obligationId" value={summary.obligation.id} />
-                <ActionSubmitButton className="dc-button" pendingText="Opening secure checkout…">
-                  Pay now
-                </ActionSubmitButton>
-              </form>
+              <Link href={`/book/checkout?${new URLSearchParams({ bookingId })}`} className="dc-button mt-4">Continue to checkout</Link>
             ) : null}
           </>
         ) : canPrepare ? (
@@ -69,8 +63,9 @@ export default function ExactRoomPaymentSummary({
             {error ? <p role="alert" className="mt-3 text-sm text-red-700">The summary could not be prepared. Your hold may have expired; check its status and try again.</p> : null}
             <form action={preparePaymentSummary} className="mt-4">
               <input type="hidden" name="bookingId" value={bookingId} />
+              <input type="hidden" name="returnTo" value="checkout" />
               <ActionSubmitButton className="dc-button" pendingText="Preparing annual total…">
-                Prepare payment summary
+                Review payment
               </ActionSubmitButton>
             </form>
           </>

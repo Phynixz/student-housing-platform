@@ -105,6 +105,9 @@ export default function BookingHoldStatus({ booking, checkoutAvailable = false }
           {needsSupport ? <p className="mt-3 font-semibold text-[var(--ink)]">Allocation unconfirmed</p> : null}
           <p role="status" className="mt-3 text-sm leading-6 text-[var(--muted)]">{message}</p>
           <div className="mt-4 flex flex-wrap gap-2">
+            {isHeld && !booking.payment_started_at && checkoutAvailable ? (
+              <Link href={`/book/checkout?${new URLSearchParams({ bookingId: booking.booking_id })}`} className="dc-button">Continue to checkout</Link>
+            ) : null}
             {isExpired || isPaymentFailed ? (
               <Link href={`/book?${retryQuery.toString()}`}
                 onClick={() => sessionStorage.removeItem(holdRequestStorageKey(booking.room_id, booking.academic_session_id))}

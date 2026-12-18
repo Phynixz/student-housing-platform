@@ -81,7 +81,7 @@ test("shows the immutable annual total and charges with kobo, without offering c
   assert.match(html, /Utility/);
   assert.match(html, /102,500\.75/);
   assert.match(html, /Checkout is not available yet/);
-  assert.doesNotMatch(html, /Prepare payment summary/);
+  assert.doesNotMatch(html, /Review payment/);
 });
 
 test("does not offer a quote for an expired hold or missing schema", () => {
@@ -89,7 +89,7 @@ test("does not offer a quote for an expired hold or missing schema", () => {
     const html = renderToStaticMarkup(React.createElement(ExactRoomPaymentSummary, {
       bookingId: "booking", canPrepare: false, error: false, summary,
     }));
-    assert.doesNotMatch(html, /Prepare payment summary/);
+    assert.doesNotMatch(html, /Review payment/);
   }
 });
 
@@ -100,13 +100,13 @@ test("offers checkout only after a stored obligation and explicit enablement", (
       id: "obligation", fee_snapshot: [], amount_kobo: 100075,
     } },
   };
-  assert.doesNotMatch(renderToStaticMarkup(React.createElement(ExactRoomPaymentSummary, props)), /Pay now/);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(ExactRoomPaymentSummary, props)), /Continue to checkout/);
   const html = renderToStaticMarkup(React.createElement(ExactRoomPaymentSummary, { ...props, checkoutAvailable: true }));
-  assert.match(html, /Pay now/);
-  assert.match(html, /name="obligationId" value="obligation"/);
+  assert.match(html, /Continue to checkout/);
+  assert.match(html, /href="\/book\/checkout\?bookingId=booking"/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(ExactRoomPaymentSummary, {
     ...props, checkoutAvailable: true, canPay: false,
-  })), /Pay now/);
+  })), /Continue to checkout/);
 });
 
 test("offers a server-side payment recheck for an unresolved checkout", () => {
@@ -120,7 +120,7 @@ test("offers a server-side payment recheck for an unresolved checkout", () => {
   }));
   assert.match(html, /Check payment status/);
   assert.match(html, /href="\/book\/payment\/verify\?reference=dccr_test"/);
-  assert.doesNotMatch(html, /Pay now/);
+  assert.doesNotMatch(html, /Continue to checkout/);
 });
 
 test("preserves kobo at the largest supported amount", () => {

@@ -1140,8 +1140,8 @@ function ReviewStep({
             </p>
             <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
               The full annual amount is paid in one transaction; monthly
-              instalments are not offered. Checkout availability is shown after
-              a hold is created. Inspection is optional, and agreement signing
+              instalments are not offered. Continue to checkout after holding
+              your room. Inspection is optional, and agreement signing
               is not a prerequisite.
             </p>
           </div>

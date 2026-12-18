@@ -53,6 +53,14 @@ test("only passes the validated booking ID to the server-side quote", async () =
   assert.deepEqual(calls, [[bookingId]]);
 });
 
+test("checkout preparation returns to the checkout without trusting a client-supplied destination", async () => {
+  prepare = async () => {};
+  const data = form(); data.set("returnTo", "checkout");
+  await assert.rejects(preparePaymentSummary(data), /REDIRECT:\/book\/checkout\?bookingId=/);
+  data.set("returnTo", "https://example.invalid");
+  await assert.rejects(preparePaymentSummary(data), /REDIRECT:\/book\/status\?bookingId=/);
+});
+
 test("rejects invalid booking IDs and non-students before preparing a quote", async () => {
   prepare = () => { throw new Error("quote must not be called"); };
   await assert.rejects(preparePaymentSummary(form("invalid")), /REDIRECT:\/account\/bookings/);
@@ -88,4 +96,19 @@ test("checkout rejects a different obligation without calling the gateway", asyn
   const data = form();
   data.set("obligationId", "91000000-0000-4000-8000-000000000001");
   await assert.rejects(startExactRoomPayment(data), /checkout=error/);
+});
+
+test("unexpected gateway errors do not expose credentials in redirects or logs", async () => {
+  const obligationId = "91000000-0000-4000-8000-000000000001";
+  account = { user: { id: "student", email: "student@example.test" }, profile: { role: "student" } };
+  bookingLookup = async () => ({ booking_id: bookingId });
+  obligationLookup = async () => ({ status: "available", obligation: { id: obligationId } });
+  beginCheckout = async () => { throw new Error("credential-sentinel"); };
+  const data = form(); data.set("obligationId", obligationId);
+  const logged = []; const original = console.error;
+  console.error = (...args) => logged.push(args);
+  try {
+    await assert.rejects(startExactRoomPayment(data), (error) => /checkout=error/.test(error.message) && !error.message.includes("credential-sentinel"));
+    assert.doesNotMatch(JSON.stringify(logged), /credential-sentinel/);
+  } finally { console.error = original; }
 });

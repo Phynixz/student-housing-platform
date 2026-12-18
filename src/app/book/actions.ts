@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { getCurrentAccount } from "@/lib/data/account";
+import { prepareExactRoomPaymentObligation } from "@/lib/data/payment-obligations";
 import {
   createExactRoomHold,
   findExactRoomBooking,
@@ -65,7 +66,17 @@ export async function confirmRoomHold(
     });
     return { error: failureMessage(error) };
   }
-  redirect(`/book/status?bookingId=${encodeURIComponent(bookingId)}`);
+  if (!isUuid(bookingId)) return { error: "The room hold could not be confirmed. Check your bookings before trying again." };
+  const params = new URLSearchParams({ bookingId });
+  try {
+    await prepareExactRoomPaymentObligation(bookingId);
+  } catch (error) {
+    console.error("Payment summary preparation after hold failed.", {
+      code: error instanceof Error ? error.message.match(/"code"\s*:\s*"([^"]+)"/)?.[1] ?? "unknown" : "unknown",
+    });
+    params.set("paymentSummary", "error");
+  }
+  redirect(`/book/checkout?${params}`);
 }
 
 export async function recoverRoomHold(

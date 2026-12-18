@@ -78,6 +78,14 @@ test("hold confirmation identifies the exact room and explains payment is unavai
   assert.match(html, /Initial hold expiry/);
 });
 
+test("an active hold offers checkout only when payment is available", () => {
+  const html = renderToStaticMarkup(React.createElement(BookingHoldStatus, { booking, checkoutAvailable: true }));
+  assert.match(html, /href="\/book\/checkout\?bookingId=booking"/);
+  assert.match(html, /Continue to checkout/);
+  assert.doesNotMatch(render(), /Continue to checkout/);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(BookingHoldStatus, { booking: { ...booking, status: "expired" }, checkoutAvailable: true })), /Continue to checkout/);
+});
+
 test("room cards show kobo and do not claim checkout is universally unavailable", () => {
   const html = renderToStaticMarkup(React.createElement(PhysicalRoomSelection, {
     propertyId: "property", propertyName: "Test Cottage", propertySlug: "cottage",

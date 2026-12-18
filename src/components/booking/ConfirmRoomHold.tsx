@@ -37,14 +37,13 @@ export default function ConfirmRoomHold({
       <button
         type="submit"
         disabled={pending}
-        className="min-h-12 w-full bg-[#102a56] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1a3a70] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8622c] disabled:cursor-not-allowed disabled:opacity-55"
+        className="min-h-12 w-full rounded-xl bg-[#102a56] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1a3a70] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8622c] disabled:cursor-not-allowed disabled:opacity-55"
       >
-        {pending ? "Checking and holding room…" : "Confirm five-minute room hold"}
+        {pending ? "Holding your room…" : "Hold room and continue to checkout →"}
       </button>
       <p className="mt-3 text-xs leading-5 text-[var(--muted)]">
-        We will check the selected room again. This hold expires after five
-        minutes if payment has not been initiated. Checkout availability is
-        shown on the booking status page.
+        We’ll check availability and hold this room for five minutes while you
+        review payment. No payment is taken when you select this button.
       </p>
     </form>
   );
