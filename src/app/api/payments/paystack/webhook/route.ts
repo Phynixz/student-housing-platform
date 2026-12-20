@@ -1,3 +1,4 @@
+import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
 import { NextResponse } from "next/server";
 
 import { exactRoomWebhookMode, paystackWebhookIsValid } from "@/lib/payments/paystack";
@@ -8,6 +9,8 @@ interface PaystackWebhookEvent {
   event?: string;
   data?: {
     reference?: string;
+    id?: number | string;
+    transaction?: number | { id?: number; reference?: string };
   };
 }
 
@@ -27,10 +30,16 @@ export async function POST(request: Request) {
   }
   let exactMode: ReturnType<typeof exactRoomWebhookMode> = null;
   let legacyValid = false;
-  try { exactMode = exactRoomWebhookMode(rawBody, paystackSignature, legacySignature); }
-  catch (error) { console.error("Exact-room webhook key configuration is invalid.", error); }
-  try { legacyValid = paystackWebhookIsValid(rawBody, legacySignature); }
-  catch (error) { console.error("Legacy webhook key configuration is invalid.", error); }
+  try {
+    exactMode = exactRoomWebhookMode(rawBody, paystackSignature, legacySignature);
+  } catch (error) {
+    console.error("Exact-room webhook key configuration is invalid.", error);
+  }
+  try {
+    legacyValid = paystackWebhookIsValid(rawBody, legacySignature);
+  } catch (error) {
+    console.error("Legacy webhook key configuration is invalid.", error);
+  }
   if (!exactMode && !legacyValid) {
     return NextResponse.json({ error: "Invalid webhook signature." }, { status: 401 });
   }
@@ -45,6 +54,34 @@ export async function POST(request: Request) {
     event = parsed as PaystackWebhookEvent;
   } catch {
     return NextResponse.json({ error: "Invalid payload." }, { status: 400 });
+  }
+
+  if (exactMode && event.event && /^(refund\.|charge\.dispute\.|charge\.reversed$)/.test(event.event)) {
+    const data = event.data;
+    const transaction = data?.transaction;
+    const nested = typeof transaction === "object" ? transaction : null;
+    const id = typeof transaction === "number" ? transaction : nested?.id;
+    const reference = nested?.reference ?? data?.reference;
+    const exactReference =
+      typeof reference === "string" && /^dccr_[a-f0-9]{32}$/.test(reference) ? reference : null;
+    if (data?.id && (exactReference || Number.isSafeInteger(id))) {
+      try {
+        const mapped = await supabaseSecretRest<boolean>("rpc/record_payment_exception", {
+          method: "POST",
+          body: JSON.stringify({
+            p_mode: exactMode,
+            p_reference: exactReference,
+            p_transaction: Number.isSafeInteger(id) ? id : null,
+            p_event: event.event,
+            p_event_id: String(data.id),
+          }),
+        });
+        if (!mapped) console.warn("Payment exception did not match an exact-room checkout.");
+      } catch {
+        return NextResponse.json({ error: "Financial review requires retry." }, { status: 503 });
+      }
+    }
+    return NextResponse.json({ received: true });
   }
 
   if (event.event !== "charge.success" && event.event !== "charge.failed") {
@@ -84,9 +121,6 @@ export async function POST(request: Request) {
     await verifyAndRecordPaystackPayment(reference);
     return NextResponse.json({ received: true });
   } catch {
-    return NextResponse.json(
-      { error: "Payment verification could not be completed." },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: "Payment verification could not be completed." }, { status: 500 });
   }
 }

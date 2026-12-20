@@ -275,3 +275,14 @@ test("verifies timestamped Paystack-Signature headers with the mode-specific sig
     }
   }
 });
+
+test("sends approved split in kobo and rejects invalid overrides", async () => {
+  await withFetch({status:true,data:{authorization_url:"https://checkout.paystack.com/test123",reference:input.reference}}, async calls=>{
+    const split={subaccount:"ACCT_Example",transaction_charge:12000,bearer:"subaccount"};
+    await initializeExactRoomTestPayment({...input,split});
+    const data=JSON.parse(calls[0][1].body);
+    for(const [key,value] of Object.entries(split)) assert.equal(data[key],value);
+    await assert.rejects(initializeExactRoomTestPayment({...input,split:{...split,transaction_charge:input.amountKobo}}),/Invalid checkout split/);
+    assert.equal(calls.length,1);
+  });
+});

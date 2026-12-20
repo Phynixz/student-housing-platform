@@ -36,7 +36,7 @@ test("initializes from the persisted server amount and saves the URL before redi
   const calls = [];
   request = async (path, options) => {
     calls.push(path);
-    if (path === "rpc/begin_exact_room_checkout") {
+    if (path === "rpc/begin_room_checkout_with_terms") {
       const input = JSON.parse(options.body);
       assert.equal(input.p_student_id, "student");
       assert.match(input.p_reference, /^dccr_[a-f0-9]{32}$/);
@@ -145,4 +145,16 @@ test("a server-verified terminal failure releases the booking for a new availabi
     "rpc/record_exact_room_checkout_verification",
     { p_reference: reference, p_gateway_status: "failed", p_transaction_id: 99 },
   ]]);
+});
+
+test("a verified reversal opens a review and preserves the booking",async()=>{
+  const calls=[];
+  request=async(path,options)=>{
+    if(path.startsWith("exact_room_checkouts?"))return [stored];
+    calls.push([path,JSON.parse(options.body).p_event]);
+    return true;
+  };
+  gateway={verify:()=>({status:"reversed",transactionId:123})};
+  await verifyAndAllocateExactRoom(reference,{admin:true});
+  assert.deepEqual(calls,[["rpc/record_payment_exception","charge.reversed"]]);
 });

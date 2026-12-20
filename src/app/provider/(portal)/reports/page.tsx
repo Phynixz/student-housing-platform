@@ -1,3 +1,4 @@
+import ProviderStatement from "@/components/provider/ProviderStatement";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -222,6 +223,8 @@ async function ReportsContent({ searchParams }: ReportsPageProps) {
               </p>
             </SectionCard>
           </div>
+
+          <ProviderStatement propertyId={scopedId} />
 
           <SectionCard
             title="Payment records preview"

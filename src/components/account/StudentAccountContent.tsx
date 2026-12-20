@@ -1,3 +1,4 @@
+import BookingReviews from "./BookingReviews";
 import StayWorkspace from "./StayWorkspace";
 import { getBookingAttempts } from "@/lib/data/room-bookings";
 import SupportContent from "@/components/SupportContent";
@@ -355,6 +356,7 @@ export default async function StudentAccountContent({
       ) : null}
 
       {section === "bookings" && bookings.status==="available" && <StayWorkspace bookings={bookings.bookings}/>}
+      {section === "bookings" && bookings.status==="available" && <BookingReviews bookings={bookings.bookings}/>}
       {section === "profile" ? (
       <section
         id="profile"

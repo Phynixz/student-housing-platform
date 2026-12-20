@@ -170,7 +170,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export interface CheckoutSplit {
+  subaccount: string;
+  transaction_charge: number;
+  bearer: "account" | "subaccount";
+}
+
 interface ExactRoomTestPaymentInput {
+  split?: CheckoutSplit;
   email: string;
   amountKobo: number;
   reference: string;
@@ -342,6 +349,12 @@ export function exactRoomCheckoutAvailable() {
 
 export async function initializeExactRoomPayment(input: ExactRoomTestPaymentInput, mode: ExactRoomPaymentMode) {
   validateTestPayment(input.reference, input.amountKobo);
+  const split = input.split;
+  if (split && (!/^ACCT_[A-Za-z0-9]+$/.test(split.subaccount) ||
+    !Number.isSafeInteger(split.transaction_charge) || split.transaction_charge < 0 ||
+    split.transaction_charge >= input.amountKobo || !["account","subaccount"].includes(split.bearer))) {
+    throw new Error("Invalid checkout split.");
+  }
   const response = await paystackRequest<{ status?: boolean; data?: unknown }>(
     "/transaction/initialize",
     {
@@ -353,6 +366,7 @@ export async function initializeExactRoomPayment(input: ExactRoomTestPaymentInpu
         currency: "NGN",
         reference: input.reference,
         callback_url: input.callbackUrl,
+        ...(split ? { subaccount: split.subaccount, transaction_charge: split.transaction_charge, bearer: split.bearer } : {}),
         metadata: input.metadata,
       }),
     },

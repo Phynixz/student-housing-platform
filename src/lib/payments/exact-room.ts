@@ -7,11 +7,13 @@ import {
   exactRoomCheckoutConfiguration,
   initializeExactRoomPayment,
   verifyExactRoomPayment,
+  type CheckoutSplit,
   type ExactRoomPaymentMode,
 } from "@/lib/payments/paystack";
 import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
 
 interface CheckoutStart {
+  split?: CheckoutSplit;
   should_initialize: boolean;
   reference: string;
   initialization_status?: "initializing" | "ready" | "uncertain";
@@ -39,7 +41,7 @@ export async function beginExactRoomCheckout(
   email: string,
 ) {
   const { mode, callbackUrl } = exactRoomCheckoutConfiguration();
-  const checkout = await rpc<CheckoutStart>("begin_exact_room_checkout", {
+  const checkout = await rpc<CheckoutStart>("begin_room_checkout_with_terms", {
     p_booking_id: bookingId,
     p_student_id: studentId,
     p_obligation_id: obligationId,
@@ -67,6 +69,7 @@ export async function beginExactRoomCheckout(
         reference: checkout.reference,
         callbackUrl,
         metadata: {},
+        split: checkout.split,
       },
       mode,
     );
@@ -144,6 +147,13 @@ export async function verifyAndAllocateExactRoom(
       console.error("Could not record inconclusive payment verification.", { reference });
     }
     throw error;
+  }
+  if (verification.status === "reversed") {
+    await rpc("record_payment_exception", {
+      p_reference: reference, p_mode: checkout.mode, p_event: "charge.reversed",
+      p_event_id: String(verification.transactionId), p_transaction: verification.transactionId,
+    });
+    return { bookingId: checkout.booking_id, status: "pending" as const };
   }
   const bookingId = await rpc<string>("record_exact_room_checkout_verification", {
     p_reference: reference,

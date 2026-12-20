@@ -28,6 +28,8 @@ mock.module(file("src/lib/payments/exact-room.ts"), {
 mock.module(file("src/lib/payments/verification.ts"), {
   namedExports: { verifyAndRecordPaystackPayment: (...args) => legacyHandler(...args) },
 });
+let financialEvent;
+mock.module(file("src/lib/supabase/secret-rest.ts"),{namedExports:{supabaseSecretRest:async(path,options)=>{financialEvent={path,...JSON.parse(options.body)};return true;}}});
 const { POST } = await import("../src/app/api/payments/paystack/webhook/route.ts");
 process.env.PAYSTACK_TEST_SECRET_KEY = "sk_test_example";
 const reference = `dccr_${"a".repeat(32)}`;
@@ -108,4 +110,12 @@ test("rejects a signed non-object payload instead of throwing", async () => {
     method: "POST", headers: { "x-paystack-signature": "signature" }, body: "null",
   });
   assert.equal((await POST(invalid)).status, 400);
+});
+
+test("signed disputes create a review without allocating or refunding",async()=>{
+  exactMode="test"; legacyValid=false;
+  exactHandler=()=>{throw Error("no payment action expected")};
+  const result=await POST(new Request("https://example.test/hook",{method:"POST",body:JSON.stringify({event:"charge.dispute.create",data:{id:42,transaction:{id:101,reference}}})}));
+  assert.equal(result.status,200);
+  assert.deepEqual(financialEvent,{path:"rpc/record_payment_exception",p_mode:"test",p_reference:reference,p_event:"charge.dispute.create",p_transaction:101,p_event_id:"42"});
 });

@@ -1,3 +1,4 @@
+import FinanceReview from "./FinanceReview";
 import ReservationQueue from "./ReservationQueue";
 import AdminPropertyScope, { propertyScope } from "./AdminPropertyScope";
 import AdminPageHeading from "@/components/admin/AdminPageHeading";
@@ -43,6 +44,7 @@ export default async function AdminPaymentsContent({ searchParams }: AdminPaymen
         shortcuts={[
           { href: "#holds", label: "Reservations and holds" },
           { href: "#room-payments", label: "Room payment attempts" },
+          { href: "#financial-review", label: "Financial review" },
           { href: "#payout-setup", label: "Provider payout setup" },
         ]}
       >
@@ -53,6 +55,7 @@ export default async function AdminPaymentsContent({ searchParams }: AdminPaymen
       <AdminPropertyScope id={propertyId} label="Payment attempts" reset="/admin/payments#room-payments" />
       <AdminRoomPayments result={roomPayments} />
       <ReservationQueue propertyId={propertyId} />
+      <FinanceReview providers={providers} propertyId={propertyId} />
 
       {setup === null ? (
         <p id="payout-setup" role="status" className="mt-6">
