@@ -33,7 +33,7 @@ export async function handlePropertyRequest(form: FormData) {
     "/admin/properties?property=" +
       property +
       (saved
-        ? "&message=Decision+sent.+No+inventory+or+pricing+changes+were+made."
+        ? "&message=Decision+recorded+and+requester+notified."
         : "&error=Could+not+record+decision."),
   );
 }

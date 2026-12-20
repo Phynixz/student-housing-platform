@@ -1,5 +1,5 @@
 begin;
-select plan(36);
+select plan(41);
 select set_config('request.jwt.claim.role','service_role',true);
 select set_config('request.headers','{"x-agency-actor":"reviewer@example.test"}',true);
 
@@ -61,8 +61,8 @@ select ok(not has_table_privilege('anon','public.agency_publications','select'),
 select ok(not exists(select from storage.buckets where id in ('application_documents','agency-publications') and public),'private storage only');
 select throws_ok($$insert into public.portal_requests(requester,property_id,kind,details)
 select '22222222-2222-4222-8222-222222222292',id,'pause','Pause please' from public.properties where slug='agency-test-listing'$$,'P0001','Wrong provider','reject cross-account property changes');
-insert into public.portal_requests(requester,property_id,kind,details,amount_naira,effective_on)
-select '11111111-1111-4111-8111-111111111191',id,'rent','Single room',200000,current_date+5 from public.properties where slug='agency-test-listing';
+insert into public.portal_requests(requester,property_id,kind,details,amount_naira,effective_on,price_target)
+select '11111111-1111-4111-8111-111111111191',id,'rent','Single room',200000,current_date+5,(select id from public.room_types where property_id=properties.id and name='Single') from public.properties where slug='agency-test-listing';
 update public.portal_requests set status='approved',feedback='Approved for review' where requester='11111111-1111-4111-8111-111111111191';
 select ok(exists(select from public.account_notifications where recipient='11111111-1111-4111-8111-111111111191' and message like 'rent request approved%'),'approved proposal notifies provider');
 insert into public.agency_publications(property_id,category,title,object_path,audience)
@@ -85,5 +85,21 @@ select throws_ok($$update public.agency_staff set role='support' where email='ow
 select ok((select count(*)=4 and bool_and(detail not like '%-hash%') from public.audit_events where entity='agency_staff'),'staff changes audited without passwords');
 reset role;
 select set_config('request.headers','{"x-agency-actor":"reviewer@example.test"}',true);
+select ok(exists(select from public.room_types r join public.properties p on p.id=r.property_id where p.slug='agency-test-listing' and r.annual_rent=5000),'future price unchanged');
+insert into public.property_fees(room_type_id,label,amount)
+select r.id,'Electricity',100 from public.room_types r join public.properties p on p.id=r.property_id where p.slug='agency-test-listing';
+select throws_ok($$insert into public.portal_requests(requester,property_id,kind,details,amount_naira,effective_on,price_target)
+select '11111111-1111-4111-8111-111111111191',id,'fee','Invalid fee',500,current_date,gen_random_uuid() from public.properties where slug='agency-test-listing'$$,'P0001','Invalid pricing target','cannot target a different fee');
+insert into public.portal_requests(requester,property_id,kind,details,amount_naira,effective_on,price_target)
+select '11111111-1111-4111-8111-111111111191'::uuid,p.id,'fee','New fee',250,(now() at time zone 'Africa/Lagos')::date,f.id from public.properties p join public.room_types r on r.property_id=p.id join public.property_fees f on f.room_type_id=r.id where p.slug='agency-test-listing'
+union all
+select '11111111-1111-4111-8111-111111111191'::uuid,p.id,'rent','New rent',7500,(now() at time zone 'Africa/Lagos')::date,r.id from public.properties p join public.room_types r on r.property_id=p.id where p.slug='agency-test-listing';
+set local role service_role;
+update public.portal_requests set status='approved',feedback='Approved' where status='pending' and requester='11111111-1111-4111-8111-111111111191';
+reset role;
+select ok(exists(select from public.room_types r join public.properties p on p.id=r.property_id join public.property_fees f on f.room_type_id=r.id where p.slug='agency-test-listing' and r.annual_rent=7500 and f.amount=250),'due rent and fees applied');
+select private.apply_due_pricing();
+select ok((select count(*)=2 from public.price_applications a join public.portal_requests p on p.id=a.request_id where p.requester='11111111-1111-4111-8111-111111111191' and a.outcome='applied'),'scheduled execution is idempotent');
+select ok(not has_function_privilege('authenticated','private.apply_due_pricing()','execute'),'pricing scheduler private');
 select * from finish();
 rollback;

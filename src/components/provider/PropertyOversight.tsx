@@ -10,7 +10,15 @@ export default async function PropertyOversight({ id }: { id: string }) {
   );
   if (!owned.length) return null;
   const scope = "&property_id=eq." + encodeURIComponent(id);
-  const [rooms, people, changes, repairs] = await Promise.all([
+  const [types, rooms, people, changes, repairs] = await Promise.all([
+    supabaseSecretRest<
+      {
+        id: string;
+        name: string;
+        annual_rent: number;
+        property_fees: { id: string; label: string; amount: number }[];
+      }[]
+    >("room_types?select=id,name,annual_rent,property_fees(id,label,amount)&order=name" + scope),
     supabaseSecretRest<
       {
         room_code: string;
@@ -43,6 +51,8 @@ export default async function PropertyOversight({ id }: { id: string }) {
       {
         id: string;
         kind: string;
+        price_label: string | null;
+        price_applications: { outcome: string } | null;
         status: string;
         feedback: string;
         details: string;
@@ -50,7 +60,7 @@ export default async function PropertyOversight({ id }: { id: string }) {
         effective_on: string | null;
       }[]
     >(
-      "portal_requests?select=id,kind,status,feedback,details,amount_naira,effective_on&requester=eq." +
+      "portal_requests?select=id,kind,price_label,price_applications(outcome),status,feedback,details,amount_naira,effective_on&requester=eq." +
         user.id +
         scope +
         "&order=created_at.desc",
@@ -140,12 +150,19 @@ export default async function PropertyOversight({ id }: { id: string }) {
             <input type="hidden" name="id" value={id} />
             <label>
               Request{" "}
-              <select className="rounded border p-2" name="kind">
+              <select className="rounded border p-2" name="kind" required>
+                {pricing && <option value="">Select a room type or fee</option>}
                 {(pricing
-                  ? [
-                      ["rent", "Annual rent"],
-                      ["fee", "Property fee"],
-                    ]
+                  ? types.flatMap((type) => [
+                      [
+                        "rent/" + type.id,
+                        type.name + " / Annual rent (NGN " + type.annual_rent.toLocaleString() + ")",
+                      ],
+                      ...type.property_fees.map((fee) => [
+                        "fee/" + fee.id,
+                        type.name + " / " + fee.label + " (NGN " + fee.amount.toLocaleString() + ")",
+                      ]),
+                    ])
                   : [
                       ["correction", "Room correction or availability issue"],
                       ["pause", "Pause listing"],
@@ -178,7 +195,7 @@ export default async function PropertyOversight({ id }: { id: string }) {
                   <input
                     name="date"
                     type="date"
-                    min={new Date().toISOString().slice(0, 10)}
+                    min={new Date().toLocaleDateString("sv-SE", { timeZone: "Africa/Lagos" })}
                     required
                     className="rounded border p-2"
                   />
@@ -190,7 +207,7 @@ export default async function PropertyOversight({ id }: { id: string }) {
               </Link>
             )}
             <label>
-              {pricing ? "Room type, fee name and reason" : "Room or listing details and requested change"}
+              {pricing ? "Reason for the price change" : "Room or listing details and requested change"}
               <textarea
                 name="details"
                 required
@@ -210,7 +227,7 @@ export default async function PropertyOversight({ id }: { id: string }) {
           <strong>
             {r.kind.replaceAll("_", " ")} · {r.status}
           </strong>{" "}
-          {r.details}{" "}
+          {r.price_label} {r.price_applications?.outcome} {r.details}{" "}
           {r.amount_naira !== null && "₦" + r.amount_naira.toLocaleString() + " from " + r.effective_on}{" "}
           {r.feedback}
         </p>

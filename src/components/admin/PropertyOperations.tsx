@@ -10,6 +10,8 @@ type RequestRow = {
   booking_id: string | null;
   properties: { name: string };
   kind: string;
+  price_label: string | null;
+  price_applications: { outcome: string } | null;
   details: string;
   amount_naira: number | null;
   effective_on: string | null;
@@ -22,7 +24,7 @@ type Stay = { id: string; room_code: string; session: string; full_name: string;
 export default async function PropertyOperations({ property }: { property?: string }) {
   await requireAdmin("/admin/properties");
   const rows = await supabaseSecretRest<RequestRow[]>(
-    "portal_requests?select=id,property_id,booking_id,properties(name),profiles(full_name),kind,details,status,feedback,amount_naira,effective_on,created_at&order=created_at.desc" +
+    "portal_requests?select=id,property_id,booking_id,properties(name),profiles(full_name),kind,price_label,price_applications(outcome),details,status,feedback,amount_naira,effective_on,created_at&order=created_at.desc" +
       (property ? "&property_id=eq." + property : "&status=eq.pending"),
   );
   const stays = property
@@ -36,7 +38,8 @@ export default async function PropertyOperations({ property }: { property?: stri
     <section className="admin-section">
       <h2>{property ? "Property requests" : "Pending property and stay requests"}</h2>
       <p className="admin-section-description">
-        Decisions notify the requester. Price, listing and room changes require separate agency action.
+        Decisions notify the requester. Approved prices take effect on the requested date in Lagos or
+        immediately if due. Room transfers and listing changes still require agency action.
       </p>
       <AdminRecordTable
         label="Property requests"
@@ -59,7 +62,8 @@ export default async function PropertyOperations({ property }: { property?: stri
               <p>{row.details}</p>
               {row.amount_naira !== null && (
                 <p>
-                  ₦{row.amount_naira.toLocaleString()} from {row.effective_on}
+                  ₦{row.amount_naira.toLocaleString()} from {row.effective_on} ·{" "}
+                  {row.price_label ?? "No target selected"} {row.price_applications?.outcome}
                 </p>
               )}
               {row.booking_id && (

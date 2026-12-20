@@ -9,7 +9,7 @@ export async function requestChange(form: FormData) {
   if (!user || !profile) redirect("/login");
   const student = profile.role === "student";
   const id = String(form.get("id"));
-  const kind = String(form.get("kind"));
+  const [kind, target] = String(form.get("kind")).split("/");
   const details = String(form.get("details") ?? "").trim();
   const price = ["rent", "fee"].includes(kind);
   const amount = String(form.get("amount") ?? "").trim();
@@ -31,9 +31,10 @@ export async function requestChange(form: FormData) {
       throw new Error();
     if (
       price &&
-      (!/^\d{1,10}(\.\d{1,2})?$/.test(amount) ||
+      (!uuid.test(target) ||
+        !/^\d{1,10}(\.\d{1,2})?$/.test(amount) ||
         !/^\d{4}-\d\d-\d\d$/.test(date) ||
-        date < new Date().toISOString().slice(0, 10))
+        date < new Date().toLocaleDateString("sv-SE", { timeZone: "Africa/Lagos" }))
     )
       throw new Error();
     const property = student
@@ -55,6 +56,7 @@ export async function requestChange(form: FormData) {
         property_id: property,
         booking_id: student ? id : null,
         kind,
+        price_target: price ? target : null,
         details,
         amount_naira: price ? amount : null,
         effective_on: price ? date : null,
