@@ -21,6 +21,7 @@ mock.module("next/navigation.js", {
 mock.module(file("src/lib/data/admin.ts"), {
   namedExports: { requireAdmin: async () => { if (!authorized) throw new Error("forbidden"); } },
 });
+mock.module(file("src/lib/admin/rest.ts"), { namedExports: { adminRest: async (...args) => (await import("../src/lib/supabase/secret-rest.ts")).supabaseSecretRest(...args) } });
 mock.module(file("src/lib/supabase/secret-rest.ts"), {
   namedExports: { supabaseSecretRest: async (...args) => { calls.push(args); return 3; } },
 });

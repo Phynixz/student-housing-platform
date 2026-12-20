@@ -1,5 +1,6 @@
 "use server";
 
+import { canAccess, staffHome } from "@/lib/admin/permissions";
 import { redirect } from "next/navigation";
 
 import {
@@ -23,8 +24,9 @@ export async function adminSignIn(formData: FormData) {
     redirect(signInError("Enter your admin email and password.", nextPath));
   }
 
-  if (!verifyAdminCredentials(email, password)) {
-    const configured =
+  const valid = verifyAdminCredentials(email, password);
+  if (!valid) {
+    const configured = process.env.ADMIN_STAFF_JSON ||
       process.env.ADMIN_LOGIN_EMAIL?.trim() &&
       process.env.ADMIN_LOGIN_PASSWORD;
     redirect(
@@ -37,13 +39,15 @@ export async function adminSignIn(formData: FormData) {
     );
   }
 
+  let destination = nextPath;
   try {
-    await createAdminSession();
+    const role = await createAdminSession(email);
+    if (!canAccess(role, nextPath)) destination = staffHome(role);
   } catch {
     console.error("Admin session creation failed.");
     redirect(signInError("Sign-in is temporarily unavailable. Please try again later.", nextPath));
   }
-  redirect(nextPath);
+  redirect(destination);
 }
 
 export async function adminSignOut() {

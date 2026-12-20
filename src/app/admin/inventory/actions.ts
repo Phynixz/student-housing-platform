@@ -1,9 +1,10 @@
 "use server";
 
+import { adminRest as supabaseSecretRest } from "@/lib/admin/rest";
 import { redirect } from "next/navigation";
 
 import { requireAdmin } from "@/lib/data/admin";
-import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
+
 
 type RedirectKind = "message" | "error";
 type InventorySection = "sessions" | "rooms";

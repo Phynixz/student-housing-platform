@@ -1,3 +1,4 @@
+import { canAccess } from "@/lib/admin/permissions";
 import "server-only";
 
 import { NextResponse } from "next/server";
@@ -7,8 +8,7 @@ import { getCurrentProvider } from "@/lib/data/providers";
 import { getPrivateStorageObject, supabaseSecretRest } from "@/lib/supabase/secret-rest";
 import { PROPERTY_IMAGE_BUCKET } from "@/lib/property-images";
 
-const uuidPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 interface PropertyImageRecord {
@@ -30,11 +30,7 @@ function isValidStoragePath(path: string) {
     (parts.length === 2 || parts.length === 3) &&
     uuidPattern.test(parts[0]) &&
     parts.every(
-      (part) =>
-        part.length > 0 &&
-        part !== "." &&
-        part !== ".." &&
-        /^[A-Za-z0-9._-]+$/.test(part),
+      (part) => part.length > 0 && part !== "." && part !== ".." && /^[A-Za-z0-9._-]+$/.test(part),
     ) &&
     /\.(jpe?g|png|webp)$/i.test(parts[parts.length - 1])
   );
@@ -47,17 +43,14 @@ function unavailableImage() {
   });
 }
 
-export async function servePropertyImage(
-  request: Request,
-  adminOnly = false,
-) {
+export async function servePropertyImage(request: Request, adminOnly = false) {
   const path = new URL(request.url).searchParams.get("path") ?? "";
   if (!isValidStoragePath(path)) {
     return unavailableImage();
   }
 
   const adminSession = adminOnly ? await getAdminSession() : null;
-  if (adminOnly && !adminSession) {
+  if (adminOnly && (!adminSession || !canAccess(adminSession.role, "/admin/reviews"))) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
 
@@ -79,8 +72,7 @@ export async function servePropertyImage(
     }
 
     const isPublic =
-      property.publication_status === "published" &&
-      property.verification_status === "verified";
+      property.publication_status === "published" && property.verification_status === "verified";
     let isOwner = false;
 
     if (!adminOnly && !isPublic) {

@@ -1,3 +1,5 @@
+import type { Reply } from "@/components/SupportThread";
+import { canAccess, staffHome } from "@/lib/admin/permissions";
 import "server-only";
 
 import { redirect } from "next/navigation";
@@ -24,6 +26,8 @@ export interface AdminSupportRequest {
   id: string;
   contact_email: string;
   category: "account" | "property" | "inspection" | "payment" | "privacy" | "other";
+  support_messages: Reply[];
+  support_assignments: { staff: string } | null;
   subject: string;
   message: string;
   status: "open" | "in_progress" | "resolved" | "dismissed";
@@ -89,7 +93,8 @@ interface ListingDetailStatus {
   photos_published_at: string | null;
 }
 
-const PROPERTY_EVIDENCE_SELECT = "id,name,slug,description,area,distance_label,publication_status,verification_status,created_at,updated_at,providers(id,display_name,provider_type,verification_status),universities(id,name),property_images(id,storage_path,alt_text,sort_order),room_types(id,name,annual_rent,property_fees(id,label,amount,required)),property_amenities(amenities(name,category))";
+const PROPERTY_EVIDENCE_SELECT =
+  "id,name,slug,description,area,distance_label,publication_status,verification_status,created_at,updated_at,providers(id,display_name,provider_type,verification_status),universities(id,name),property_images(id,storage_path,alt_text,sort_order),room_types(id,name,annual_rent,property_fees(id,label,amount,required)),property_amenities(amenities(name,category))";
 
 export async function requireAdmin(nextPath = "/admin/reviews") {
   const session = await getAdminSession();
@@ -97,30 +102,30 @@ export async function requireAdmin(nextPath = "/admin/reviews") {
   if (!session) {
     redirect(`/admin/sign-in?next=${encodeURIComponent(nextPath)}`);
   }
+  if (!canAccess(session.role, nextPath)) redirect(staffHome(session.role));
+  return session;
 }
 
-export async function getAdminPropertyReports() {
-  await requireAdmin();
+export async function getAdminPropertyReports(propertyId?: string) {
+  await requireAdmin("/admin/operations");
 
   return supabaseSecretRest<AdminPropertyReport[]>(
-    "reports?status=in.(open,reviewing)&select=id,reason,details,status,created_at,properties(id,name,slug,area)&order=created_at.asc",
+    "reports?status=in.(open,reviewing)&select=id,reason,details,status,created_at,properties(id,name,slug,area)&order=created_at.asc" +
+      (propertyId ? "&property_id=eq." + encodeURIComponent(propertyId) : ""),
   );
 }
 
 export async function getAdminSupportRequests(): Promise<AdminSupportQueue> {
-  await requireAdmin();
+  await requireAdmin("/admin/operations");
 
   try {
     const requests = await supabaseSecretRest<AdminSupportRequest[]>(
-      "support_requests?status=in.(open,in_progress)&select=id,contact_email,category,subject,message,status,created_at&order=created_at.asc",
+      "support_requests?status=in.(open,in_progress)&select=id,contact_email,category,subject,message,status,created_at,support_messages(id,sender,message,created_at),support_assignments(staff)&support_messages.order=created_at.asc&order=updated_at.desc",
     );
 
     return { status: "available", requests };
   } catch (error) {
-    if (
-      error instanceof Error &&
-      /"code"\s*:\s*"PGRST205"/.test(error.message)
-    ) {
+    if (error instanceof Error && /"code"\s*:\s*"PGRST205"/.test(error.message)) {
       return { status: "unavailable", reason: "missing_live_table" };
     }
 
@@ -140,21 +145,28 @@ export async function getPendingPropertyReviews() {
   await requireAdmin();
 
   return supabaseSecretRest<PendingPropertyReview[]>(
-    "properties?publication_status=eq.pending_review&select=" + PROPERTY_EVIDENCE_SELECT + "&order=updated_at.asc",
+    "properties?publication_status=eq.pending_review&select=" +
+      PROPERTY_EVIDENCE_SELECT +
+      "&order=updated_at.asc",
   );
 }
 
-export async function getListingDetailStatuses(propertyIds: string[]): Promise<Map<string, ListingDetailStatus | null>> {
+export async function getListingDetailStatuses(
+  propertyIds: string[],
+): Promise<Map<string, ListingDetailStatus | null>> {
   await requireAdmin();
   if (propertyIds.length === 0) return new Map();
 
-  const rows = await supabaseSecretRest<Array<{
-    id: string;
-    property_detail_submissions: ListingDetailStatus[];
-  }>>(
-    "properties?id=in.(" + propertyIds.map(encodeURIComponent).join(",") +
-    ")&select=id,property_detail_submissions(status,photo_paths,photos_published_at)" +
-    "&property_detail_submissions.order=updated_at.desc,id.desc&property_detail_submissions.limit=1",
+  const rows = await supabaseSecretRest<
+    Array<{
+      id: string;
+      property_detail_submissions: ListingDetailStatus[];
+    }>
+  >(
+    "properties?id=in.(" +
+      propertyIds.map(encodeURIComponent).join(",") +
+      ")&select=id,property_detail_submissions(status,photo_paths,photos_published_at)" +
+      "&property_detail_submissions.order=updated_at.desc,id.desc&property_detail_submissions.limit=1",
   );
   return new Map(rows.map((row) => [row.id, row.property_detail_submissions[0] ?? null]));
 }
@@ -177,7 +189,8 @@ interface ListingActivity {
 }
 
 export async function getRecentListingActivity() {
-  await requireAdmin("/admin/operations");
+  const session = await requireAdmin("/admin/operations");
+  if (!canAccess(session.role, "/admin/reviews")) return null;
   try {
     return await supabaseSecretRest<ListingActivity[]>(
       "verification_events?select=id,action,notes,created_at,properties(name),providers(display_name)&order=created_at.desc,id.desc&limit=20",

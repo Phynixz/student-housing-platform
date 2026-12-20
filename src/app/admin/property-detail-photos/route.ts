@@ -1,20 +1,18 @@
+import { canAccess } from "@/lib/admin/permissions";
 import { getAdminSession } from "@/lib/admin/admin-session";
 import { PROPERTY_DETAIL_STAGING_BUCKET } from "@/lib/property-images";
-import {
-  getPrivateStorageObject,
-  supabaseSecretRest,
-} from "@/lib/supabase/secret-rest";
+import { getPrivateStorageObject, supabaseSecretRest } from "@/lib/supabase/secret-rest";
 
 export async function GET(request: Request) {
-  if (!(await getAdminSession())) {
+  const session = await getAdminSession();
+  if (!session || !canAccess(session.role, "/admin/reviews")) {
     return new Response("Agency authentication required.", { status: 401 });
   }
 
   const url = new URL(request.url);
   const submissionId = url.searchParams.get("submissionId") ?? "";
   const path = url.searchParams.get("path") ?? "";
-  const uuidPattern =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuidPattern.test(submissionId)) {
     return new Response("Invalid submission.", { status: 400 });
   }
