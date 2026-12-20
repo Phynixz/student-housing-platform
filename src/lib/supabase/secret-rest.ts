@@ -78,7 +78,9 @@ export async function supabaseSecretRest<T>(path: string, options: SecretRestOpt
     return undefined as T;
   }
 
-  return (await response.json()) as T;
+  // PostgREST also returns an empty 201 for inserts with return=minimal.
+  const content = await response.text();
+  return content ? (JSON.parse(content) as T) : (undefined as T);
 }
 
 export async function uploadApplicationDocument(path: string, mime: string, file: File) {
