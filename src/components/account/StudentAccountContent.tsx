@@ -1,3 +1,7 @@
+import { getBookingAttempts } from "@/lib/data/room-bookings";
+import SupportContent from "@/components/SupportContent";
+import Applications from "./Applications";
+import AccountUpdates from "@/components/AccountUpdates";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -95,14 +99,14 @@ export default async function StudentAccountContent({
   const query = await searchParamsPromise;
 
   if (profile?.role === "admin") {
-    redirect("/admin/reviews");
+    redirect("/admin");
   }
 
   if (profile?.role === "provider") {
-    redirect("/list-property");
+    redirect("/provider");
   }
 
-  const [{ savedHomes, inspections }, universities, paymentResult, bookings, support, checkouts] =
+  const [{ savedHomes, inspections }, universities, paymentResult, bookings, support, checkouts, history] =
     await Promise.all([
       section === "overview" || section === "compare" || section === "inspections"
         ? getStudentDashboardData()
@@ -125,6 +129,7 @@ export default async function StudentAccountContent({
         ? getStudentSupportRequests(user.id).catch(() => ({ status: "unavailable" as const }))
         : undefined,
       section === "payments" ? getStudentCheckouts() : { status: "available" as const, checkouts: [] },
+      section==="payments"?getBookingAttempts().catch(()=>null):[],
     ]);
   const payments = paymentResult.payments;
   const displayName =
@@ -295,8 +300,8 @@ export default async function StudentAccountContent({
             Explore homes
           </Link>
         </header>
-        <nav aria-label="Main student sections" className="grid grid-cols-2 border-b border-[var(--border)] bg-white px-2 min-[360px]:grid-cols-4 min-[1200px]:hidden">
-          {accountSections.slice(0, 4).map(({ href, label, id }) => (
+        <nav aria-label="Main student sections" className="grid grid-cols-2 border-b border-[var(--border)] bg-white px-2 min-[360px]:grid-cols-4 md:grid-cols-7 min-[1200px]:hidden">
+          {accountSections.map(({ href, label, id }) => (
             <Link
               key={id}
               href={href}
@@ -310,6 +315,7 @@ export default async function StudentAccountContent({
 
         <main id="student-content" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 xl:px-10 xl:py-10">
           <div className="min-w-0">
+      {section === "overview" && <AccountUpdates />}
       {section === "overview" ? (
         <StudentAccountOverview
           name={displayName.split(/\s+/)[0]}
@@ -449,32 +455,13 @@ export default async function StudentAccountContent({
             </ActionSubmitButton>
           </div>
         </form>
-        <p className="mt-5 text-sm text-[var(--muted)]">
-          Need help with your account?{" "}
-          <Link
-            href="/support"
-            className="font-semibold text-[var(--forest)] underline underline-offset-4"
-          >
-            Contact support
-          </Link>
-          .
-        </p>
+        <SupportContent embedded searchParams={Promise.resolve({})} />
       </section>
       ) : null}
 
       {section === "application" ? (
         <section className="mt-8 space-y-6">
-          <div
-            role="status"
-            className="rounded-lg border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-950"
-          >
-            <p className="font-bold">Applications are currently unavailable</p>
-            <p className="mt-1">You can still check room availability and create a room hold.</p>
-            <Link href="/book" className="mt-3 inline-flex min-h-11 items-center rounded-md bg-[var(--ink)] px-4 font-semibold text-white hover:bg-[var(--emerald)]">
-              Start a booking
-            </Link>
-          </div>
-
+          <Applications />
           <section className="border-y border-[var(--border)] bg-white/70 p-5 sm:p-6">
             <h3 className="text-lg font-bold text-[var(--forest)]">
               Matched student profile
@@ -855,9 +842,7 @@ export default async function StudentAccountContent({
                             name="requestId"
                             value={item.id}
                           />
-                          <button className="text-sm font-semibold text-red-700 underline underline-offset-4">
-                            Cancel inspection request
-                          </button>
+                          <ActionSubmitButton confirmMessage="Cancel this inspection request?" pendingText="Cancelling..." className="text-sm font-semibold text-red-700 underline underline-offset-4">Cancel inspection request</ActionSubmitButton>
                         </form>
                       </div>
                     ) : null}
@@ -934,7 +919,7 @@ export default async function StudentAccountContent({
       </section>
       ) : null}
 
-      {section === "payments" ? <StudentPaymentAttempts result={bookings} checkouts={checkouts} /> : null}
+      {section === "payments" ? <StudentPaymentAttempts history={history} result={bookings} checkouts={checkouts} /> : null}
 
           </div>
         </main>

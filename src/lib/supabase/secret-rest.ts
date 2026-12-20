@@ -10,9 +10,7 @@ function getSupabaseSecretKey() {
   const key = process.env.SUPABASE_SECRET_KEY?.trim();
 
   if (!key) {
-    throw new Error(
-      "SUPABASE_SECRET_KEY is not configured on the server.",
-    );
+    throw new Error("SUPABASE_SECRET_KEY is not configured on the server.");
   }
 
   return key;
@@ -34,11 +32,7 @@ export async function getPrivateStorageObject(bucket: string, path: string) {
   );
 }
 
-export async function copyStorageObject(
-  sourceBucket: string,
-  destinationBucket: string,
-  path: string,
-) {
+export async function copyStorageObject(sourceBucket: string, destinationBucket: string, path: string) {
   const secretKey = getSupabaseSecretKey();
   const response = await fetch(`${supabasePublicConfig.url}/storage/v1/object/copy`, {
     method: "POST",
@@ -59,10 +53,7 @@ export async function copyStorageObject(
   }
 }
 
-export async function supabaseSecretRest<T>(
-  path: string,
-  options: SecretRestOptions = {},
-): Promise<T> {
+export async function supabaseSecretRest<T>(path: string, options: SecretRestOptions = {}): Promise<T> {
   const secretKey = getSupabaseSecretKey();
   const { prefer, headers, ...requestOptions } = options;
 
@@ -88,4 +79,30 @@ export async function supabaseSecretRest<T>(
   }
 
   return (await response.json()) as T;
+}
+
+export async function uploadApplicationDocument(path: string, mime: string, file: File) {
+  const response = await fetch(
+    supabasePublicConfig.url + "/storage/v1/object/application_documents/" + path,
+    {
+      method: "POST",
+      headers: { apikey: getSupabaseSecretKey(), "Content-Type": mime },
+      body: file,
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) throw new Error("Upload failed.");
+}
+
+// Only called for a freshly generated path when the database rejected the attachment.
+export async function discardUnattachedEvidence(path: string) {
+  const response = await fetch(
+    supabasePublicConfig.url + "/storage/v1/object/application_documents/" + path,
+    {
+      method: "DELETE",
+      headers: { apikey: getSupabaseSecretKey() },
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) console.error("Could not clean up unattached evidence.");
 }

@@ -289,3 +289,14 @@ test("tenant overview highlights a confirmed stay only while its session is rele
   assert.doesNotMatch(renderOverview("2000-01-01"), /Confirmed accommodation/);
   assert.match(renderOverview("2000-01-01"), /Booking in progress/);
 });
+
+test("payment history lists every attempt and matches receipts by reference",()=>{
+  const result={status:"available",bookings:[{...booking,payment_reference:"second",payment_status:"succeeded"}]};
+  const history=["second","first"].map((provider_reference,i)=>({booking_id:booking.booking_id,provider_reference,status:i?"failed":"succeeded",created_at:"2026-01-01T00:00:00Z"}));
+  const checkouts={status:"available",checkouts:[{booking_id:booking.booking_id,reference:"second",gateway_status:"success",verified_at:"2026-01-02T00:00:00Z",tenant_booking_payment_attempts:{status:"succeeded"},exact_room_payment_obligations:{amount_kobo:12300}}]};
+  const html=renderToStaticMarkup(React.createElement(StudentPaymentAttempts,{result,history,checkouts}));
+  assert.match(html,/first/);
+  assert.match(html,/second/);
+  assert.equal(html.match(/View receipt/g)?.length,1);
+  assert.doesNotMatch(html,/receipt\?reference=first/);
+});

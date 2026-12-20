@@ -43,30 +43,21 @@ export async function getStudentExactRoomBookings() {
   }
 }
 
-export async function createExactRoomHold(
-  propertyRoomId: string,
-  idempotencyKey: string,
-) {
-  return supabaseAuthenticatedRest<string>(
-    "rpc/create_exact_room_hold_for_property_room",
-    {
-      method: "POST",
-      body: JSON.stringify({
-        p_property_room_id: propertyRoomId,
-        p_idempotency_key: idempotencyKey,
-      }),
-    },
-  );
+export async function createExactRoomHold(propertyRoomId: string, idempotencyKey: string) {
+  return supabaseAuthenticatedRest<string>("rpc/create_exact_room_hold_for_property_room", {
+    method: "POST",
+    body: JSON.stringify({
+      p_property_room_id: propertyRoomId,
+      p_idempotency_key: idempotencyKey,
+    }),
+  });
 }
 
 export async function getExactRoomBooking(bookingId: string) {
-  const rows = await supabaseAuthenticatedRest<ExactRoomBooking[]>(
-    "rpc/get_own_exact_room_booking",
-    {
-      method: "POST",
-      body: JSON.stringify({ p_booking_id: bookingId }),
-    },
-  );
+  const rows = await supabaseAuthenticatedRest<ExactRoomBooking[]>("rpc/get_own_exact_room_booking", {
+    method: "POST",
+    body: JSON.stringify({ p_booking_id: bookingId }),
+  });
   const booking = rows[0];
   if (!booking || booking.status !== "allocated") return booking ?? null;
 
@@ -81,24 +72,35 @@ export async function getExactRoomBooking(bookingId: string) {
   return {
     ...booking,
     allocation_confirmed: Boolean(
-      claims[0]?.occupancy_slot_id &&
-      claims[0].occupancy_slot_id === allocations[0]?.occupancy_slot_id,
+      claims[0]?.occupancy_slot_id && claims[0].occupancy_slot_id === allocations[0]?.occupancy_slot_id,
     ),
   };
 }
 
-export async function findExactRoomBooking(
-  roomId: string,
-  key: string,
-) {
-  return supabaseAuthenticatedRest<string | null>(
-    "rpc/get_own_exact_room_booking_by_request_key",
-    {
-      method: "POST",
-      body: JSON.stringify({
-        p_property_room_id: roomId,
-        p_idempotency_key: key,
-      }),
-    },
-  );
+export async function findExactRoomBooking(roomId: string, key: string) {
+  return supabaseAuthenticatedRest<string | null>("rpc/get_own_exact_room_booking_by_request_key", {
+    method: "POST",
+    body: JSON.stringify({
+      p_property_room_id: roomId,
+      p_idempotency_key: key,
+    }),
+  });
+}
+
+export type BookingAttempt = {
+  booking_id: string;
+  provider_reference: string;
+  status: StudentExactRoomBooking["payment_status"];
+  created_at: string;
+};
+export async function getBookingAttempts() {
+  const attempts: BookingAttempt[] = [];
+  for (;;) {
+    const rows = await supabaseAuthenticatedRest<BookingAttempt[]>(
+      "tenant_booking_payment_attempts?select=booking_id,provider_reference,status,created_at&order=created_at.desc,id.desc&limit=500&offset=" +
+        attempts.length,
+    );
+    attempts.push(...rows);
+    if (rows.length < 500) return attempts;
+  }
 }
