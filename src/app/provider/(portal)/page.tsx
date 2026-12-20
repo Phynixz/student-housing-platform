@@ -1,3 +1,4 @@
+import AccountUpdates from "@/components/AccountUpdates";
 import Link from "next/link";
 import Image from "next/image";
 import type { Metadata } from "next";
@@ -94,6 +95,7 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
 
   return (
     <div className="space-y-8">
+      <AccountUpdates />
       <PageHeader
         eyebrow={provider.display_name?.trim() || "Landlord portal"}
         title="Listing workspace"
