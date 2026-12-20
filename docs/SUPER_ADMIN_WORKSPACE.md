@@ -1,38 +1,67 @@
 # Super-admin workspace
 
-The agency dashboard links to open decisions and exceptions. The property register covers publication and verification across property records. Listing reviews handle provider verification, publication decisions and property detail submissions. Sessions and rooms share the inventory workspace. Support cases, reported listings and moderation events share Operations. Checkout attempts, exact allocations and provider account setup share Payments.
+## Rollout
 
-Approving property details also publishes the listing once its photos are processed, the landlord is verified, and the listing meets its readiness requirements. If processing or publication fails, the agency can retry from the approved submission. Existing approved but unpublished submissions can be published from the same review screen; they are not published automatically in bulk.
+Apply the existing migration chain, including the following migrations in order, before deploying the updated routes. Test in staging with private Storage, PostgREST and the existing pg_cron installation enabled.
 
-Publication requires a description of at least 20 characters, at least one listing photo and an approved room type. Physical room availability remains a separate agency-managed step.
+1. `202612200001_admin_operations.sql` adds private support and report resolutions and property-specific checkout reads.
+2. `202612200002_agency_records.sql` adds audited operations, application metadata, inspection messages and staff notifications.
+3. `202612200003_agency_queries.sql` adds directory search, reports, reservation monitoring, and the minute-by-minute hold deadline observer. This observer records notices only.
+4. `202612200004_portal_foundation.sql` adds count queries, payout operator attribution and the shared sign-in limiter. Deploy the migration before updating sign-in. Five failed attempts for an email within fifteen minutes lock that account for fifteen minutes. When the database is unavailable, sign-in fails closed.
+5. `202612200005_application_review.sql` adds a private application_documents bucket, required passport photos, evidence versions, document decisions and student notifications. Existing files in application-documents remain accessible through the logged handlers.
+6. `202612200006_portal_operations.sql` adds the private agency-publications bucket, property and stay requests, verified-room oversight, approved cost reporting and agency publication records.
 
-The property register opens the evidence for a published listing. Its Disable listing control is unavailable until the agency backend supports an audited published-to-unpublished transition. The existing atomic review operation accepts decisions on pending listings.
+7. `202612200007_case_permissions.sql` gives the service role explicit case closure access.
+8. `202612200008_agency_staff.sql` adds the private staff directory, session revocation and audit triggers.
+9. `202612200009_scheduled_prices.sql` schedules approved price updates every five minutes.
+10. `202612200010_finance_review.sql` adds financial reviews, draft terms, conditional checkout splits and settlement reporting.
 
-## Implemented surfaces
+## Staff access
 
-| Area | What the application supports | Data boundary |
-| --- | --- | --- |
-| Property register and listing reviews | Search property, area, institution and named provider. Filter the register by publication state. Inspect individual listing evidence, verify providers, publish or reject a listing, and approve, return or reject proposed property details. | The listing row shows its last update because the listing record has no dedicated submission timestamp. Detail submissions have a submitted date and their own decision history. A published state alone does not establish bookability. The register shows up to 1,000 results and discloses when more exist. |
-| Sessions and rooms | Per-university sessions, dates and status. Physical room registration, occupancy arrangement, maximum occupancy, features, verification and operational status. | Verified capacity is a limit. Actual session occupancy depends on holds and allocations. |
-| Students and landlords | Checkout evidence links a student to a room and academic session. The property register links providers to properties. Provider verification and payout-account setup use their existing controls. | Separate student and landlord directories, private applications and operational document access require purpose-specific reads and access policy. The application route remains owned by the application workflow. |
-| Bookings and payments | The existing exact-room checkout queue shows pending and failed attempts, verified outcomes, booking state and the matched automatic allocation. Exceptions lead to the existing reconciliation action. | The queue includes checkouts. A reservation that never starts checkout needs a separate read. Allocation remains automatic and bound to the original room and slot. Verified payment and confirmed allocation remain distinct. |
-| Support and property reports | Active queues with search, status filters and expandable case details. Existing actions move cases into review or progress, resolve them or dismiss them. | Current support rows do not expose an assigned staff member, message thread or resolution history. Availability depends on the configured support table. |
-| Moderation history | Operations shows the latest 20 recorded provider and listing verification events. The property-detail reviewer shows per-submission review history and feedback. | The existing events cover specific moderation actions. Legacy environment-admin records may lack an attributable staff identity. |
+For a fresh installation configure an owner with `ADMIN_LOGIN_EMAIL` and `ADMIN_LOGIN_PASSWORD` or supply a JSON array of email, password and role entries through `ADMIN_STAFF_JSON`. A successful bootstrap login imports missing identities with salted scrypt hashes. Existing rows always take precedence, including disabled accounts. Environment changes do not override an existing password. After confirming named owner access, retire unused bootstrap credentials. Existing sessions must sign in again on upgrade.
 
-## Follow-up assessment
+An owner can open **Staff access** at `/admin/staff` to add a named staff member, change roles, suspend access or set a temporary password. Share the temporary password privately. The staff member selects **Use a temporary password** on the admin sign-in page and chooses a different password before signing in. No invite email is sent. Changes rotate the session version, which is checked on every authenticated request. An owner cannot change their own access. Use a second owner for recovery. The history link shows audit events without passwords or password hashes.
 
-| Capability | Assessment and dependency |
+| Role | Workspace access |
 | --- | --- |
-| Administrative audit trail | Existing moderation events are usable today. Agency-wide coverage needs an authorized event read model, consistent actor attribution and decisions on access, taxonomy and retention. |
-| Advanced property, landlord and student search | Property and provider-name filters work on the loaded register and active queues. Indexed, server-side search and independent account directories need scoped reads and rules for sensitive fields. |
-| Property performance reports | Existing listing state and room records support counts. Performance reporting needs agreed measures and an authorized aggregate data source. |
-| Room occupancy reports | Capacity and exact allocations exist. A complete report needs room-slot totals by session and a read that separates held, occupied and unavailable slots. |
-| Operational exception monitoring | Open reports, support, capacity checks and checkout exceptions are visible. Continuous monitoring needs coverage for pre-checkout holds, retry history and approved escalation rules. |
-| Payment reconciliation visibility | Available through the existing exact-room read and retry. Reversal, settlement and refunds remain subject to founder decisions F-08 and F-09. |
-| Exportable reports | Needs approved columns, access controls, redaction, audit and retention rules. |
-| Notification centre | Dashboard queues show outstanding work. Persisted notifications need a delivery and acknowledgment model with agreed recipients and triggers. |
-| Administrative activity history | Implemented for moderation events and property detail decisions. Session, room, support, payment and administrative access history require the broader attributed audit read. |
-| Review turnaround monitoring | Detail submission and review timestamps can support elapsed-time reporting. Listing turnaround needs a reliable submission timestamp. Team targets and escalation thresholds require an operating decision. |
+| owner | All areas, agency overview, audit trail, aggregate CSV downloads |
+| manager | Clients, students, property and provider reviews, inventory, applications, inspections, support, maintenance, reports |
+| finance | Payment attempts, holds, reconciliation and payout setup |
+| support | Inspections, support, property reports and maintenance |
+
+All roles have their own notification inbox, limited to their queues. Server routes, actions and sensitive file handlers enforce access. The admin email identifies the operator in new audit events. Shared owner credentials can identify only the shared account.
+
+## Operational workflows
+
+- The property register and provider directory search across the database in pages of 12. The student tab exposes name, institution, join date and scoped booking history. It links to the student's applications. Contact and private document fields are excluded from student directory results.
+- The property evidence view links to active reports, inspections and checkout attempts by property ID. Disabling a listing requires confirmation and a reason. It archives the published listing, checks the expected version, and records the decision atomically. Existing stays remain unchanged. There is no restore action.
+- Applications are optional and independent of room holds and checkout. Students select a room type in an open institutional session. Agency reviewers can record eligibility, decline, or request evidence with feedback. Each new application requires a passport photo. The student can add or replace evidence until the application is decided. JPEG, PNG and WebP photos must be 300 to 4096 pixels per side, with width between 65% and 100% of height. Files are limited to 900,000 bytes. Enrollment letters and IDs may also be PDFs. The server checks image dimensions and removes image metadata. Approval requires a reviewed passport and approval of all current evidence. Students and authorized staff have logged access. No public object URLs, automated purges or retention deadlines are provided.
+- Support staff can assign open cases and exchange messages with signed-in customers through /support. An internal note is required to resolve or dismiss a support case or report. History shows the latest 100 decisions and the staff member recorded in the audit log. A property filter limits decisions to that property's reports.
+- Inspection changes create in-app notifications on both account dashboards. The inspection queues search up to 200 open and 200 closed records. No external messaging provider is used.
+- Current tenants can report maintenance from the account dashboard. Operations staff record assessment, assignment, progress and completion. The tenant and associated provider see progress. This workflow does not authorize expenditure, release a slot or change inventory.
+- The staff inbox shows the latest 100 unacknowledged events. Acknowledgment is per staff email and independent of case state. New events start at deployment. The owner audit view pages through recorded changes and can filter by record ID. It stores actor, event type, affected record, time and limited detail. Background actions may appear as service or system. No historical identities are inferred.
+- Payments separates checkout attempts from reservations. Up to 500 active and 500 recent outcomes refresh every minute while the tab is visible. Retry history records agency verification requests and their outcomes going forward. A missed deadline for an uninitiated hold is a notice only. Pending and uncertain payments remain protected.
+- Property reports count all inspections, active reports and allocated bookings. Review hours measure the latest submission to decision or current time. Missing historic dates stay blank. Session occupancy uses date overlaps and counts each slot once, prioritizing allocation, active claim, unavailable inventory, then free capacity. Free slots are subject to other booking rules. Owner CSVs contain aggregate columns only. Download events are logged.
+
+## Property and stay requests
+
+Providers can open an individual property to inspect verified room capacity, session occupancy, confirmed occupant names and stay dates, and maintenance updates. They can request corrections, pause or archival, media and name changes, and submit dated rent and fee proposals. The student Bookings section displays confirmed stays, requested renewals and transfers, and published PDFs. Operations staff can record previously approved maintenance expenditure without initiating a payment.
+
+The property register shows pending requests. Open a property to record a decision, send feedback or publish a PDF to the property provider or a single confirmed stay. A price proposal names one room type or fee. Approved changes take effect on the specified Lagos date or immediately on late approval. For the same target the latest due date wins, followed by the latest review. Replaced or renamed targets require review. Earlier quotes remain unchanged. Transfers and renewals stay review-only. Publishing a PDF requires explicit recipient confirmation. Application evidence is kept in separate buckets and is never included in these downloads.
+
+## Verification and open decisions
+
+Run the SQL tests in a disposable migrated database. Verify staff access with each role, a student and a landlord before rollout. Check document upload, owner-only reads and staff logging with real Storage and confirm that the database gateway forwards the server-supplied agency actor header. Confirm the hold monitor is scheduled and exercise the existing payment-provider integration in test mode.
+
+## Financial reviews
+
+Students can request cancellation or refund review from Bookings. Owners and finance staff respond from **Financial review** under Payments. The student sees the reply. Signed payment exceptions and verified reversals go to separate internal cases. Closing a review leaves the payment and room allocation unchanged.
+
+Owners and finance staff may save provider-specific commission and fee drafts. Portal roles cannot approve or activate terms. The private approval table is initially empty. The checkout integration supports mode-specific Paystack subaccounts, a fixed transaction charge in kobo and an explicit fee bearer. A quote with approved terms records the commission, student fee and provider share. A missing or mismatched destination stops split initialization. Existing quotes retain their original amounts.
+
+Only record ledger entries after checking the external statement, reference, date, amount and property owner. These entries appear on the landlord's Reports page. Verified collections are separate from payouts and maintenance reserve entries. A missing statement does not imply a zero balance. The portal does not send money, fund reserves or submit processor refunds.
+
+Outstanding decisions include mid-session transfers and associated adjustments, maintenance spending thresholds, document purpose and retention schedules, audit retention and escalation rules, and financial workflows F-08 and F-09. Live split activation, automated refunds, payouts and reassignment remain pending.
 
 ## Documentation basis
 
