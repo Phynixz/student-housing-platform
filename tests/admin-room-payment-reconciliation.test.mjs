@@ -14,12 +14,14 @@ registerHooks({
 });
 
 let authorized = true;
+const audit=[];
+mock.module(file("src/lib/admin/rest.ts"),{namedExports:{adminRest:async (_,options)=>audit.push(JSON.parse(options.body))}});
 let verify;
 mock.module("next/navigation.js", {
   namedExports: { redirect: (url) => { throw new Error(`REDIRECT:${url}`); } },
 });
 mock.module(file("src/lib/data/admin.ts"), {
-  namedExports: { requireAdmin: async () => { if (!authorized) throw new Error("forbidden"); } },
+  namedExports: { requireAdmin: async () => { if (!authorized) throw new Error("forbidden"); return {email:"finance@example.test"}; } },
 });
 mock.module(file("src/lib/payments/exact-room.ts"), {
   namedExports: { verifyAndAllocateExactRoom: (...args) => verify(...args) },
@@ -44,5 +46,7 @@ test("admin reconciliation independently verifies and reports unresolved allocat
   const calls = [];
   verify = async (...args) => { calls.push(args); return { status: "allocation_pending" }; };
   await assert.rejects(reconcileRoomPayment(form()), /allocation\+still\+needs\+reconciliation/i);
+  assert.deepEqual(audit.map(event=>event.action),["started","allocation_pending"]);
+  assert.equal(audit[1].actor,"finance@example.test");
   assert.deepEqual(calls, [[reference, { admin: true }]]);
 });

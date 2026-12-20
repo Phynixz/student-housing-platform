@@ -1,3 +1,4 @@
+import { adminRest } from "@/lib/admin/rest";
 import "server-only";
 
 import { randomUUID } from "node:crypto";
@@ -31,7 +32,12 @@ function rpc<T>(name: string, args: Record<string, unknown>) {
   return supabaseSecretRest<T>(`rpc/${name}`, { method: "POST", body: JSON.stringify(args) });
 }
 
-export async function beginExactRoomCheckout(bookingId: string, obligationId: string, studentId: string, email: string) {
+export async function beginExactRoomCheckout(
+  bookingId: string,
+  obligationId: string,
+  studentId: string,
+  email: string,
+) {
   const { mode, callbackUrl } = exactRoomCheckoutConfiguration();
   const checkout = await rpc<CheckoutStart>("begin_exact_room_checkout", {
     p_booking_id: bookingId,
@@ -45,23 +51,35 @@ export async function beginExactRoomCheckout(bookingId: string, obligationId: st
       ? { status: "ready" as const, authorizationUrl: checkout.authorization_url }
       : { status: "pending" as const };
   }
-  if (!Number.isSafeInteger(checkout.amount_kobo) || !checkout.amount_kobo || checkout.amount_kobo <= 0 || checkout.currency !== "NGN") {
+  if (
+    !Number.isSafeInteger(checkout.amount_kobo) ||
+    !checkout.amount_kobo ||
+    checkout.amount_kobo <= 0 ||
+    checkout.currency !== "NGN"
+  ) {
     throw new Error("The stored payment obligation is invalid.");
   }
   try {
-    const initialized = await initializeExactRoomPayment({
-      email,
-      amountKobo: checkout.amount_kobo,
-      reference: checkout.reference,
-      callbackUrl,
-      metadata: {},
-    }, mode);
+    const initialized = await initializeExactRoomPayment(
+      {
+        email,
+        amountKobo: checkout.amount_kobo,
+        reference: checkout.reference,
+        callbackUrl,
+        metadata: {},
+      },
+      mode,
+    );
     const saved = await supabaseSecretRest<Array<{ id: string }>>(
       `exact_room_checkouts?reference=eq.${encodeURIComponent(checkout.reference)}&initialization_status=eq.initializing&select=id`,
       {
         method: "PATCH",
         prefer: "return=representation",
-        body: JSON.stringify({ initialization_status: "ready", authorization_url: initialized.authorizationUrl, updated_at: new Date().toISOString() }),
+        body: JSON.stringify({
+          initialization_status: "ready",
+          authorization_url: initialized.authorizationUrl,
+          updated_at: new Date().toISOString(),
+        }),
       },
     );
     if (saved.length !== 1) throw new Error("The checkout URL could not be persisted.");
@@ -71,7 +89,11 @@ export async function beginExactRoomCheckout(bookingId: string, obligationId: st
     try {
       await supabaseSecretRest(
         `exact_room_checkouts?reference=eq.${encodeURIComponent(checkout.reference)}&initialization_status=eq.initializing`,
-        { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ initialization_status: "uncertain", updated_at: new Date().toISOString() }) },
+        {
+          method: "PATCH",
+          prefer: "return=minimal",
+          body: JSON.stringify({ initialization_status: "uncertain", updated_at: new Date().toISOString() }),
+        },
       );
     } catch {
       console.error("Could not record uncertain checkout initialization.", { reference: checkout.reference });
@@ -80,18 +102,36 @@ export async function beginExactRoomCheckout(bookingId: string, obligationId: st
   }
 }
 
-export async function verifyAndAllocateExactRoom(reference: string, options: { studentId: string; webhookMode?: never; admin?: never } | { webhookMode: ExactRoomPaymentMode; studentId?: never; admin?: never } | { admin: true; studentId?: never; webhookMode?: never }) {
+export async function verifyAndAllocateExactRoom(
+  reference: string,
+  options:
+    | { studentId: string; webhookMode?: never; admin?: never }
+    | { webhookMode: ExactRoomPaymentMode; studentId?: never; admin?: never }
+    | { admin: true; studentId?: never; webhookMode?: never },
+) {
   if (!/^dccr_[a-f0-9]{32}$/.test(reference)) throw new Error("Invalid exact-room payment reference.");
+  const rpc = <T>(name: string, args: object) =>
+    (options.admin ? adminRest : supabaseSecretRest)<T>("rpc/" + name, {
+      method: "POST",
+      body: JSON.stringify(args),
+    });
   const rows = await supabaseSecretRest<StoredCheckout[]>(
     `exact_room_checkouts?reference=eq.${encodeURIComponent(reference)}&select=booking_id,reference,mode,exact_room_payment_obligations!inner(amount_kobo,currency),room_reservations!inner(student_user_id)&limit=1`,
   );
   const checkout = rows[0];
-  if (!checkout || (options.studentId && checkout.room_reservations.student_user_id !== options.studentId) ||
-      (options.webhookMode && checkout.mode !== options.webhookMode)) {
+  if (
+    !checkout ||
+    (options.studentId && checkout.room_reservations.student_user_id !== options.studentId) ||
+    (options.webhookMode && checkout.mode !== options.webhookMode)
+  ) {
     throw new Error("Payment reference not found.");
   }
   const obligation = checkout.exact_room_payment_obligations;
-  if (obligation.currency !== "NGN" || !Number.isSafeInteger(obligation.amount_kobo) || obligation.amount_kobo <= 0) {
+  if (
+    obligation.currency !== "NGN" ||
+    !Number.isSafeInteger(obligation.amount_kobo) ||
+    obligation.amount_kobo <= 0
+  ) {
     throw new Error("Stored payment obligation is invalid.");
   }
   let verification: Awaited<ReturnType<typeof verifyExactRoomPayment>>;
@@ -110,7 +150,8 @@ export async function verifyAndAllocateExactRoom(reference: string, options: { s
     p_gateway_status: verification.status,
     p_transaction_id: verification.transactionId,
   });
-  if (bookingId !== checkout.booking_id) throw new Error("Payment verification returned an unexpected booking.");
+  if (bookingId !== checkout.booking_id)
+    throw new Error("Payment verification returned an unexpected booking.");
   if (verification.status === "failed") return { bookingId, status: "failed" as const };
   if (verification.status !== "success") return { bookingId, status: "pending" as const };
   try {

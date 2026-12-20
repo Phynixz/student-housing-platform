@@ -21,6 +21,7 @@ mock.module(file("src/lib/payments/paystack.ts"), {
     verifyExactRoomPayment: (...args) => gateway.verify(...args),
   },
 });
+mock.module(file("src/lib/admin/rest.ts"), { namedExports: { adminRest: async (...args) => (await import("../src/lib/supabase/secret-rest.ts")).supabaseSecretRest(...args) } });
 mock.module(file("src/lib/supabase/secret-rest.ts"), {
   namedExports: { supabaseSecretRest: (...args) => request(...args) },
 });
