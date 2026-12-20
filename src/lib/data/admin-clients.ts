@@ -1,7 +1,6 @@
 import "server-only";
 
-import { requireAdmin } from "@/lib/data/admin";
-import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
+import { directory, type DirectoryQuery } from "@/lib/data/admin-directory";
 
 export interface AdminClient {
   id: string;
@@ -10,16 +9,19 @@ export interface AdminClient {
   verification_status: string;
   created_at: string;
   profiles: { full_name: string | null; phone: string | null } | null;
-  properties: Array<{ id: string; name: string; area: string; publication_status: string; verification_status: string }>;
+  properties: Array<{
+    id: string;
+    name: string;
+    area: string;
+    publication_status: string;
+    verification_status: string;
+  }>;
 }
 
-export async function getAdminClients() {
-  await requireAdmin("/admin/clients");
-  const clients = await supabaseSecretRest<AdminClient[]>(
-    "providers?select=id,display_name,provider_type,verification_status,created_at,profiles(full_name,phone),properties(id,name,area,publication_status,verification_status)&order=created_at.desc,id.desc&limit=1000",
+export function getAdminClients(params: DirectoryQuery = {}) {
+  return directory<AdminClient>(
+    "clients",
+    params,
+    "id,display_name,provider_type,verification_status,created_at,profiles(full_name,phone),properties(id,name,area,publication_status,verification_status)",
   );
-  const next = clients.length === 1000
-    ? await supabaseSecretRest<{ id: string }[]>("providers?select=id&order=created_at.desc,id.desc&offset=1000&limit=1")
-    : [];
-  return { clients, hasMore: next.length > 0 };
 }

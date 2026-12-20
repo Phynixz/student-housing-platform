@@ -1,3 +1,4 @@
+import PropertyOperations from "@/components/admin/PropertyOperations";
 import DirectorySearch from "@/components/admin/DirectorySearch";
 import type { DirectoryQuery } from "@/lib/data/admin-directory";
 import Link from "next/link";
@@ -131,6 +132,7 @@ async function PropertyRegister({ searchParams }: AdminRegisterPageProps) {
                 ) : null}
               </section>
             </div>
+            <PropertyOperations property={property.id} />
           </>
         ) : null}
       </div>
@@ -153,6 +155,7 @@ async function PropertyRegister({ searchParams }: AdminRegisterPageProps) {
           Verify providers
         </Link>
       </div>
+      <PropertyOperations />
       <DirectorySearch
         results={results}
         label="Search property, area, institution or provider"

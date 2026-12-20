@@ -20,6 +20,7 @@ mock.module(file("src/lib/admin/admin-session.ts"), { namedExports: { getAdminSe
 mock.module(file("src/lib/supabase/secret-rest.ts"), { namedExports: { supabaseSecretRest: async (path, options) => {
   requests.push({ path, options });
   if (fail) throw new Error("private database details");
+  if(path==="rpc/search_directory")return [{id}];
   return path.startsWith("providers?") ? [] : "00000000-0000-4000-8000-000000000001";
 } } });
 const { getAdminClients } = await import("../src/lib/data/admin-clients.ts");
@@ -38,9 +39,11 @@ test("client directory and description edits require an administrator", async ()
 
 test("client directory loads provider accounts with their own properties", async () => {
   requests = [];
-  assert.deepEqual(await getAdminClients(), { clients: [], hasMore: false });
-  assert.match(requests[0].path, /providers\?/);
-  assert.match(requests[0].path, /properties\(id,name,area,publication_status,verification_status\)/);
+  assert.deepEqual(await getAdminClients({q:"Owner",page:"2"}), { rows: [], page:2, more:false,q:"Owner",state:"" });
+  assert.equal(requests[0].path,"rpc/search_directory");
+  assert.equal(JSON.parse(requests[0].options.body).p_offset,12);
+  assert.match(requests[1].path, /providers\?/);
+  assert.match(requests[1].path, /properties\(id,name,area,publication_status,verification_status\)/);
 });
 
 test("description edits carry the expected value and actor to the audited operation", async () => {

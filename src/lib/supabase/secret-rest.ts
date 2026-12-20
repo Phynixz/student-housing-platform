@@ -106,3 +106,13 @@ export async function discardUnattachedEvidence(path: string) {
   );
   if (!response.ok) console.error("Could not clean up unattached evidence.");
 }
+
+export async function uploadPublication(path: string, file: File) {
+  const response = await fetch(supabasePublicConfig.url + "/storage/v1/object/agency-publications/" + path, {
+    method: "POST",
+    headers: { apikey: getSupabaseSecretKey(), "Content-Type": "application/pdf" },
+    body: file,
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Publication failed.");
+}
