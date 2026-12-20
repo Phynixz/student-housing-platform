@@ -1,5 +1,7 @@
 "use server";
 
+import { createHash } from "node:crypto";
+import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
 import { canAccess, staffHome } from "@/lib/admin/permissions";
 import { redirect } from "next/navigation";
 
@@ -25,6 +27,14 @@ export async function adminSignIn(formData: FormData) {
   }
 
   const valid = verifyAdminCredentials(email, password);
+  const account = createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+  const allowed = await supabaseSecretRest<boolean>("rpc/record_staff_login", {
+    method: "POST",
+    body: JSON.stringify({ p_key: account, p_valid: valid }),
+  }).catch(() => null);
+  if (allowed === null)
+    redirect(signInError("Sign-in is temporarily unavailable. Please try again later.", nextPath));
+  if (!allowed) redirect(signInError("Too many failed attempts. Try again in 15 minutes.", nextPath));
   if (!valid) {
     const configured = process.env.ADMIN_STAFF_JSON ||
       process.env.ADMIN_LOGIN_EMAIL?.trim() &&
