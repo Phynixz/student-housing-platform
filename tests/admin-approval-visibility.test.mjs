@@ -7,6 +7,7 @@ import ts from "typescript";
 
 const reactUrl = import.meta.resolve("react");
 const mocks = {
+  "next/navigation": "export function useSearchParams(){return new URLSearchParams({record:'fixture'})}",
   "next/link": `import {createElement} from "${reactUrl}"; export default function Link({href,children,...props}) { return createElement("a",{href,...props},children); }`,
   "next/image": `import {createElement} from "${reactUrl}"; export default function Image({alt}) { return createElement("span",null,alt); }`,
   "@/app/admin/reviews/actions": "export async function approveProperty() {} export async function rejectProperty() {} export async function reviewPropertyDetails() {} export async function verifyProvider() {} export async function verifyProviderForSubmission() {}",

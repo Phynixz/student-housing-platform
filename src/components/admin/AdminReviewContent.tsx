@@ -128,7 +128,7 @@ function LandlordReview({ submissionId, verificationStatus }: { submissionId: st
 export default async function AdminReviewContent({
   searchParams,
 }: AdminReviewContentProps) {
-  await requireAdmin("/admin/reviews");
+  const staff = await requireAdmin("/admin/reviews");
 
   if (!isSupabaseSecretKeyConfigured()) {
     return <AdminDataUnavailable section="Review queues" />;
@@ -222,7 +222,7 @@ export default async function AdminReviewContent({
               detail: (<article className="admin-listing-evidence">
                 <div className="space-y-3">
                   <a href="#listing-decision" className="admin-review-jump">Go to publication decision &darr;</a>
-                  <AdminPropertyEvidence property={property} />
+                  <AdminPropertyEvidence showPayments={staff?.role === "owner"} property={property} />
                 </div>
 
                 <div id="listing-decision" className="admin-evidence-decisions">
@@ -313,7 +313,7 @@ export default async function AdminReviewContent({
                         className="w-full resize-y rounded-xl border border-red-200 px-4 py-3 text-sm outline-none focus:border-red-400"
                       />
                       <ActionSubmitButton
-                        pendingText="Rejecting…"
+                        confirmMessage="Reject this property listing and return it to the provider?" pendingText="Rejecting…"
                         className="w-full rounded-xl border border-red-200 px-4 py-3 text-sm font-bold text-red-700"
                       >
                         Reject property
@@ -641,7 +641,7 @@ export default async function AdminReviewContent({
                                 </ActionSubmitButton>
                                 <ActionSubmitButton
                                   name="decision"
-                                  value="rejected"
+                                  value="rejected" confirmMessage="Reject this property submission?"
                                   pendingText="Rejecting…"
                                   className="min-h-11 rounded-lg border border-red-200 bg-white px-3 py-2.5 text-sm font-semibold text-red-700"
                                 >

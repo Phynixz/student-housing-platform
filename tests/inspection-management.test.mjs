@@ -17,6 +17,7 @@ let result = [{ id: "record" }];
 mock.module("next/navigation.js", { namedExports: { redirect: (url) => { throw new Error(`REDIRECT:${url}`); } } });
 mock.module("next/cache.js", { namedExports: { revalidatePath: () => {} } });
 mock.module(file("src/lib/data/admin.ts"), { namedExports: { requireAdmin: async () => { if (!authorized) throw new Error("forbidden"); } } });
+mock.module(file("src/lib/admin/rest.ts"), { namedExports: { adminRest: async (...args) => (await import("../src/lib/supabase/secret-rest.ts")).supabaseSecretRest(...args) } });
 mock.module(file("src/lib/supabase/secret-rest.ts"), { namedExports: { supabaseSecretRest: async (...args) => { calls.push(args); return result; } } });
 const { updateInspectionStatus } = await import("../src/app/admin/inspections/actions.ts");
 function form(status = "confirmed", previous = "requested") {

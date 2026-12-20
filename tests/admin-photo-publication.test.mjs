@@ -23,6 +23,7 @@ const mocks = {
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === "@/lib/admin/rest") return { url: "data:text/javascript,"+encodeURIComponent(mocks["@/lib/supabase/secret-rest"].replace("function supabaseSecretRest","function adminRest")), shortCircuit:true };
     if (specifier in mocks) {
       return { url: `data:text/javascript,${encodeURIComponent(mocks[specifier])}`, shortCircuit: true };
     }
