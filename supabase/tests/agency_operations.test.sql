@@ -26,7 +26,9 @@ select ok(exists(select from public.search_directory('properties','agency test o
 select ok((select public.disable_listing(id,updated_at,'Reason') from public.properties where slug='agency-test-listing'),'archive once');
 select ok(not (select public.disable_listing(id,updated_at,'Reason') from public.properties where slug='agency-test-listing'),'stale archive rejected');
 select ok(exists(select from public.audit_events where action='archive' and actor='reviewer@example.test'),'archive attributed');
+set local role service_role;
 select ok(public.close_admin_case('support','33333333-3333-4333-8333-333333333393','resolved','fixed'),'close with note');
+reset role;
 select ok(not has_table_privilege('authenticated','public.audit_events','select'),'private audit');
 select ok(not has_table_privilege('authenticated','public.application_documents','select'),'private files');
 select ok(not has_table_privilege('anon','public.agency_occupancy','select'),'private reporting');

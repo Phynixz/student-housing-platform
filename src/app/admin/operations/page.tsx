@@ -115,6 +115,30 @@ type Resolution = {
   support_requests: { id: string; subject: string; message: string; support_messages: Reply[] } | null;
 };
 
+async function resolutionHistory(propertyId?: string) {
+  try {
+    const rows = await supabaseSecretRest<Resolution[]>(
+      "admin_case_resolutions?select=id,decision,note,created_at,reports" +
+        (propertyId ? "!inner" : "") +
+        "(id,reason,properties(name)),support_requests(id,subject,message,support_messages(id,sender,message,created_at))&support_requests.support_messages.order=created_at.asc&order=created_at.desc&limit=100" +
+        (propertyId ? "&reports.property_id=eq." + encodeURIComponent(propertyId) : ""),
+    );
+    const events = rows.length
+      ? await supabaseSecretRest<{ record_id: string; actor: string }[]>(
+          "audit_events?select=record_id,actor&entity=eq.admin_case_resolutions&action=eq.insert&record_id=in.(" +
+            rows.map((row) => row.id).join(",") +
+            ")&order=id.desc",
+        )
+      : [];
+    const actors = new Map(events.map((event) => [event.record_id, event.actor]));
+    return rows.map((row) => ({ ...row, actor: actors.get(row.id) ?? "Unknown" }));
+  } catch (error) {
+    const code = error instanceof Error ? error.message.match(/"code"\s*:\s*"([A-Z0-9]+)"/)?.[1] : undefined;
+    if (code !== "PGRST205") console.error("Unable to load resolution history.", code ?? "Request failed");
+    return null;
+  }
+}
+
 async function AdminOperationsContent({ searchParams }: AdminOperationsPageProps) {
   const staff = await requireAdmin("/admin/operations");
 
@@ -127,9 +151,7 @@ async function AdminOperationsContent({ searchParams }: AdminOperationsPageProps
   const [reports, supportQueue, resolutions, universities, activity] = await Promise.all([
     getAdminPropertyReports(propertyId),
     getAdminSupportRequests(),
-    supabaseSecretRest<Resolution[]>(
-      "admin_case_resolutions?select=id,decision,note,created_at,reports(id,reason,properties(name)),support_requests(id,subject,message,support_messages(id,sender,message,created_at))&support_requests.support_messages.order=created_at.asc&order=created_at.desc&limit=100",
-    ).catch(() => null),
+    resolutionHistory(propertyId),
     getUniversities(),
     getRecentListingActivity(),
   ]);
@@ -367,7 +389,10 @@ async function AdminOperationsContent({ searchParams }: AdminOperationsPageProps
       <section id="resolutions" className="admin-section">
         <h2>Resolution history</h2>
         <p className="admin-section-description">
-          Latest 100 report and support decisions across all properties. Notes are internal.
+          {propertyId
+            ? "Latest 100 report decisions for this property."
+            : "Latest 100 report and support decisions across all properties."}{" "}
+          Notes are internal.
         </p>
         {resolutions === null ? (
           <p role="status">Resolution history is unavailable.</p>
@@ -378,8 +403,8 @@ async function AdminOperationsContent({ searchParams }: AdminOperationsPageProps
               { value: "resolved", label: "Resolved" },
               { value: "dismissed", label: "Dismissed" },
             ]}
-            columns={["Case", "Decision", "Closed", "Internal note"]}
-            searchLabel="Search case, ID or note"
+            columns={["Case", "Decision", "Staff", "Closed", "Internal note"]}
+            searchLabel="Search case, staff, ID or note"
             empty="No decisions recorded yet."
             records={resolutions.map((row) => {
               const title = row.reports
@@ -390,10 +415,11 @@ async function AdminOperationsContent({ searchParams }: AdminOperationsPageProps
                 id: row.id,
                 status: row.decision,
                 title,
-                searchable: [title, caseId, row.note].join(" "),
+                searchable: [title, caseId, row.actor, row.note].join(" "),
                 cells: [
                   title,
                   row.decision,
+                  (row.decision === "dismissed" ? "Dismissed by " : "Resolved by ") + row.actor,
                   receivedDate(row.created_at),
                   row.note,
                 ],

@@ -148,7 +148,7 @@ async function InspectionQueue({
                 <ActionSubmitButton
                   confirmMessage={
                     value === "declined"
-                      ? "Decline this inspection request and notify both parties?"
+                      ? "Decline this inspection request? The student and landlord will receive an in-app notification. No email or SMS will be sent."
                       : undefined
                   }
                   pendingText="Saving…"
