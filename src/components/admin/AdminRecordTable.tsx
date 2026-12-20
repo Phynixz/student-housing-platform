@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 
 export interface AdminRecord {
@@ -38,11 +39,24 @@ export default function AdminRecordTable({
   selectedRecord?: string;
 }) {
   const tableId = useId();
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(0);
-  const [expanded, setExpanded] = useState<string | null>(selectedRecord ?? null);
-  const activeRecord = workspace ? records.find((record) => record.id === expanded && record.detail != null) : undefined;
+  const params = useSearchParams();
+  const prefix = "table." + label.toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".";
+  const query = params.get(prefix + "q") ?? "";
+  const status = params.get(prefix + "status") ?? "";
+  const page = Math.max(0, Math.floor(Number(params.get(prefix + "page"))) - 1 || 0);
+  const expanded = params.get(prefix + "record") ?? (params.has("record") ? selectedRecord : null);
+  function update(changes: Record<string, string | null>) {
+    const url = new URL(window.location.href);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) url.searchParams.set(prefix + key, value);
+      else url.searchParams.delete(prefix + key);
+    }
+    if ("record" in changes && selectedRecord) url.searchParams.delete("record");
+    window.history.replaceState(null, "", url);
+  }
+  const activeRecord = workspace
+    ? records.find((record) => record.id === expanded && record.detail != null)
+    : undefined;
   const reviewTitle = useRef<HTMLHeadingElement>(null);
   const lastTrigger = useRef<string | null>(null);
 
@@ -53,9 +67,10 @@ export default function AdminRecordTable({
       lastTrigger.current = null;
     }
   }, [activeRecord]);
-  const matching = records.filter((row) =>
-    (!status || row.status === status) &&
-    (row.searchable ?? row.title).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+  const matching = records.filter(
+    (row) =>
+      (!status || row.status === status) &&
+      (row.searchable ?? row.title).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   );
   const paginate = Boolean(searchLabel);
   const currentPage = Math.min(page, Math.max(0, Math.ceil(matching.length / PAGE_SIZE) - 1));
@@ -64,19 +79,16 @@ export default function AdminRecordTable({
   const hasDetails = records.some((row) => row.detail != null);
   const colCount = columns.length + (hasDetails ? 1 : 0);
 
-  function resetPosition() {
-    setPage(0);
-    setExpanded(null);
-  }
-
   if (activeRecord) {
     return (
       <section className="admin-review-workspace">
         <header className="admin-review-workspace-header">
-          <button type="button" className="admin-row-action" onClick={() => setExpanded(null)}>
+          <button type="button" className="admin-row-action" onClick={() => update({ record: null })}>
             <span aria-hidden="true">&larr;</span> {workspaceLabels?.back ?? "Back to queue"}
           </button>
-          <h2 ref={reviewTitle} tabIndex={-1}>{activeRecord.title}</h2>
+          <h2 ref={reviewTitle} tabIndex={-1}>
+            {activeRecord.title}
+          </h2>
         </header>
         <div className="admin-review-workspace-body">{activeRecord.detail}</div>
       </section>
@@ -90,21 +102,30 @@ export default function AdminRecordTable({
           {searchLabel ? (
             <label>
               <span>{searchLabel}</span>
-              <input type="search" value={query} onChange={(event) => {
-                setQuery(event.target.value);
-                resetPosition();
-              }} />
+              <input
+                type="search"
+                defaultValue={query}
+                onChange={(event) => {
+                  update({ q: event.target.value, page: null, record: null });
+                }}
+              />
             </label>
           ) : null}
           {filters?.length ? (
             <label>
               <span>{filterLabel}</span>
-              <select value={status} onChange={(event) => {
-                setStatus(event.target.value);
-                resetPosition();
-              }}>
+              <select
+                value={status}
+                onChange={(event) => {
+                  update({ status: event.target.value, page: null, record: null });
+                }}
+              >
                 <option value="">All statuses</option>
-                {filters.map((filter) => <option key={filter.value} value={filter.value}>{filter.label}</option>)}
+                {filters.map((filter) => (
+                  <option key={filter.value} value={filter.value}>
+                    {filter.label}
+                  </option>
+                ))}
               </select>
             </label>
           ) : null}
@@ -115,8 +136,16 @@ export default function AdminRecordTable({
           <table aria-label={label} className="admin-record-table" role="table">
             <thead role="rowgroup">
               <tr role="row">
-                {columns.map((column) => <th key={column} scope="col" role="columnheader">{column}</th>)}
-                {hasDetails ? <th scope="col"><span className="sr-only">Details</span></th> : null}
+                {columns.map((column) => (
+                  <th key={column} scope="col" role="columnheader">
+                    {column}
+                  </th>
+                ))}
+                {hasDetails ? (
+                  <th scope="col">
+                    <span className="sr-only">Details</span>
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody role="rowgroup">
@@ -127,28 +156,56 @@ export default function AdminRecordTable({
                 return (
                   <Fragment key={row.id}>
                     <tr role="row" data-expanded={open}>
-                      {row.cells.map((cell, index) => index === 0 ? (
-                        <th key={columns[index]} scope="row" role="rowheader">{cell}</th>
-                      ) : (
-                        <td key={columns[index]} role="cell"><span className="admin-mobile-cell-label" aria-hidden="true">{columns[index]}</span>{cell}</td>
-                      ))}
+                      {row.cells.map((cell, index) =>
+                        index === 0 ? (
+                          <th key={columns[index]} scope="row" role="rowheader">
+                            {cell}
+                          </th>
+                        ) : (
+                          <td key={columns[index]} role="cell">
+                            <span className="admin-mobile-cell-label" aria-hidden="true">
+                              {columns[index]}
+                            </span>
+                            {cell}
+                          </td>
+                        ),
+                      )}
                       {hasDetails ? (
                         <td role="cell" className="admin-row-controls">
                           {row.detail != null ? (
-                            <button type="button" id={detailId + "-inspect"} className="admin-row-action" aria-label={(workspaceLabels ? `${workspaceLabels.open} ` : open ? "Close " : "Inspect ") + row.title}
-                              aria-expanded={workspace ? undefined : open} aria-controls={workspace ? undefined : detailId} onClick={() => {
+                            <button
+                              type="button"
+                              id={detailId + "-inspect"}
+                              className="admin-row-action"
+                              aria-label={
+                                (workspaceLabels
+                                  ? `${workspaceLabels.open} `
+                                  : open
+                                    ? "Close "
+                                    : "Inspect ") + row.title
+                              }
+                              aria-expanded={workspace ? undefined : open}
+                              aria-controls={workspace ? undefined : detailId}
+                              onClick={() => {
                                 if (workspace) lastTrigger.current = detailId + "-inspect";
-                                setExpanded(open ? null : row.id);
-                              }}>
-                              {workspace ? workspaceLabels?.open ?? "Open review" : open ? "Close" : "Inspect"}
+                                update({ record: open ? null : row.id });
+                              }}
+                            >
+                              {workspace
+                                ? (workspaceLabels?.open ?? "Open review")
+                                : open
+                                  ? "Close"
+                                  : "Inspect"}
                             </button>
                           ) : null}
                         </td>
                       ) : null}
                     </tr>
-                    {!workspace && row.detail != null ? (
+                    {!workspace && open && row.detail != null ? (
                       <tr role="row" id={detailId} hidden={!open} className="admin-evidence-row">
-                        <td role="cell" colSpan={colCount}><div className="admin-evidence">{row.detail}</div></td>
+                        <td role="cell" colSpan={colCount}>
+                          <div className="admin-evidence">{row.detail}</div>
+                        </td>
                       </tr>
                     ) : null}
                   </Fragment>
@@ -158,21 +215,37 @@ export default function AdminRecordTable({
           </table>
         </div>
       ) : (
-        <p className="admin-record-empty" role="status">{records.length ? "No records match these filters." : empty}</p>
+        <p className="admin-record-empty" role="status">
+          {records.length ? "No records match these filters." : empty}
+        </p>
       )}
       {paginate && matching.length ? (
         <div className="admin-record-paging">
-          <p aria-live="polite">Showing {start + 1}–{start + visible.length} of {matching.length}</p>
+          <p aria-live="polite">
+            Showing {start + 1}–{start + visible.length} of {matching.length}
+          </p>
           {matching.length > PAGE_SIZE ? (
             <div className="flex gap-2">
-              <button type="button" className="admin-row-action" disabled={currentPage === 0} onClick={() => {
-                setExpanded(null);
-                setPage(currentPage - 1);
-              }}>Previous</button>
-              <button type="button" className="admin-row-action" disabled={start + visible.length >= matching.length} onClick={() => {
-                setExpanded(null);
-                setPage(currentPage + 1);
-              }}>Next</button>
+              <button
+                type="button"
+                className="admin-row-action"
+                disabled={currentPage === 0}
+                onClick={() => {
+                  update({ record: null, page: String(currentPage) });
+                }}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                className="admin-row-action"
+                disabled={start + visible.length >= matching.length}
+                onClick={() => {
+                  update({ record: null, page: String(currentPage + 2) });
+                }}
+              >
+                Next
+              </button>
             </div>
           ) : null}
         </div>

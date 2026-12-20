@@ -7,6 +7,7 @@ interface ActionSubmitButtonProps {
   children: ReactNode;
   pendingText: string;
   className: string;
+  confirmMessage?: string;
   disabled?: boolean;
   name?: string;
   value?: string;
@@ -16,6 +17,7 @@ export default function ActionSubmitButton({
   children,
   pendingText,
   className,
+  confirmMessage,
   disabled = false,
   name,
   value,
@@ -26,6 +28,13 @@ export default function ActionSubmitButton({
   return (
     <button
       type="submit"
+      onClick={
+        confirmMessage
+          ? (event) => {
+              if (!window.confirm(confirmMessage)) event.preventDefault();
+            }
+          : undefined
+      }
       disabled={pending || disabled}
       name={name}
       value={value}
