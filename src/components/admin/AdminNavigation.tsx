@@ -14,6 +14,7 @@ const groups = [
     items: [
       { href: "/admin", section: "overview", label: "Overview", icon: "overview" },
       { href: "/admin/notifications", section: "notifications", label: "Notifications", icon: "support" },
+      { href: "/admin/staff", section: "staff", label: "Staff access", icon: "clients" },
       { href: "/admin/activity", section: "activity", label: "Audit trail", icon: "file" },
       { href: "/admin/reports", section: "reports", label: "Reports", icon: "rooms" },
     ],

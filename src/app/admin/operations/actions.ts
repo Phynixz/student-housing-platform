@@ -15,7 +15,7 @@ export async function handleCase(form: FormData) {
   let success = false;
   try {
     if (!/^[a-f\d-]{36}$/i.test(id)) throw new Error();
-    if (action === "assign" && supportStaff().includes(staff)) {
+    if (action === "assign" && (await supportStaff()).includes(staff)) {
       await adminRest("support_assignments", {
         method: "POST",
         prefer: "resolution=merge-duplicates",

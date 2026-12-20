@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 
 import {
   clearAdminSession,
+  completeStaffSetup,
   createAdminSession,
   verifyAdminCredentials,
 } from "@/lib/admin/admin-session";
@@ -26,32 +27,32 @@ export async function adminSignIn(formData: FormData) {
     redirect(signInError("Enter your admin email and password.", nextPath));
   }
 
-  const valid = verifyAdminCredentials(email, password);
+  const valid = await verifyAdminCredentials(email, password).catch(() => {
+    console.error("Staff credential lookup failed.");
+    redirect(signInError("Sign-in is temporarily unavailable. Please try again later.", nextPath));
+  });
   const account = createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
   const allowed = await supabaseSecretRest<boolean>("rpc/record_staff_login", {
     method: "POST",
-    body: JSON.stringify({ p_key: account, p_valid: valid }),
+    body: JSON.stringify({ p_key: account, p_valid: Boolean(valid) }),
   }).catch(() => null);
   if (allowed === null)
     redirect(signInError("Sign-in is temporarily unavailable. Please try again later.", nextPath));
   if (!allowed) redirect(signInError("Too many failed attempts. Try again in 15 minutes.", nextPath));
-  if (!valid) {
-    const configured = process.env.ADMIN_STAFF_JSON ||
-      process.env.ADMIN_LOGIN_EMAIL?.trim() &&
-      process.env.ADMIN_LOGIN_PASSWORD;
-    redirect(
-      signInError(
-        configured
-          ? "Email or password is incorrect."
-          : "Sign-in is temporarily unavailable. Please try again later.",
-        nextPath,
-      ),
-    );
+  if (!valid) redirect(signInError("Email or password is incorrect.", nextPath));
+  if (valid.must_reset) {
+    const replacement = String(formData.get("replacement") ?? "");
+    if (!replacement) redirect("/admin/sign-in?setup=1");
+    if (replacement.trim().length < 16 || replacement.length > 128 || replacement === password)
+      redirect(signInError("Choose a different password of 16 to 128 characters.", nextPath) + "&setup=1");
+    if (!(await completeStaffSetup(valid, replacement).catch(() => false)))
+      redirect(signInError("Setup failed. Request a fresh temporary password.", nextPath));
+    redirect("/admin/sign-in?message=Password+set.+Sign+in+with+your+new+password.");
   }
 
   let destination = nextPath;
   try {
-    const role = await createAdminSession(email);
+    const role = await createAdminSession(valid);
     if (!canAccess(role, nextPath)) destination = staffHome(role);
   } catch {
     console.error("Admin session creation failed.");

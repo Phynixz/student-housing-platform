@@ -148,10 +148,11 @@ async function AdminOperationsContent({ searchParams }: AdminOperationsPageProps
 
   const query = await searchParams;
   const propertyId = propertyScope(query.propertyId);
-  const [reports, supportQueue, resolutions, universities, activity] = await Promise.all([
+  const [reports, supportQueue, resolutions, assignees, universities, activity] = await Promise.all([
     getAdminPropertyReports(propertyId),
     getAdminSupportRequests(),
     resolutionHistory(propertyId),
+    supportStaff(),
     getUniversities(),
     getRecentListingActivity(),
   ]);
@@ -369,7 +370,7 @@ async function AdminOperationsContent({ searchParams }: AdminOperationsPageProps
                         defaultValue={request.support_assignments?.staff ?? ""}
                       >
                         <option value="">Unassigned</option>
-                        {supportStaff().map((email) => (
+                        {assignees.map((email) => (
                           <option key={email}>{email}</option>
                         ))}
                       </select>

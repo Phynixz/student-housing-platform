@@ -1,7 +1,9 @@
 import { isStaffRole, type StaffRole } from "./permissions";
 import "server-only";
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { cache } from "react";
+import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
+import { createHmac, timingSafeEqual, randomBytes, scrypt } from "node:crypto";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 
@@ -41,25 +43,115 @@ function accounts(): Staff[] {
   return staff;
 }
 
-export function supportStaff() {
-  return accounts()
-    .filter((person) => person.role !== "finance")
-    .map((person) => person.email);
-}
+type Account = {
+  email: string;
+  role: StaffRole;
+  status: "active" | "disabled";
+  password_hash: string;
+  must_reset: boolean;
+  session_version: string;
+};
 
-function constantTimeEqual(left: string, right: string) {
-  const leftBuffer = Buffer.from(left);
-  const rightBuffer = Buffer.from(right);
-
-  return (
-    leftBuffer.length === rightBuffer.length &&
-    timingSafeEqual(leftBuffer, rightBuffer)
+function derive(password: string, salt: string) {
+  return new Promise<Buffer>((resolve, reject) =>
+    scrypt(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }, (err, key) =>
+      err ? reject(err) : resolve(key),
+    ),
   );
 }
 
-function sessionSignature(email: string, expiresAt: number, password: string) {
-  return createHmac("sha256", password)
-    .update(`admin-session:v2:${email}:${expiresAt}`)
+export async function hashStaffPassword(password: string, salt = randomBytes(16).toString("hex")) {
+  return salt + ":" + (await derive(password, salt)).toString("hex");
+}
+
+function constantTimeEqual(left: string, right: string) {
+  const a = Buffer.from(left),
+    b = Buffer.from(right);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+async function findAccount(email: string) {
+  if (!/^[!-~]+@[!-~]+$/.test(email) || email.length > 254) return null;
+  return (
+    (
+      await supabaseSecretRest<Account[]>(
+        "agency_staff?select=email,role,status,password_hash,must_reset,session_version&email=eq." +
+          encodeURIComponent(email) +
+          "&limit=1",
+      )
+    )[0] ?? null
+  );
+}
+
+// Import missing environment credentials once. Never overwrite a disabled or reset account.
+async function bootstrap(configured: Staff[]) {
+  const existing = await supabaseSecretRest<{ email: string }[]>("agency_staff?select=email");
+  const rows = [];
+  for (const staff of configured) {
+    if (existing.some((person) => person.email === staff.email)) continue;
+    rows.push({
+      email: staff.email,
+      full_name: staff.email.split("@")[0].slice(0, 120),
+      role: staff.role,
+      password_hash: await hashStaffPassword(staff.password),
+      must_reset: false,
+    });
+  }
+  if (rows.length)
+    await supabaseSecretRest("agency_staff?on_conflict=email", {
+      method: "POST",
+      prefer: "resolution=ignore-duplicates,return=minimal",
+      headers: { "x-agency-actor": "bootstrap" },
+      body: JSON.stringify(rows),
+    });
+}
+
+export async function supportStaff() {
+  const staff = await supabaseSecretRest<{ email: string }[]>(
+    "agency_staff?select=email&status=eq.active&must_reset=is.false&role=neq.finance&order=email",
+  );
+  return staff.map((person) => person.email);
+}
+
+export async function verifyAdminCredentials(input: string, password: string) {
+  const email = normalizeEmail(input);
+  if (!password || password.length > 1024 || email.length > 254) return null;
+  let account = await findAccount(email);
+  if (!account) {
+    const configured = accounts();
+    if (configured.some((person) => person.email === email && constantTimeEqual(password, person.password))) {
+      await bootstrap(configured);
+      account = await findAccount(email);
+    }
+  }
+  const hash = await hashStaffPassword(password, account?.password_hash.split(":")[0]);
+  return account?.status === "active" &&
+    account.email === email &&
+    constantTimeEqual(hash, account.password_hash)
+    ? account
+    : null;
+}
+
+export async function completeStaffSetup(account: Account, password: string) {
+  if (!account.must_reset) return false;
+  const rows = await supabaseSecretRest<{ id: string }[]>(
+    "agency_staff?select=id&must_reset=is.true&status=eq.active&session_version=eq." +
+      account.session_version,
+    {
+      method: "PATCH",
+      headers: { "x-agency-actor": account.email },
+      prefer: "return=representation",
+      body: JSON.stringify({ password_hash: await hashStaffPassword(password), must_reset: false }),
+    },
+  );
+  return rows.length === 1;
+}
+
+function sessionSignature(account: Account, expiresAt: number) {
+  const key = process.env.SUPABASE_SECRET_KEY?.trim();
+  if (!key) throw new Error("Session signing unavailable");
+  return createHmac("sha256", key)
+    .update(["admin-session:v3", account.email, account.role, account.session_version, expiresAt].join(":"))
     .digest("base64url");
 }
 
@@ -73,37 +165,16 @@ function cookieOptions(maxAge: number) {
   };
 }
 
-export function verifyAdminCredentials(email: string, password: string) {
-  const configured = accounts().find((person) => person.email === normalizeEmail(email));
-
-  return Boolean(
-    configured &&
-      constantTimeEqual(normalizeEmail(email), configured.email) &&
-      constantTimeEqual(password, configured.password),
-  );
-}
-
-export async function createAdminSession(email: string) {
-  const configured = accounts().find((person) => person.email === normalizeEmail(email));
-
-  if (!configured) {
-    throw new Error("Admin sign-in credentials are not configured.");
-  }
-
+export async function createAdminSession(account: Account) {
+  if (account.must_reset || account.status !== "active") throw new Error("Setup required.");
   const expiresAt = Math.floor(Date.now() / 1000) + ADMIN_SESSION_MAX_AGE;
-  const signature = sessionSignature(
-    configured.role + ":" + configured.email,
-    expiresAt,
-    configured.password,
-  );
-  const cookieStore = await cookies();
-
-  cookieStore.set(
+  const signature = sessionSignature(account, expiresAt);
+  (await cookies()).set(
     ADMIN_SESSION_COOKIE,
-    `${Buffer.from(email.trim().toLowerCase()).toString("base64url")}.${expiresAt}.${signature}`,
+    Buffer.from(account.email).toString("base64url") + "." + expiresAt + "." + signature,
     cookieOptions(ADMIN_SESSION_MAX_AGE),
   );
-  return configured.role;
+  return account.role;
 }
 
 export async function clearAdminSession() {
@@ -111,27 +182,18 @@ export async function clearAdminSession() {
   cookieStore.set(ADMIN_SESSION_COOKIE, "", cookieOptions(0));
 }
 
-export async function getAdminSession() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
-  const [identity, expiresAtText, signature] = token?.split(".") ?? [];
-
-  const configured = accounts().find(
-    (person) => Buffer.from(person.email).toString("base64url") === identity,
-  );
-  if (!configured || !expiresAtText || !signature || !/^\d+$/.test(expiresAtText)) {
-    return null;
-  }
-
+export const getAdminSession = cache(async function getAdminSession() {
+  const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
+  const [identity, expiry, signature, extra] = token?.split(".") ?? [];
+  if (!identity || !signature || extra !== undefined || !/^\d+$/.test(expiry)) return null;
   await connection();
-  const expiresAt = Number(expiresAtText);
+  const expiresAt = Number(expiry);
   const now = Math.floor(Date.now() / 1000);
-
-  if (expiresAt <= now || expiresAt > now + ADMIN_SESSION_MAX_AGE) {
-    return null;
-  }
-
-  const expected = sessionSignature(configured.role + ":" + configured.email, expiresAt, configured.password);
-
-  return constantTimeEqual(signature, expected) ? { email: configured.email, role: configured.role } : null;
-}
+  if (expiresAt <= now || expiresAt > now + ADMIN_SESSION_MAX_AGE) return null;
+  const email = Buffer.from(identity, "base64url").toString();
+  const account = await findAccount(email);
+  if (!account || account.email !== email || account.must_reset || account.status !== "active") return null;
+  return constantTimeEqual(signature, sessionSignature(account, expiresAt))
+    ? { email: account.email, role: account.role }
+    : null;
+});

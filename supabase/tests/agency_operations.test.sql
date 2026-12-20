@@ -1,5 +1,5 @@
 begin;
-select plan(30);
+select plan(36);
 select set_config('request.jwt.claim.role','service_role',true);
 select set_config('request.headers','{"x-agency-actor":"reviewer@example.test"}',true);
 
@@ -68,5 +68,22 @@ select ok(exists(select from public.account_notifications where recipient='11111
 insert into public.agency_publications(property_id,category,title,object_path,audience)
 select id,'inspection','Inspection report','test-path','provider' from public.properties where slug='agency-test-listing';
 select ok(exists(select from public.agency_publications where object_path='test-path' and recipient='11111111-1111-4111-8111-111111111191'),'publication recipient derived from ownership');
+select ok(not has_table_privilege('authenticated','public.agency_staff','select') and not has_table_privilege('anon','public.agency_staff','select'),'staff credentials are private');
+select ok(has_table_privilege('service_role','public.reports','update') and has_table_privilege('service_role','public.support_requests','update'),'case update grants');
+set local role service_role;
+select set_config('request.headers','{"x-agency-actor":"bootstrap"}',true);
+insert into public.agency_staff(email,full_name,role,password_hash,must_reset) values('owner@example.test','Owner','owner','fixture-hash',false);
+select set_config('request.headers','{"x-agency-actor":"owner@example.test"}',true);
+insert into public.agency_staff(email,full_name,role,password_hash,invited_by) values('staff@example.test','Staff','support','fixture-hash','owner@example.test');
+create temp table original_session as select session_version from public.agency_staff where email='staff@example.test';
+update public.agency_staff set role='manager' where email='staff@example.test';
+select ok((select session_version<>(select session_version from original_session) from public.agency_staff where email='staff@example.test'),'role changes invalidate sessions');
+select throws_ok($$update public.agency_staff set status='disabled' where email='owner@example.test'$$,'P0001','Cannot change own access','prevent self lockout');
+select set_config('request.headers','{"x-agency-actor":"staff@example.test"}',true);
+update public.agency_staff set password_hash='different-hash',must_reset=false where email='staff@example.test';
+select throws_ok($$update public.agency_staff set role='support' where email='owner@example.test'$$,'P0001','Active owner required','manager cannot edit owner');
+select ok((select count(*)=4 and bool_and(detail not like '%-hash%') from public.audit_events where entity='agency_staff'),'staff changes audited without passwords');
+reset role;
+select set_config('request.headers','{"x-agency-actor":"reviewer@example.test"}',true);
 select * from finish();
 rollback;

@@ -9,6 +9,7 @@ const sections = {
     "payments",
     "applications",
     "activity",
+    "staff",
     "reports",
     "notifications",
   ],
