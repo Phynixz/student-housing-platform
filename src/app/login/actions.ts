@@ -1,4 +1,5 @@
 "use server";
+import { accountEvent } from "@/lib/admin/audit";
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -253,12 +254,14 @@ export async function login(formData: FormData) {
   try {
     result = await signInWithPassword(email, password);
   } catch {
+    await accountEvent("login", false, undefined, email);
     console.error("Authentication sign-in request failed unexpectedly.");
     redirect(loginRedirectUrl("error", "We could not sign you in. Please try again later.", nextPath));
   }
   const { session, error } = result;
 
   if (error) {
+    await accountEvent("login", false, undefined, email);
     redirect(
       loginRedirectUrl(
         "error",
@@ -272,12 +275,14 @@ export async function login(formData: FormData) {
   try {
     account = await getCurrentAccount();
   } catch {
+    await accountEvent("login", false, undefined, email);
     console.error("Sign-in account lookup failed.");
     await clearAuthSession();
     redirect(loginRedirectUrl("error", "We could not sign you in. Please try again later.", nextPath));
   }
   const { profile } = account;
   if (!account.user || !profile || profile.id !== account.user.id || account.user.id !== session?.user.id) {
+    await accountEvent("login", false, undefined, email);
     console.error("Sign-in profile is unavailable.");
     await clearAuthSession();
     redirect(loginRedirectUrl("error", "We could not sign you in. Please try again later.", nextPath));
@@ -287,6 +292,7 @@ export async function login(formData: FormData) {
     redirect("/admin/sign-in?message=Use+the+admin+sign-in+page.");
   }
 
+  await accountEvent("login", true, account.user.id);
   const accountType =
     session?.user.user_metadata?.account_type === "provider"
       ? "provider"
@@ -523,6 +529,7 @@ export async function requestPasswordReset(formData: FormData) {
     recoveryFailed = true;
   }
 
+  await accountEvent("password_reset_requested", !recoveryFailed, undefined, email);
   if (recoveryFailed) {
     redirect(
       "/auth/forgot-password?error=We+could+not+request+a+reset+right+now.+Try+again+shortly.",
@@ -565,6 +572,7 @@ export async function resetPassword(formData: FormData) {
     passwordUpdateFailed = true;
   }
 
+  await accountEvent("password_reset", !passwordUpdateFailed, user.id);
   if (passwordUpdateFailed) {
     redirect(
       "/auth/reset-password?error=We+could+not+update+your+password.+Request+a+new+reset+link+and+try+again.",

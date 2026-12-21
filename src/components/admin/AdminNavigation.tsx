@@ -15,7 +15,7 @@ const groups = [
       { href: "/admin", section: "overview", label: "Overview", icon: "overview" },
       { href: "/admin/notifications", section: "notifications", label: "Notifications", icon: "support" },
       { href: "/admin/staff", section: "staff", label: "Staff access", icon: "clients" },
-      { href: "/admin/activity", section: "activity", label: "Audit trail", icon: "file" },
+      { href: "/admin/activity", section: "activity", label: "Audit & Activity", icon: "file" },
       { href: "/admin/reports", section: "reports", label: "Reports", icon: "rooms" },
     ],
   },
@@ -68,7 +68,7 @@ function Icon({ name }: { name: keyof typeof iconPaths }) {
       strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="size-[1.15rem] shrink-0"
+      width="18" height="18" className="size-[1.15rem] shrink-0"
     >
       <path d={iconPaths[name]} />
     </svg>

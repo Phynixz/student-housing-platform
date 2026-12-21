@@ -185,3 +185,88 @@ test("ledger filters use current status, Lagos days and encoded search. CSV esca
   assert.ok(csv.includes('"\'=X(""abc"")"'));
   assert.ok(csv.includes('"-50"'));
 });
+
+const { GET: exportAudit } = await import("../src/app/admin/activity/export/route.ts");
+const { selection, activities, overview, cursor } = await import("../src/lib/data/activity.ts");
+const { accountEvent } = await import("../src/lib/admin/audit.ts");
+test("audit views and downloads check the current role before reading data", async () => {
+  for (const role of ["finance", "manager", "support"]) {
+    staff.role = role;
+    calls.length = 0;
+    await assert.rejects(overview({ section: "overview" }), /admin/);
+    await assert.rejects(activities({ section: "security" }), /admin/);
+    await assert.rejects(
+      exportAudit(new Request("https://example.test/admin/activity/export?section=finance")),
+      /admin/,
+    );
+    assert.equal(calls.length, 3);
+    assert.ok(calls.every((c) => c.path === "audit_events" && JSON.parse(c.body).action === "access_denied"));
+  }
+});
+test("invalid filters never silently broaden the export", async () => {
+  staff.role = "owner";
+  calls.length = 0;
+  assert.throws(() => selection({ from: "2026-02-30" }));
+  assert.throws(() => selection({ from: "2026-12-02", to: "2026-12-01" }));
+  assert.throws(() => selection({ section: "bogus" }));
+  assert.throws(() => cursor({ after: "a", last: "b" }));
+  assert.equal(
+    (await exportAudit(new Request("https://example.test/admin/activity/export?actor_id=forged"))).status,
+    400,
+  );
+  assert.equal(calls[0].path, "audit_events");
+  assert.equal(JSON.parse(calls[0].body).result, "failure");
+});
+test("CSV keeps server filters across pages, quotes cells and logs only allowed fields", async () => {
+  staff.role = "owner";
+  calls.length = 0;
+  const row = {
+    event_id: "a/42",
+    created_at: "2026-12-20T10:01:02.123456+00:00",
+    actor: "@example",
+    action: "role_changed",
+    detail: 'two "roles"',
+  };
+  auditPages = [Array.from({ length: 200 }, () => row), [{ ...row, event_id: "a/41" }]];
+  const query = {
+    section: "security",
+    severity: "critical",
+    action: "role_changed",
+    from: "2026-12-01",
+    actor_id: id,
+  };
+  const res = await exportAudit(
+    new Request(
+      "https://example.test/admin/activity/export?" +
+        new URLSearchParams({ ...query, actor: "spoof", access_token: "not-logged" }),
+    ),
+  );
+  assert.equal(res.status, 200);
+  const csv = await res.text();
+  assert.equal(csv.trim().split("\r\n").length, 202);
+  assert.ok(csv.includes("'@example") && csv.includes('two ""roles""'));
+  const [one, two] = calls.filter((c) => c.path === "rpc/audit_centre");
+  assert.deepEqual(JSON.parse(one.body).p_filters, query);
+  assert.deepEqual(JSON.parse(two.body).p_filters, query);
+  assert.deepEqual(JSON.parse(two.body).p_cursor, { at: row.created_at, id: row.event_id });
+  const event = JSON.parse(calls.find((c) => c.path === "audit_events").body);
+  assert.equal(event.actor, staff.email);
+  assert.equal(event.action, "export");
+  assert.deepEqual(JSON.parse(event.detail), { format: "CSV", section: "audit/security", filters: query });
+  assert.doesNotMatch(JSON.stringify(calls), /not-logged|spoof/);
+});
+test("account recovery records a digest without submitted credentials", async () => {
+  calls.length = 0;
+  await accountEvent("password_reset_requested", false, undefined, "private@example.test");
+  assert.equal(JSON.parse(calls[0].body).result, "failure");
+  assert.doesNotMatch(JSON.stringify(calls), /private@|session-secret/);
+});
+
+test("history fallback only handles an absent centre and never an access denial", async () => {
+  const { missingCentre, recentHistory } = await import("../src/lib/data/activity.ts");
+  assert.equal(missingCentre(Error("PGRST202 public.audit_centre")), true);
+  assert.equal(missingCentre(Error("42501 Owner permission required")), false);
+  staff.role = "manager";
+  await assert.rejects(recentHistory({ section: "staff" }), /admin/);
+  staff.role = "owner";
+});

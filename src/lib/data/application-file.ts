@@ -1,3 +1,4 @@
+import { observe } from "@/lib/admin/audit";
 import "server-only";
 import { getPrivateStorageObject, supabaseSecretRest } from "@/lib/supabase/secret-rest";
 
@@ -20,15 +21,15 @@ export async function applicationFile(request: Request, actor: string, student =
     return new Response(null, { status: 404 });
   const object = await getPrivateStorageObject(file.bucket, file.object_path);
   if (!object.ok) return new Response(null, { status: 404 });
-  await supabaseSecretRest("audit_events", {
-    method: "POST",
-    body: JSON.stringify({
-      actor,
-      entity: "application_documents",
-      record_id: id,
-      action: download ? "download" : "view",
-    }),
-  });
+  await observe(
+    actor,
+    download ? "download" : "view",
+    "application_documents",
+    id,
+    "success",
+    undefined,
+    file.mime,
+  );
   const extension =
     file.mime === "application/pdf"
       ? "pdf"

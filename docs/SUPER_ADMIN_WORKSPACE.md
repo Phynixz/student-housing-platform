@@ -17,6 +17,7 @@ Apply the existing migration chain, including the following migrations in order,
 10. `202612200010_finance_review.sql` adds financial reviews, draft terms, conditional checkout splits and settlement reporting.
 11. `202612210001_activity_and_permissions.sql` adds staff attribution, audit protections, draft bands and booking restrictions. It connects the existing listing review guard to publication decisions where the trigger is missing.
 12. `202612210002_financial_ledger.sql` adds the ledger, checkout evidence, signed delivery history and reconciliation functions.
+13. `202612210003_audit_centre.sql` provides owner-only audit queries, the financial evidence projection, safe handling of telemetry failures and commission controls.
 
 ## Staff access
 
@@ -70,6 +71,14 @@ Open **Payments → Financial transactions and ledger** at /admin/payments/ledge
 Use **Payment and related entries** to inspect checkout, charges, split instructions and signed webhook evidence. Only selected delivery fields and a digest are retained. Earlier records reflect available evidence. Missing amounts and unconfirmed payouts remain unknown. Replayed events cannot create another settlement.
 
 Record a review with a case reference and explanation. For settlement, verify a separate statement line for each recipient. A linked settlement needs a verified payment, an instructed split and the processing charge for the fee-bearing recipient. The difference equals the statement amount less the expected net amount. A confirmed live landlord receipt is also listed on the provider statement. Use a linked signed adjustment to correct an amount. Recording an outcome never transfers funds. Reserve deductions remain disabled.
+
+## Audit & Activity
+
+The server supplies identity and metadata. Configure AGENCY_TRUSTED_IP_HEADER only behind a trusted proxy that replaces the header on every request. Otherwise IP addresses remain unavailable. Verify header forwarding in staging. If an activity write fails, check the application error log and PostgreSQL warnings. Logging failures can leave gaps. Financial evidence, permission checks and required explanations remain mandatory.
+
+The centre is restricted to owners. The five views at /admin/activity show the overview, staff actions, financial evidence, security events and system activity. Use the date range in Lagos time. The summary counts matching events across sources. Categories can overlap. A single payment can have multiple events, so use the ledger for monetary reconciliation. Scheduled runs are visible while the scheduler retains their metadata.
+
+Use the export link for CSV across all matching pages. Exports include the selected event details and should be treated as confidential. Each export records the actor, section, format and filters. While the new database function is missing, the page can display recent records from the existing audit table. Full filtering and exports require the migration.
 
 Outstanding decisions include mid-session transfers and associated adjustments, maintenance spending thresholds, document purpose and retention schedules, audit retention and escalation rules, and financial workflows F-08 and F-09. Live split activation, automated refunds, payouts and reassignment remain pending.
 

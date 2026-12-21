@@ -1,3 +1,4 @@
+import { observe } from "@/lib/admin/audit";
 import { getCurrentAccount } from "@/lib/data/account";
 import { getPrivateStorageObject, supabaseSecretRest } from "@/lib/supabase/secret-rest";
 import { requireLandlord } from "@/lib/data/landlord-auth";
@@ -19,15 +20,7 @@ export async function GET(request: Request) {
     return new Response(null, { status: 404 });
   const file = await getPrivateStorageObject("agency-publications", row.object_path);
   if (!file.ok) return new Response(null, { status: 404 });
-  await supabaseSecretRest("audit_events", {
-    method: "POST",
-    body: JSON.stringify({
-      actor: user.id,
-      action: "download",
-      entity: "agency_publications",
-      record_id: id,
-    }),
-  });
+  await observe(user.id, "download", "agency_publications", id, "success", undefined, "application/pdf");
   return new Response(file.body, {
     headers: {
       "Content-Type": "application/pdf",

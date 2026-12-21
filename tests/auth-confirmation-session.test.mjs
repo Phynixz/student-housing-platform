@@ -15,6 +15,7 @@ registerHooks({
 let result;
 let account;
 let cleared = 0;
+mock.module(file("src/lib/admin/audit.ts"), {namedExports:{accountEvent:async()=>{},observe:async()=>true}});
 mock.module(file("src/lib/supabase/auth-server.ts"), {
   namedExports: {
     adoptAuthTokens: async () => result,

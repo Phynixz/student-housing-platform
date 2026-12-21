@@ -1,3 +1,4 @@
+import { accountEvent } from "@/lib/admin/audit";
 import { NextResponse } from "next/server";
 
 import { getCurrentAccount } from "@/lib/data/account";
@@ -54,15 +55,18 @@ export async function POST(request: Request) {
       result = await adoptAuthTokens(accessToken, refreshToken, Math.floor(expiresIn));
     }
   } catch {
+    await accountEvent("confirmation_service", false);
     console.error("Could not reach the confirmation service.");
     return NextResponse.json({ error: "Confirmation is temporarily unavailable." }, { status: 503 });
   }
   const { user, error } = result;
 
   if (error || !user) {
+    await accountEvent(payload.flow === "confirmation" ? "confirmation_session" : "recovery_session", false);
     return NextResponse.json({ error: "This confirmation link could not be verified." }, { status: 401 });
   }
 
+  await accountEvent(payload.flow === "confirmation" ? "confirmation_session" : "recovery_session", true, user.id);
   if (payload.flow !== "confirmation") {
     return NextResponse.json({
       ok: true,

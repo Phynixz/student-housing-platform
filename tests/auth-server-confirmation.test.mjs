@@ -35,6 +35,7 @@ let restResult = [];
 let signupProfiles = [{ id: "new-user", role: "student" }];
 let profileReadFails = false;
 let secretConfigured = true;
+mock.module(file("src/lib/admin/audit.ts"), {namedExports:{accountEvent:async()=>{},observe:async()=>true}});
 mock.module("next/headers.js", {
   namedExports: {
     cookies: async () => ({

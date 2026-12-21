@@ -29,6 +29,14 @@ function Role({ role = "support" }: { role?: string }) {
     </label>
   );
 }
+function Reason() {
+  return (
+    <label>
+      Reason for access change
+      <input type="text" className={input} required minLength={5} maxLength={500} name="reason" />
+    </label>
+  );
+}
 function Temporary() {
   return (
     <label>
@@ -72,7 +80,8 @@ async function Staff({ searchParams }: Props) {
       <section className="admin-section">
         <h2>Add staff</h2>
         <p className="admin-section-description">
-          Share a unique temporary password privately. Staff must{" "}
+          Each person needs a separate account. Never share a login. Send the temporary password privately.
+          Staff must{" "}
           <Link className="underline" href="/admin/sign-in?setup=1">
             set a new password
           </Link>{" "}
@@ -91,6 +100,7 @@ async function Staff({ searchParams }: Props) {
             <input className={input} name="email" type="email" required maxLength={254} autoComplete="off" />
           </label>
           <Role />
+          <Reason />
           <Temporary />
           <button name="operation" value="invite" className="admin-row-action justify-self-start">
             Create account
@@ -132,6 +142,7 @@ async function Staff({ searchParams }: Props) {
                     <div className="mt-4 flex flex-wrap items-end gap-5">
                       <form action={manageStaff} className="flex flex-wrap items-end gap-2">
                         {version}
+                        <Reason />
                         <Role role={person.role} />
                         <button className="admin-row-action" name="operation" value="role">
                           Change role
@@ -139,6 +150,7 @@ async function Staff({ searchParams }: Props) {
                       </form>
                       <form action={manageStaff} className="flex flex-wrap items-end gap-2">
                         {version}
+                        <Reason />
                         <Temporary />
                         <button className="admin-row-action" name="operation" value="reset">
                           Require reset
@@ -146,6 +158,7 @@ async function Staff({ searchParams }: Props) {
                       </form>
                       <form action={manageStaff}>
                         {version}
+                        <Reason />
                         <button
                           className="admin-row-action"
                           name="operation"

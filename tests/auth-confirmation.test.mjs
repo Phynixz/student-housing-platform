@@ -34,6 +34,7 @@ let signupResult = { session: null, user: { id: "new-user" }, error: null };
 let verifierStores = 0;
 let resendCalls = [];
 
+mock.module(file("src/lib/admin/audit.ts"), {namedExports:{accountEvent:async()=>{},observe:async()=>true}});
 mock.module("next/navigation.js", {
   namedExports: { redirect: (url) => { throw new Error(`REDIRECT:${url}`); } },
 });
