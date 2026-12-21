@@ -270,3 +270,42 @@ test("history fallback only handles an absent centre and never an access denial"
   await assert.rejects(recentHistory({ section: "staff" }), /admin/);
   staff.role = "owner";
 });
+test("finance users cannot change commission rates", async () => {
+  const { configureFinances } = await import("../src/app/admin/payments/finance-actions.ts");
+  staff.role = "finance";
+  calls.length = 0;
+  await assert.rejects(configureFinances(form("terms")), /Only\+owners/);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].path, "audit_events");
+  assert.equal(JSON.parse(calls[0].body).result, "failure");
+  staff.role = "owner";
+});
+
+test("band configuration uses kobo and basis points and never accepts an inverted interval", async () => {
+  const { configureFinances } = await import("../src/app/admin/payments/finance-actions.ts");
+  staff.role = "owner";
+  calls.length = 0;
+  const data = form("band");
+  for (const [k, v] of Object.entries({
+    min: "100000.05",
+    max: "300000",
+    rate: "7.25",
+    effective: "2027-01-02",
+    enabled: "true",
+  }))
+    data.set(k, v);
+  await assert.rejects(configureFinances(data), /message=/);
+  assert.equal(calls[0].path, "rpc/configure_finances");
+  assert.deepEqual(JSON.parse(calls[0].body), {
+    p_kind: "band",
+    p_revision: null,
+    p_rate: 725,
+    p_min: 10000005,
+    p_max: 30000000,
+    p_enabled: true,
+    p_effective: "2027-01-02",
+  });
+  data.set("max", "50000");
+  await assert.rejects(configureFinances(data), /error=/);
+  assert.equal(calls[1].path, "audit_events");
+});

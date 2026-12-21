@@ -10,6 +10,7 @@ export interface PaymentProviderSetup {
   verification_status: "verified";
   paymentAccount: {
     subaccount_code: string;
+    checkout_mode:"test"|null;
     status: "pending" | "active" | "disabled";
     updated_at: string;
   } | null;
@@ -33,11 +34,12 @@ export async function getPaymentProviderSetups() {
       Array<{
         provider_id: string;
         subaccount_code: string;
+    checkout_mode:"test"|null;
         status: "pending" | "active" | "disabled";
         updated_at: string;
       }>
     >(
-      "provider_payment_accounts?select=provider_id,subaccount_code,status,updated_at",
+      "provider_payment_accounts?select=provider_id,subaccount_code,status,updated_at,checkout_mode",
     ),
   ]);
 

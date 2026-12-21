@@ -40,7 +40,7 @@ test("initializes from the persisted server amount and saves the URL before redi
       const input = JSON.parse(options.body);
       assert.equal(input.p_student_id, "student");
       assert.match(input.p_reference, /^dccr_[a-f0-9]{32}$/);
-      return { should_initialize: true, reference, amount_kobo: 100075, currency: "NGN" };
+      return { should_initialize: true, split:{subaccount:"ACCT_Test",transaction_charge:5000,bearer:"account"},reference, amount_kobo: 100075, currency: "NGN" };
     }
     assert.match(path, /^exact_room_checkouts\?/);
     assert.equal(JSON.parse(options.body).initialization_status, "ready");
@@ -48,6 +48,7 @@ test("initializes from the persisted server amount and saves the URL before redi
   };
   gateway = { initialize: async (input, mode) => {
     assert.equal(input.amountKobo, 100075);
+    assert.deepEqual(input.split,{subaccount:"ACCT_Test",transaction_charge:5000,bearer:"account"});
     assert.equal(input.reference, reference);
     assert.equal(mode, "test");
     return { authorizationUrl: "https://checkout.paystack.com/example" };
@@ -157,4 +158,12 @@ test("a verified reversal opens a review and preserves the booking",async()=>{
   gateway={verify:()=>({status:"reversed",transactionId:123})};
   await verifyAndAllocateExactRoom(reference,{admin:true});
   assert.deepEqual(calls,[["rpc/record_payment_exception","charge.reversed"]]);
+});
+
+test("new checkout cannot omit split or make landlord pay processor charges",async()=>{
+ for(const split of [undefined,{subaccount:"ACCT_Test",transaction_charge:5000,bearer:"subaccount"}]){
+ request=async()=>({should_initialize:true,reference,amount_kobo:100075,currency:"NGN",split});
+ gateway={initialize:()=>assert.fail("invalid checkout reached gateway")};
+ await assert.rejects(beginExactRoomCheckout("booking","quote","student","a@example.test"),/invalid/);
+ }
 });

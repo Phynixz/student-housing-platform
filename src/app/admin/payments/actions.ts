@@ -45,7 +45,7 @@ export async function configureProviderPaystackAccount(formData: FormData) {
         prefer: "resolution=merge-duplicates,return=representation",
         body: JSON.stringify({
           provider_id: providerId,
-          processor: "paystack",
+          processor: "paystack",checkout_mode:"test",
           subaccount_code: code,
           status,
           updated_at: new Date().toISOString(),

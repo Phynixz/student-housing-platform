@@ -27,7 +27,8 @@ interface StoredCheckout {
   reference: string;
   mode: ExactRoomPaymentMode;
   exact_room_payment_obligations: { amount_kobo: number; currency: string };
-  room_reservations: { student_user_id: string };
+  verified_at: string | null;
+  room_reservations: { student_user_id: string; status: string };
 }
 
 function rpc<T>(name: string, args: Record<string, unknown>) {
@@ -54,6 +55,9 @@ export async function beginExactRoomCheckout(
       : { status: "pending" as const };
   }
   if (
+    !checkout.split ||
+    checkout.split.bearer !== "account" ||
+    checkout.split.transaction_charge <= 0 ||
     !Number.isSafeInteger(checkout.amount_kobo) ||
     !checkout.amount_kobo ||
     checkout.amount_kobo <= 0 ||
@@ -121,7 +125,7 @@ export async function verifyAndAllocateExactRoom(
       body: JSON.stringify(args),
     });
   const rows = await supabaseSecretRest<StoredCheckout[]>(
-    `exact_room_checkouts?reference=eq.${encodeURIComponent(reference)}&select=booking_id,reference,mode,exact_room_payment_obligations!inner(amount_kobo,currency),room_reservations!inner(student_user_id)&limit=1`,
+    `exact_room_checkouts?reference=eq.${encodeURIComponent(reference)}&select=booking_id,reference,mode,verified_at,exact_room_payment_obligations!inner(amount_kobo,currency),room_reservations!inner(student_user_id,status)&limit=1`,
   );
   const checkout = rows[0];
   if (
@@ -160,10 +164,16 @@ export async function verifyAndAllocateExactRoom(
     });
     return { bookingId: checkout.booking_id, status: "pending" as const };
   }
-  const hasEvidence = verification.fee !== undefined || verification.channel !== undefined;
+  const hasEvidence =
+    verification.paidAt !== undefined || verification.fee !== undefined || verification.channel !== undefined;
   const bookingId = await rpc<string>(
-    hasEvidence ? "record_checkout_evidence" : "record_exact_room_checkout_verification",
+    verification.paidAt
+      ? "record_paid_checkout"
+      : hasEvidence
+        ? "record_checkout_evidence"
+        : "record_exact_room_checkout_verification",
     {
+      ...(verification.paidAt ? { p_paid_at: verification.paidAt } : {}),
       ...(hasEvidence ? { p_fee: verification.fee ?? null, p_method: verification.channel ?? null } : {}),
       p_reference: reference,
       p_gateway_status: verification.status,

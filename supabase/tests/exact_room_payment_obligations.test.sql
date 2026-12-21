@@ -37,13 +37,13 @@ update quote_fixture set booking_id = public.create_exact_room_hold(room_id,
   '60000000-0000-4000-8000-000000000096', 'quote-test-key-001');
 
 select is((select (public.prepare_exact_room_payment_obligation(booking_id)).amount_kobo from quote_fixture),
-  10250075::bigint, 'rent and required fees are calculated in whole kobo');
+  10950079::bigint, 'rent and required fees are calculated in whole kobo');
 select is((select jsonb_array_length(fee_snapshot) from public.exact_room_payment_obligations),
-  2, 'the snapshot includes rent and required fees, not optional fees');
+  3, 'the snapshot includes rent, service fee and required fees, not optional fees');
 update public.room_types set annual_rent = 200000
 where id = '50000000-0000-4000-8000-000000000096';
 select is((select (public.prepare_exact_room_payment_obligation(booking_id)).amount_kobo from quote_fixture),
-  10250075::bigint, 'a repeated request preserves the original amount');
+  10950079::bigint, 'a repeated request preserves the original amount');
 select throws_ok($$update public.exact_room_payment_obligations set amount_kobo = 1$$,
   'P0001', 'A payment obligation cannot be changed or deleted.', 'the amount cannot be updated');
 select throws_ok($$delete from public.exact_room_payment_obligations$$,
@@ -59,7 +59,7 @@ select public.start_tenant_booking_payment(
 insert into public.exact_room_checkouts (
   booking_id, obligation_id, attempt_id, reference, mode
 )
-select booking_id, obligation.id, attempt_id,
+select quote_fixture.booking_id, obligation.id, attempt_id,
   'dccr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'test'
 from quote_fixture
 cross join payment_attempt_fixture

@@ -22,6 +22,7 @@ const filters: Array<{ value: StatusFilter; label: string }> = [
 ];
 
 function providerStatus(provider: PaymentProviderSetup): PaymentStatus {
+  if (provider.paymentAccount?.status==="active"&&provider.paymentAccount.checkout_mode!=="test") return "pending";
   return provider.paymentAccount?.status ?? "not_configured";
 }
 

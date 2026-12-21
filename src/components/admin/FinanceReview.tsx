@@ -1,19 +1,10 @@
-import { recordProviderEntry, draftTerms, reviewFinance } from "@/app/admin/payments/finance-actions";
+import FinanceSettings from "./FinanceSettings";
+import { recordProviderEntry, reviewFinance } from "@/app/admin/payments/finance-actions";
 import { requireAdmin } from "@/lib/data/admin";
 import { adminRest } from "@/lib/admin/rest";
 import type { PaymentProviderSetup } from "@/lib/data/admin-payments";
 import AdminRecordTable from "./AdminRecordTable";
 const field = "block mt-1 w-full rounded border bg-white p-2";
-type Terms = {
-  id: string;
-  providers: { display_name: string };
-  commission_bps: number;
-  band_min_kobo: number | null;
-  band_max_kobo: number | null;
-  commission_base: string;
-  service_fee_kobo: number;
-  bearer: string;
-};
 type Case = {
   id: string;
   kind: string;
@@ -33,7 +24,7 @@ export default async function FinanceReview({
   propertyId?: string;
 }) {
   const actor = await requireAdmin("/admin/payments");
-  const [properties, entries, terms, cases] = await Promise.all([
+  const [properties, entries, cases] = await Promise.all([
     adminRest<{ id: string; provider_id: string; name: string }[]>(
       "properties?select=id,provider_id,name&order=name" + (propertyId ? "&id=eq." + propertyId : ""),
     ),
@@ -49,9 +40,6 @@ export default async function FinanceReview({
     >(
       "provider_ledger?select=id,kind,amount_kobo,occurred_on,evidence_reference,properties(name)&order=created_at.desc&limit=50" +
         (propertyId ? "&property_id=eq." + propertyId : ""),
-    ),
-    adminRest<Terms[]>(
-      "agency_payment_terms?select=id,providers(display_name),commission_bps,band_min_kobo,band_max_kobo,commission_base,service_fee_kobo,bearer&order=created_at.desc&limit=50",
     ),
     adminRest<Case[]>(
       "financial_cases?select=id,booking_id,kind,status,reason,event_key,feedback,created_at,room_reservations!inner(properties(name))&order=created_at.desc" +
@@ -109,88 +97,9 @@ export default async function FinanceReview({
           ),
         }))}
       />
+      <FinanceSettings owner={actor.role === "owner"} />
       <details className="mt-5">
-        <summary className="cursor-pointer font-semibold">
-          Financial configuration · Agency commission and student fees
-        </summary>
-        <p className="my-3 text-sm">
-          Draft terms only. Activation requires separate approval. Existing quotes stay unchanged.
-        </p>
-        {actor.role !== "owner" ? (
-          <p>Only owners can draft terms.</p>
-        ) : providers.length ? (
-          <form action={draftTerms} className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-            <label>
-              Verified provider
-              <select required name="provider" className={field}>
-                <option value="">Select provider</option>
-                {providers.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.display_name ?? p.id}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Commission (%)
-              <input
-                name="commission"
-                type="number"
-                min="0"
-                max="100"
-                step="0.01"
-                required
-                className={field}
-              />
-            </label>
-            <label>
-              Commission applies to
-              <select name="base" required className={field}>
-                <option value="">Select base</option>
-                <option value="rent">Rent only</option>
-                <option value="subtotal">Rent and required property fees</option>
-              </select>
-            </label>
-            <label>
-              Student service fee (NGN)
-              <input type="number" name="fee" required step="0.01" min="0" className={field} />
-            </label>
-            <label>
-              Paystack charges paid by
-              <input type="hidden" name="bearer" value="account" />
-              <strong className="block">De Crown</strong>
-            </label>
-            <label>
-              Reason for these terms
-              <textarea name="reason" minLength={5} maxLength={500} required className={field} />
-            </label>
-            <label>
-              Band minimum (NGN, optional)
-              <input className={field} type="number" name="bandMin" step="0.01" min="0" />
-            </label>
-            <label>
-              Band maximum (NGN, optional)
-              <input className={field} type="number" name="bandMax" step="0.01" min="0" />
-            </label>
-            <button className="admin-row-action self-end justify-self-start">Save draft</button>
-          </form>
-        ) : (
-          <p>No verified providers available.</p>
-        )}
-        {terms.length > 0 && <h3 className="mt-5 font-semibold">Latest drafts</h3>}
-        {terms.map((t) => (
-          <p className="mt-2 text-sm" key={t.id}>
-            {t.providers.display_name}{" "}
-            {t.band_min_kobo !== null &&
-              t.band_max_kobo !== null &&
-              " · NGN " + t.band_min_kobo / 100 + " to " + t.band_max_kobo / 100}{" "}
-            · {t.commission_bps / 100}% of {t.commission_base} · NGN {(t.service_fee_kobo / 100).toFixed(2)}{" "}
-            student fee · Paystack fees paid by {t.bearer === "account" ? "main account" : "subaccount"}
-          </p>
-        ))}
-      </details>
-      <details className="mt-5">
-        <summary className="cursor-pointer font-semibold">Record a settlement or reserve entry</summary>
+        <summary className="cursor-pointer font-semibold">Record an external settlement</summary>
         <p className="my-3 text-sm">
           Use a confirmed external statement. Entries appear on the landlord’s report. This action does not
           move money.
@@ -212,15 +121,7 @@ export default async function FinanceReview({
               })}
             </select>
           </label>
-          <label>
-            Entry
-            <select name="kind" required className={field}>
-              <option value="">Select entry type</option>
-              <option value="settlement">Settled payout</option>
-              <option value="reserve_credit">Reserve deposit</option>
-              <option disabled>Reserve withdrawals unavailable</option>
-            </select>
-          </label>
+          <input type="hidden" name="kind" value="settlement" />
           <label>
             Amount (NGN)
             <input className={field} name="amount" type="number" step="0.01" min="0.01" required />

@@ -403,6 +403,7 @@ export async function verifyExactRoomPayment(reference: string, expectedAmountKo
   return {
     transactionId: data.id,
     status: data.status,
+    ...(typeof data.paid_at==="string" && Number.isFinite(Date.parse(data.paid_at)) ? {paidAt:data.paid_at}:{}),
     ...(typeof data.fees === "number" && Number.isSafeInteger(data.fees) && data.fees >= 0 ? { fee: data.fees } : {}),
     ...(typeof data.channel === "string" ? { channel: data.channel } : {}),
   };

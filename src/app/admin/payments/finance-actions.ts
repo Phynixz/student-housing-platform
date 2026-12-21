@@ -19,68 +19,59 @@ function hundredths(input: FormDataEntryValue | null) {
   const [whole, decimal = ""] = value.split(".");
   return Number(whole) * 100 + Number(decimal.padEnd(2, "0"));
 }
-export async function draftTerms(form: FormData) {
+export async function configureFinances(form: FormData) {
   const actor = await requireAdmin(path);
   if (actor.role !== "owner")
-    return invalid(actor.email, "agency_payment_terms", "Only owners can change commission terms.");
+    return invalid(actor.email, "commission_bands", "Only owners can change financial terms.");
   const reason = await financialReason(form, actor.email);
-  const provider = String(form.get("provider")),
-    bearer = String(form.get("bearer")),
-    base = String(form.get("base"));
-  const minimum = form.get("bandMin") ? hundredths(form.get("bandMin")) : null;
-  const maximum = form.get("bandMax") ? hundredths(form.get("bandMax")) : null;
+  const kind = String(form.get("kind")),
+    rate = hundredths(form.get("rate")),
+    revision = form.get("revision") ? Number(form.get("revision")) : null;
+  const min = hundredths(form.get("min")),
+    max = form.get("max") ? hundredths(form.get("max")) : null;
+  const terms = String(form.get("terms") ?? "").trim();
   if (
-    (form.get("bandMin") && minimum === null) ||
-    (form.get("bandMax") && maximum === null) ||
-    (minimum === null) !== (maximum === null) ||
-    (minimum !== null && maximum !== null && minimum >= maximum)
+    !["band", "reserve"].includes(kind) ||
+    rate === null ||
+    rate > 10000 ||
+    (revision !== null && (!Number.isSafeInteger(revision) || revision <= 0)) ||
+    (kind === "band" &&
+      (!rate ||
+        min === null ||
+        (form.get("max") && (max === null || max <= min)) ||
+        !["true", "false"].includes(String(form.get("enabled"))))) ||
+    (kind === "reserve" && (!revision || terms.length < 5 || terms.length > 1500))
   )
-    return invalid(actor.email, "agency_payment_terms", "Enter both band limits in increasing order.");
-  const bps = hundredths(form.get("commission")),
-    fee = hundredths(form.get("fee"));
-  if (
-    !uuid.test(provider) ||
-    bps === null ||
-    fee === null ||
-    bps > 10000 ||
-    bearer !== "account" ||
-    !["rent", "subtotal"].includes(base)
-  )
-    return invalid(actor.email, "agency_payment_terms", "Check the provider and proposed terms.");
+    return invalid(actor.email, "configure_finances", "Check the percentage, limits and terms.");
   try {
-    const verified = await adminRest<unknown[]>(
-      "providers?select=id&provider_type=in.(landlord,property_manager)&verification_status=eq.verified&id=eq." +
-        provider,
-    );
-    if (!verified.length) {
-      await recordFailure(
-        actor.email,
-        "draft_terms",
-        "agency_payment_terms",
-        provider,
-        "Provider not verified",
-      );
-      throw new Error();
-    }
-    await adminRest("agency_payment_terms", {
+    await adminRest("rpc/configure_finances", {
       reason,
-      auditId: provider,
       method: "POST",
       body: JSON.stringify({
-        provider_id: provider,
-        commission_bps: bps,
-        band_min_kobo: minimum,
-        band_max_kobo: maximum,
-        service_fee_kobo: fee,
-        bearer,
-        commission_base: base,
+        p_kind: kind,
+        p_revision: revision,
+        p_rate: rate,
+        ...(kind === "band"
+          ? {
+              p_effective: form.get("effective"),
+              p_min: min,
+              p_max: max,
+              p_enabled: form.get("enabled") === "true",
+            }
+          : { p_terms: terms }),
       }),
     });
   } catch {
-    result("Unable to save this draft. Check provider verification.");
+    result("Unable to save. Check for overlapping bands, past dates or a newer revision.");
   }
-  result("Draft saved. Checkout remains unchanged.", true);
+  result(
+    kind === "band"
+      ? "Schedule saved. Existing quotes stay unchanged."
+      : "Terms saved. Maintenance reserves remain disabled.",
+    true,
+  );
 }
+
 export async function reviewFinance(form: FormData) {
   const actor = await requireAdmin(path);
   const id = String(form.get("id")),
@@ -123,7 +114,7 @@ export async function recordProviderEntry(form: FormData) {
     !amount ||
     reference.length < 4 ||
     reference.length > 120 ||
-    !["settlement", "reserve_credit"].includes(kind) ||
+    kind !== "settlement" ||
     !form.has("verified")
   )
     return invalid(actor.email, "provider_ledger", "Check the property, amount and statement reference.");
@@ -140,7 +131,6 @@ export async function recordProviderEntry(form: FormData) {
       p_date: date,
     }),
   }).catch(() => null);
-  if (!entry)
-    result("Entry could not be saved. Check for a duplicate reference, future date or insufficient reserve.");
+  if (!entry) result("Entry could not be saved. Check for a duplicate reference or future date.");
   result("Recorded the statement entry. No funds were moved.", true);
 }

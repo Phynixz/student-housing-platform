@@ -15,7 +15,7 @@ const money = (n: string | null) =>
 type Props = { searchParams: Promise<Filters> };
 function Details({ row: r }: { row: Transaction }) {
   const settlement =
-    r.mode === "live" &&
+    (r.mode === "live"||r.mode==="test") &&
     r.current_status === "expected" &&
     ["agency_split", "landlord_split"].includes(r.kind);
   const inactive = r.kind.startsWith("refund") || r.status === "refunded" || r.kind.startsWith("reserve");
@@ -73,7 +73,7 @@ function Details({ row: r }: { row: Transaction }) {
             Outcome
             <select name="kind" className={field}>
               <option value="review">Record investigation</option>
-              {settlement && <option value="settlement">Record confirmed {r.recipient} settlement</option>}
+              {settlement && <option value="settlement">Record {r.mode==="test"?"test":"confirmed"} {r.recipient} settlement</option>}
               {r.actual_kobo != null && <option value="adjustment">Append a signed adjustment</option>}
             </select>
           </label>
