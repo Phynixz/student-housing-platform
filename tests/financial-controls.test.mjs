@@ -349,3 +349,25 @@ test("case approval requires owner and explicit confirmation, excludes student-s
   assert.equal(JSON.parse(call.body).p_manual, null);
   assert.doesNotMatch(call.body, /50000000/);
 });
+test("statement export locks provider scope, separates test and live, and escapes formulas", async () => {
+  const { selection, reportRows, download, landlordRows } =
+    await import("../src/lib/data/finance-reports.ts");
+  assert.throws(() => selection({ report: "__proto__" }));
+  assert.throws(() => selection({ mode: "unpaid", report: "charges" }));
+  assert.throws(() => selection({ from: "2026-02-31" }));
+  staff.role = "support";
+  calls.length = 0;
+  await assert.rejects(reportRows(selection({})), /admin/);
+  staff.role = "owner";
+  profile.role = "landlord";
+  await landlordRows({ provider_id: "other", mode: "live", report: "refunds", from: "2026-12-21" });
+  const q = new URL(calls.at(-1).path, "https://local.test").searchParams;
+  assert.equal(q.get("provider_id"), "eq." + id);
+  assert.equal(q.get("mode"), "eq.live");
+  assert.equal(q.get("created_at"), "gte.2026-12-20T23:00:00.000Z");
+  assert.doesNotMatch(q.get("select"), /staff_id|student_id|agency_received/);
+  const res = download([{ property_name: "=danger", agency_received_kobo: 666 }], "settlements", true);
+  const csv = await res.text();
+  assert.match(csv, /'=danger/);
+  assert.doesNotMatch(csv, /666/);
+});

@@ -243,8 +243,11 @@ export async function getLandlordWorkspace(
   const properties = await getLandlordProperties(providerId);
   const propertyIds = properties.map((property) => property.id);
 
-  const [payments, inspections, events, assignments] = await Promise.all([
+  const [legacy, collections, inspections, events, assignments] = await Promise.all([
     safeLoad("payments", getLandlordPayments(providerId), [], warnings),
+    safeLoad("room collections", supabaseAuthenticatedRest<LandlordPayment[]>("rpc/own_room_collections", {
+      method: "POST", body: JSON.stringify({ p_provider: providerId }),
+    }), [], warnings),
     safeLoad("inspections", getLandlordInspections(propertyIds), [], warnings),
     safeLoad(
       "verification activity",
@@ -255,6 +258,8 @@ export async function getLandlordWorkspace(
     safeLoad("agency assignments", getLandlordAssignments(propertyIds), [], warnings),
   ]);
 
+  const payments = [...new Map([...legacy, ...collections].map(row => [row.reference, row])).values()]
+    .sort((a,b) => b.created_at.localeCompare(a.created_at));
   return { properties, payments, inspections, events, assignments, warnings };
 }
 
