@@ -16,6 +16,7 @@ Apply the existing migration chain, including the following migrations in order,
 9. `202612200009_scheduled_prices.sql` schedules approved price updates every five minutes.
 10. `202612200010_finance_review.sql` adds financial reviews, draft terms, conditional checkout splits and settlement reporting.
 11. `202612210001_activity_and_permissions.sql` adds staff attribution, audit protections, draft bands and booking restrictions. It connects the existing listing review guard to publication decisions where the trigger is missing.
+12. `202612210002_financial_ledger.sql` adds the ledger, checkout evidence, signed delivery history and reconciliation functions.
 
 ## Staff access
 
@@ -61,6 +62,14 @@ Students can request cancellation or refund review from Bookings. Owners and fin
 Owners and finance staff may save provider-specific commission and fee drafts. Portal roles cannot approve or activate terms. The private approval table is initially empty. The checkout integration supports mode-specific Paystack subaccounts, a fixed transaction charge in kobo and an explicit fee bearer. A quote with approved terms records the commission, student fee and provider share. A missing or mismatched destination stops split initialization. Existing quotes retain their original amounts.
 
 Only record ledger entries after checking the external statement, reference, date, amount and property owner. These entries appear on the landlord's Reports page. Verified collections are separate from payouts and maintenance reserve entries. A missing statement does not imply a zero balance. The portal does not send money, fund reserves or submit processor refunds.
+
+## Financial ledger and settlement evidence
+
+Open **Payments → Financial transactions and ledger** at /admin/payments/ledger as an owner or finance user. Search by name, reference or ID. Filter by dates in Lagos time, type, current status, property, provider, booking or mode. The CSV uses whole kobo. It contains different kinds of events, so adding all rows would double count the payment and its components.
+
+Use **Payment and related entries** to inspect checkout, charges, split instructions and signed webhook evidence. Only selected delivery fields and a digest are retained. Earlier records reflect available evidence. Missing amounts and unconfirmed payouts remain unknown. Replayed events cannot create another settlement.
+
+Record a review with a case reference and explanation. For settlement, verify a separate statement line for each recipient. A linked settlement needs a verified payment, an instructed split and the processing charge for the fee-bearing recipient. The difference equals the statement amount less the expected net amount. A confirmed live landlord receipt is also listed on the provider statement. Use a linked signed adjustment to correct an amount. Recording an outcome never transfers funds. Reserve deductions remain disabled.
 
 Outstanding decisions include mid-session transfers and associated adjustments, maintenance spending thresholds, document purpose and retention schedules, audit retention and escalation rules, and financial workflows F-08 and F-09. Live split activation, automated refunds, payouts and reassignment remain pending.
 

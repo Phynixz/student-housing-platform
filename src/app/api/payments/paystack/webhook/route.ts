@@ -1,3 +1,5 @@
+import { observe } from "@/lib/admin/audit";
+import { createHash, randomUUID } from "node:crypto";
 import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
 import { NextResponse } from "next/server";
 
@@ -9,6 +11,8 @@ interface PaystackWebhookEvent {
   event?: string;
   data?: {
     reference?: string;
+    amount?: number;
+    currency?: string;
     id?: number | string;
     transaction?: number | { id?: number; reference?: string };
   };
@@ -56,7 +60,72 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid payload." }, { status: 400 });
   }
 
-  if (exactMode && event.event && /^(refund\.|charge\.dispute\.|charge\.reversed$)/.test(event.event)) {
+  if (typeof event.event !== "string" || !event.event || event.event.length > 100)
+    return NextResponse.json({ error: "Invalid event" }, { status: 400 });
+  if (
+    event.data &&
+    typeof event.data.reference === "string" &&
+    event.data.reference.startsWith("dccr_") &&
+    !exactMode
+  )
+    return NextResponse.json({ error: "Invalid webhook signature." }, { status: 401 });
+  const mode = exactMode ?? "legacy";
+  const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+  const digest = hash(rawBody);
+  const nested = typeof event.data?.transaction === "object" ? event.data.transaction : null;
+  const ref = nested?.reference ?? event.data?.reference;
+  const identifier = event.data?.id;
+  const key = hash(JSON.stringify([mode, event.event, identifier ?? digest, ref]));
+  const lease = randomUUID();
+  const auditRef = typeof ref === "string" && /^[a-z0-9_-]{1,120}$/i.test(ref) ? ref : digest;
+  const invoke = <T>(name: string, body: object) =>
+    supabaseSecretRest<T>("rpc/" + name, { method: "POST", body: JSON.stringify(body) });
+  try {
+    const claim = await invoke<string>("claim_payment_event", {
+      p_key: key,
+      p_digest: digest,
+      p_mode: mode,
+      p_event: event.event,
+      p_external_id: identifier == null ? null : String(identifier),
+      p_reference: typeof ref === "string" ? ref : null,
+      p_amount: Number.isSafeInteger(event.data?.amount) ? event.data?.amount : null,
+      p_currency: typeof event.data?.currency === "string" ? event.data.currency : null,
+      p_lease: lease,
+    });
+    if (claim === "done") return NextResponse.json({ received: true });
+    if (claim !== "claimed") return NextResponse.json({ error: "Delivery pending" }, { status: 503 });
+    const response = await processEvent(event, exactMode, legacyValid);
+    if (!(await invoke<boolean>("finish_payment_event", { p_key: key, p_lease: lease, p_ok: response.ok })))
+      throw new Error();
+    await observe(
+      "paystack",
+      response.ok ? "webhook_processed" : "webhook_retry",
+      "paystack_webhook",
+      auditRef,
+      response.ok ? "success" : "failure",
+      event.event,
+    );
+    return response;
+  } catch {
+    await observe(
+      "paystack",
+      "webhook_processing_failed",
+      "paystack_webhook",
+      auditRef,
+      "failure",
+      event.event,
+    );
+    return NextResponse.json({ error: "Webhook processing requires retry." }, { status: 503 });
+  }
+}
+
+async function processEvent(
+  event: PaystackWebhookEvent,
+  exactMode: ReturnType<typeof exactRoomWebhookMode>,
+  legacyValid: boolean,
+) {
+  // Refund deliveries are retained as signed evidence only.
+  if (exactMode && event.event && /^(charge\.dispute\.|charge\.reversed$)/.test(event.event)) {
     const data = event.data;
     const transaction = data?.transaction;
     const nested = typeof transaction === "object" ? transaction : null;

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import FinanceReview from "./FinanceReview";
 import ReservationQueue from "./ReservationQueue";
 import AdminPropertyScope, { propertyScope } from "./AdminPropertyScope";
@@ -51,6 +52,12 @@ export default async function AdminPaymentsContent({ searchParams }: AdminPaymen
         Reconcile room payment exceptions and manage provider payout accounts.
       </AdminPageHeading>
 
+      <Link
+        className="admin-row-action my-4"
+        href={"/admin/payments/ledger" + (propertyId ? "?property_id=" + propertyId : "")}
+      >
+        Financial transactions and ledger →
+      </Link>
       <AdminActionFeedback message={params.message} error={params.error} />
       <AdminPropertyScope id={propertyId} label="Payment attempts" reset="/admin/payments#room-payments" />
       <AdminRoomPayments result={roomPayments} />

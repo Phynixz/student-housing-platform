@@ -400,5 +400,10 @@ export async function verifyExactRoomPayment(reference: string, expectedAmountKo
       typeof data.status !== "string" || !data.status.trim()) {
     throw new Error("Paystack verification does not match the payment obligation.");
   }
-  return { transactionId: data.id, status: data.status };
+  return {
+    transactionId: data.id,
+    status: data.status,
+    ...(typeof data.fees === "number" && Number.isSafeInteger(data.fees) && data.fees >= 0 ? { fee: data.fees } : {}),
+    ...(typeof data.channel === "string" ? { channel: data.channel } : {}),
+  };
 }

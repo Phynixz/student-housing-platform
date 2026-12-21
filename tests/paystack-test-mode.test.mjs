@@ -226,7 +226,10 @@ test("identifies the signed webhook environment without trusting the payload", a
   });
 });
 
-test("verifies timestamped Paystack-Signature headers with the mode-specific signing secret", () => {
+test("verifies timestamped Paystack-Signature headers with the mode-specific signing secret", (t) => {
+  // Keep the +/-301s boundary stable even if the test crosses a second.
+  const now = Date.now();
+  t.mock.method(Date, "now", () => now);
   const names = [
     "PAYSTACK_TEST_WEBHOOK_SIGNING_SECRET",
     "PAYSTACK_LIVE_WEBHOOK_SIGNING_SECRET",

@@ -1,5 +1,7 @@
 "use server";
 
+import { financialReason } from "@/lib/admin/finance";
+import { recordFailure } from "@/lib/admin/audit";
 import { adminRest } from "@/lib/admin/rest";
 import { redirect } from "next/navigation";
 
@@ -10,20 +12,23 @@ export async function reconcileRoomPayment(formData: FormData) {
   const staff = await requireAdmin("/admin/payments");
   const reference = formData.get("reference");
   if (typeof reference !== "string" || !/^dccr_[a-f0-9]{32}$/.test(reference)) {
+    await recordFailure(staff.email, "validation", "payment_retries");
     redirect("/admin/payments?error=Invalid+payment+reference#action-feedback");
   }
+  const reason = await financialReason(formData, staff.email);
   async function recordRetry(action: string) {
     await adminRest("audit_events", {
       method: "POST",
+      reason,
       body: JSON.stringify({ actor: staff.email, entity: "payment_retries", record_id: reference, action }),
-    });
+    }).catch(()=>console.error("Payment retry audit unavailable.",{action}));
   }
   await recordRetry("started");
   let outcome: "message" | "error" = "message";
   let message: string;
   let retryStatus = "verification_error";
   try {
-    const result = await verifyAndAllocateExactRoom(reference, { admin: true });
+    const result = await verifyAndAllocateExactRoom(reference, { admin: true, reason });
     retryStatus = result.status;
     message =
       result.status === "allocated"

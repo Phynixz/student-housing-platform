@@ -80,6 +80,7 @@ export async function beginExactRoomCheckout(
         prefer: "return=representation",
         body: JSON.stringify({
           initialization_status: "ready",
+          split_instructed: Boolean(checkout.split),
           authorization_url: initialized.authorizationUrl,
           updated_at: new Date().toISOString(),
         }),
@@ -110,12 +111,13 @@ export async function verifyAndAllocateExactRoom(
   options:
     | { studentId: string; webhookMode?: never; admin?: never }
     | { webhookMode: ExactRoomPaymentMode; studentId?: never; admin?: never }
-    | { admin: true; studentId?: never; webhookMode?: never },
+    | { admin: true; reason?: string; studentId?: never; webhookMode?: never },
 ) {
   if (!/^dccr_[a-f0-9]{32}$/.test(reference)) throw new Error("Invalid exact-room payment reference.");
   const rpc = <T>(name: string, args: object) =>
     (options.admin ? adminRest : supabaseSecretRest)<T>("rpc/" + name, {
       method: "POST",
+      ...(options.admin ? { reason: options.reason, auditId: reference } : {}),
       body: JSON.stringify(args),
     });
   const rows = await supabaseSecretRest<StoredCheckout[]>(
@@ -150,16 +152,24 @@ export async function verifyAndAllocateExactRoom(
   }
   if (verification.status === "reversed") {
     await rpc("record_payment_exception", {
-      p_reference: reference, p_mode: checkout.mode, p_event: "charge.reversed",
-      p_event_id: String(verification.transactionId), p_transaction: verification.transactionId,
+      p_reference: reference,
+      p_mode: checkout.mode,
+      p_event: "charge.reversed",
+      p_event_id: String(verification.transactionId),
+      p_transaction: verification.transactionId,
     });
     return { bookingId: checkout.booking_id, status: "pending" as const };
   }
-  const bookingId = await rpc<string>("record_exact_room_checkout_verification", {
-    p_reference: reference,
-    p_gateway_status: verification.status,
-    p_transaction_id: verification.transactionId,
-  });
+  const hasEvidence = verification.fee !== undefined || verification.channel !== undefined;
+  const bookingId = await rpc<string>(
+    hasEvidence ? "record_checkout_evidence" : "record_exact_room_checkout_verification",
+    {
+      ...(hasEvidence ? { p_fee: verification.fee ?? null, p_method: verification.channel ?? null } : {}),
+      p_reference: reference,
+      p_gateway_status: verification.status,
+      p_transaction_id: verification.transactionId,
+    },
+  );
   if (bookingId !== checkout.booking_id)
     throw new Error("Payment verification returned an unexpected booking.");
   if (verification.status === "failed") return { bookingId, status: "failed" as const };

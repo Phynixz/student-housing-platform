@@ -13,6 +13,7 @@ registerHooks({
   },
 });
 let exactMode, legacyValid, exactHandler, legacyHandler, exactModeArgs, legacySignature;
+mock.module(file("src/lib/admin/audit.ts"), {namedExports:{accountEvent:async()=>{},observe:async()=>true}});
 mock.module("next/server.js", {
   namedExports: { NextResponse: { json: (body, options) => Response.json(body, options) } },
 });
@@ -28,8 +29,10 @@ mock.module(file("src/lib/payments/exact-room.ts"), {
 mock.module(file("src/lib/payments/verification.ts"), {
   namedExports: { verifyAndRecordPaystackPayment: (...args) => legacyHandler(...args) },
 });
-let financialEvent;
-mock.module(file("src/lib/supabase/secret-rest.ts"),{namedExports:{supabaseSecretRest:async(path,options)=>{financialEvent={path,...JSON.parse(options.body)};return true;}}});
+let financialEvent, claimResult='claimed', claimed;
+mock.module(file("src/lib/supabase/secret-rest.ts"),{namedExports:{supabaseSecretRest:async(path,options)=>{if(path==="rpc/claim_payment_event"){claimed=JSON.parse(options.body);return claimResult}
+if(path==="rpc/finish_payment_event")return true;
+financialEvent={path,...JSON.parse(options.body)};return true;}}});
 const { POST } = await import("../src/app/api/payments/paystack/webhook/route.ts");
 process.env.PAYSTACK_TEST_SECRET_KEY = "sk_test_example";
 const reference = `dccr_${"a".repeat(32)}`;
@@ -118,4 +121,18 @@ test("signed disputes create a review without allocating or refunding",async()=>
   const result=await POST(new Request("https://example.test/hook",{method:"POST",body:JSON.stringify({event:"charge.dispute.create",data:{id:42,transaction:{id:101,reference}}})}));
   assert.equal(result.status,200);
   assert.deepEqual(financialEvent,{path:"rpc/record_payment_exception",p_mode:"test",p_reference:reference,p_event:"charge.dispute.create",p_transaction:101,p_event_id:"42"});
+});
+
+test("deduplicates verified deliveries and keeps refund processing inactive",async()=>{
+  exactMode="test"; legacyValid=false;
+  claimResult="done";
+  let called=false;exactHandler=async()=>{called=true;return {status:"allocated"}};
+  assert.equal((await POST(request())).status,200);
+  assert.equal(called,false);
+  assert.match(claimed.p_digest,/^[a-f0-9]{64}$/);
+  claimResult="claimed";financialEvent=null;
+  const res=await POST(new Request("https://example.test/hook",{method:"POST",body:JSON.stringify({event:"refund.processed",data:{id:459,transaction:{reference},authorization:{secret:"never"}}})}));
+  assert.equal(res.status,200);
+  assert.equal(financialEvent,null);
+  assert.ok(!JSON.stringify(claimed).includes("never"));
 });
