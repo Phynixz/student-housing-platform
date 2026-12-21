@@ -371,3 +371,21 @@ test("statement export locks provider scope, separates test and live, and escape
   assert.match(csv, /'=danger/);
   assert.doesNotMatch(csv, /666/);
 });
+
+test("check-in confirmation requires agency confirmation, identity and evidence", async () => {
+  const { confirmCheckIn } = await import("../src/app/admin/payments/finance-actions.ts");
+  staff.role = "support";
+  calls.length = 0;
+  const data = form("check-in");
+  data.set("date", "2027-02-02");
+  await assert.rejects(confirmCheckIn(data), /admin/);
+  staff.role = "finance";
+  await assert.rejects(confirmCheckIn(data), /error=/);
+  data.set("verified", "on");
+  data.set("revision", "5");
+  await assert.rejects(confirmCheckIn(data), /message=/);
+  const sent = calls.at(-1);
+  assert.equal(sent.path, "rpc/confirm_booking_date");
+  assert.deepEqual(JSON.parse(sent.body), { p_booking: id, p_date: "2027-02-02", p_previous: 5 });
+  staff.role = "owner";
+});

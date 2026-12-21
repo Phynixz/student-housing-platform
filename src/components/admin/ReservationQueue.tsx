@@ -1,3 +1,4 @@
+import CheckInForm from "./CheckInForm";
 import { requireAdmin } from "@/lib/data/admin";
 import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
 import AdminRecordTable from "./AdminRecordTable";
@@ -26,6 +27,10 @@ export default async function ReservationQueue({ propertyId }: { propertyId?: st
     ].map((query) => supabaseSecretRest<Hold[]>("agency_holds?" + query + filter + "&limit=500")),
   );
   const rows = [...active, ...history];
+  const dates = await supabaseSecretRest<{ booking_id: string; check_in: string; revision: number }[]>(
+    "confirmed_booking_dates?select=booking_id,check_in,revision&order=revision.desc&limit=1000",
+  );
+  const byBooking = new Map(dates.map((d) => [d.booking_id, d]));
   return (
     <section id="holds" className="admin-section">
       <h2>Reservations and holds</h2>
@@ -63,6 +68,13 @@ export default async function ReservationQueue({ propertyId }: { propertyId?: st
           detail: (
             <div>
               <p>Booking {row.id}</p>
+              {["allocated", "paid_awaiting_allocation"].includes(row.stage) && (
+                <CheckInForm
+                  booking={row.id}
+                  date={byBooking.get(row.id)?.check_in}
+                  revision={byBooking.get(row.id)?.revision}
+                />
+              )}
               {row.retry_history?.map((event, i) => (
                 <p key={i}>
                   Retry · {event.at} · {event.status}

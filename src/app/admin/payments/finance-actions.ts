@@ -191,3 +191,29 @@ export async function recordProviderEntry(form: FormData) {
   if (!entry) result("Entry could not be saved. Check for a duplicate reference or future date.");
   result("Recorded the statement entry. No funds were moved.", true);
 }
+
+export async function confirmCheckIn(form: FormData) {
+  const actor = await requireAdmin(path);
+  const reason = await financialReason(form, actor.email);
+  const booking = String(form.get("booking")),
+    date = String(form.get("date")),
+    revision = form.get("revision") ? Number(form.get("revision")) : null;
+  if (
+    !uuid.test(booking) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    !form.has("verified") ||
+    (revision !== null && (!Number.isSafeInteger(revision) || revision <= 0))
+  )
+    return invalid(actor.email, "booking_check_ins", "Confirm the booking date and evidence.");
+  try {
+    await adminRest("rpc/confirm_booking_date", {
+      method: "POST",
+      auditId: booking,
+      reason,
+      body: JSON.stringify({ p_booking: booking, p_date: date, p_previous: revision }),
+    });
+  } catch {
+    result("Unable to confirm this date. Refresh the booking and check its status and latest date.");
+  }
+  result("Check-in date confirmed. Review the updated calculation before deciding.", true);
+}
