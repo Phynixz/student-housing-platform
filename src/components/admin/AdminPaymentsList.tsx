@@ -249,6 +249,7 @@ export default function AdminPaymentsList({
                       <option value="disabled">Disabled</option>
                     </select>
                   </label>
+                  <label>Reason for account change<textarea name="reason" minLength={5} maxLength={500} required className="block w-full rounded border p-2"/></label>
                   <ActionSubmitButton
                     pendingText="Saving account…"
                     className="self-end rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-bold text-white transition hover:bg-[var(--emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"

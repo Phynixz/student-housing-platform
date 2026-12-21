@@ -8,6 +8,8 @@ type Terms = {
   id: string;
   providers: { display_name: string };
   commission_bps: number;
+  band_min_kobo: number | null;
+  band_max_kobo: number | null;
   commission_base: string;
   service_fee_kobo: number;
   bearer: string;
@@ -30,7 +32,7 @@ export default async function FinanceReview({
   providers: PaymentProviderSetup[];
   propertyId?: string;
 }) {
-  await requireAdmin("/admin/payments");
+  const actor = await requireAdmin("/admin/payments");
   const [properties, entries, terms, cases] = await Promise.all([
     adminRest<{ id: string; provider_id: string; name: string }[]>(
       "properties?select=id,provider_id,name&order=name" + (propertyId ? "&id=eq." + propertyId : ""),
@@ -49,7 +51,7 @@ export default async function FinanceReview({
         (propertyId ? "&property_id=eq." + propertyId : ""),
     ),
     adminRest<Terms[]>(
-      "agency_payment_terms?select=id,providers(display_name),commission_bps,commission_base,service_fee_kobo,bearer&order=created_at.desc&limit=50",
+      "agency_payment_terms?select=id,providers(display_name),commission_bps,band_min_kobo,band_max_kobo,commission_base,service_fee_kobo,bearer&order=created_at.desc&limit=50",
     ),
     adminRest<Case[]>(
       "financial_cases?select=id,booking_id,kind,status,reason,event_key,feedback,created_at,room_reservations!inner(properties(name))&order=created_at.desc" +
@@ -58,7 +60,10 @@ export default async function FinanceReview({
   ]);
   return (
     <section className="admin-section" id="financial-review">
-      <h2>Financial review</h2>
+      <h2>Refund and dispute management</h2>
+      <button disabled className="my-2 rounded border px-3 py-2 text-sm opacity-60">
+        Refunds unavailable
+      </button>
       <p className="admin-section-description">
         Review requests and payment events here. Closing a case leaves the booking, allocation and payment
         unchanged.
@@ -80,13 +85,13 @@ export default async function FinanceReview({
               <p>Booking {c.booking_id}</p>
               <p>{c.reason}</p>
               {c.feedback && <p>{c.feedback}</p>}
-              {c.status !== "closed" && (
+              {c.status !== "closed" && c.kind !== "refund" && (
                 <form action={reviewFinance} className="grid gap-3">
                   <input type="hidden" name="id" value={c.id} />
                   <input type="hidden" name="previous" value={c.status} />
                   <label>
                     {c.event_key ? "Internal reconciliation note" : "Response to student"}
-                    <textarea required name="feedback" maxLength={1000} className={field} />
+                    <textarea required name="feedback" minLength={5} maxLength={1000} className={field} />
                   </label>
                   <div className="flex gap-2">
                     {c.status === "open" && (
@@ -105,11 +110,15 @@ export default async function FinanceReview({
         }))}
       />
       <details className="mt-5">
-        <summary className="cursor-pointer font-semibold">Agency commission and student fees</summary>
+        <summary className="cursor-pointer font-semibold">
+          Financial configuration · Agency commission and student fees
+        </summary>
         <p className="my-3 text-sm">
           Draft terms only. Activation requires separate approval. Existing quotes stay unchanged.
         </p>
-        {providers.length ? (
+        {actor.role !== "owner" ? (
+          <p>Only owners can draft terms.</p>
+        ) : providers.length ? (
           <form action={draftTerms} className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
             <label>
               Verified provider
@@ -148,11 +157,20 @@ export default async function FinanceReview({
             </label>
             <label>
               Paystack charges paid by
-              <select name="bearer" className={field} required>
-                <option value="">Select payer</option>
-                <option value="account">Main account</option>
-                <option value="subaccount">Provider subaccount</option>
-              </select>
+              <input type="hidden" name="bearer" value="account" />
+              <strong className="block">De Crown</strong>
+            </label>
+            <label>
+              Reason for these terms
+              <textarea name="reason" minLength={5} maxLength={500} required className={field} />
+            </label>
+            <label>
+              Band minimum (NGN, optional)
+              <input className={field} type="number" name="bandMin" step="0.01" min="0" />
+            </label>
+            <label>
+              Band maximum (NGN, optional)
+              <input className={field} type="number" name="bandMax" step="0.01" min="0" />
             </label>
             <button className="admin-row-action self-end justify-self-start">Save draft</button>
           </form>
@@ -162,9 +180,12 @@ export default async function FinanceReview({
         {terms.length > 0 && <h3 className="mt-5 font-semibold">Latest drafts</h3>}
         {terms.map((t) => (
           <p className="mt-2 text-sm" key={t.id}>
-            {t.providers.display_name} · {t.commission_bps / 100}% of {t.commission_base} · NGN{" "}
-            {(t.service_fee_kobo / 100).toFixed(2)} student fee · Paystack fees paid by{" "}
-            {t.bearer === "account" ? "main account" : "subaccount"}
+            {t.providers.display_name}{" "}
+            {t.band_min_kobo !== null &&
+              t.band_max_kobo !== null &&
+              " · NGN " + t.band_min_kobo / 100 + " to " + t.band_max_kobo / 100}{" "}
+            · {t.commission_bps / 100}% of {t.commission_base} · NGN {(t.service_fee_kobo / 100).toFixed(2)}{" "}
+            student fee · Paystack fees paid by {t.bearer === "account" ? "main account" : "subaccount"}
           </p>
         ))}
       </details>
@@ -197,7 +218,7 @@ export default async function FinanceReview({
               <option value="">Select entry type</option>
               <option value="settlement">Settled payout</option>
               <option value="reserve_credit">Reserve deposit</option>
-              <option value="reserve_debit">Reserve withdrawal</option>
+              <option disabled>Reserve withdrawals unavailable</option>
             </select>
           </label>
           <label>
@@ -211,6 +232,10 @@ export default async function FinanceReview({
           <label>
             Posting date
             <input className={field} required name="date" type="date" />
+          </label>
+          <label>
+            Reason for entry
+            <textarea name="reason" minLength={5} maxLength={500} required className={field} />
           </label>
           <label className="self-center">
             <input type="checkbox" required name="verified" /> I verified the statement and recipient.

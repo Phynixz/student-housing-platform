@@ -1,36 +1,11 @@
-import { redirect } from "next/navigation";
+import { requestReview } from "@/app/account/bookings/review-actions";
 import { getCurrentAccount } from "@/lib/data/account";
 import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
 import type { StudentExactRoomBooking } from "@/lib/data/room-bookings";
 
-async function requestReview(form: FormData) {
-  "use server";
-  const { user, profile } = await getCurrentAccount();
-  if (!user || profile?.role !== "student") redirect("/login");
-  const kind = String(form.get("kind")),
-    booking_id = String(form.get("booking")),
-    reason = String(form.get("reason") ?? "").trim();
-  try {
-    if (
-      !["cancellation", "refund"].includes(kind) ||
-      !/^[a-f0-9-]{36}$/i.test(booking_id) ||
-      reason.length < 5 ||
-      reason.length > 1500
-    )
-      throw new Error();
-    await supabaseSecretRest("financial_cases", {
-      method: "POST",
-      headers: { "x-agency-actor": user.id },
-      body: JSON.stringify({ student_id: user.id, booking_id, kind, reason }),
-    });
-  } catch {
-    redirect("/account/bookings?error=Check+the+booking,+reason+and+any+open+requests.");
-  }
-  redirect("/account/bookings?message=Review+requested.+Your+booking+and+payments+are+unchanged.");
-}
-
 export default async function BookingReviews({ bookings }: { bookings: StudentExactRoomBooking[] }) {
-  if (!bookings.length) return null;
+  if (!bookings.length)
+    return <p className="dc-panel mt-6 text-sm">Refund requests are currently unavailable.</p>;
   const { user, profile } = await getCurrentAccount();
   if (!user || profile?.role !== "student") return null;
   const reviews = await supabaseSecretRest<
@@ -44,8 +19,8 @@ export default async function BookingReviews({ bookings }: { bookings: StudentEx
     <section className="dc-panel mt-6 grid gap-4 text-sm">
       <h2 className="text-xl font-bold">Cancellations and refunds</h2>
       <p>
-        Ask the agency to review your booking. Submitting a request leaves the room and payment unchanged. The
-        agency will respond here.
+        Refund requests are currently unavailable. Ask the agency to review a cancellation. Submitting a
+        request leaves the room and payment unchanged. The agency will respond here.
       </p>
       <form action={requestReview} className="grid gap-3">
         <label>
@@ -62,7 +37,9 @@ export default async function BookingReviews({ bookings }: { bookings: StudentEx
           Request
           <select name="kind" className="ml-2 rounded border p-2">
             <option value="cancellation">Cancellation</option>
-            <option value="refund">Refund</option>
+            <option value="refund" disabled>
+              Refund (unavailable)
+            </option>
           </select>
         </label>
         <label>

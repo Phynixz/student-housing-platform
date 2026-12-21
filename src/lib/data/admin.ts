@@ -102,7 +102,17 @@ export async function requireAdmin(nextPath = "/admin/reviews") {
   if (!session) {
     redirect(`/admin/sign-in?next=${encodeURIComponent(nextPath)}`);
   }
-  if (!canAccess(session.role, nextPath)) redirect(staffHome(session.role));
+  if (!canAccess(session.role, nextPath)) {
+    const { recordFailure } = await import("@/lib/admin/audit");
+    await recordFailure(
+      session.email,
+      "access_denied",
+      "workspace",
+      nextPath.split("?")[0],
+      "Role lacks permission",
+    );
+    redirect(staffHome(session.role));
+  }
   return session;
 }
 

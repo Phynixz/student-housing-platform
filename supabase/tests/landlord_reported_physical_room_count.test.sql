@@ -118,5 +118,12 @@ select lives_ok(
   'a submission with a positive reported physical-room count can enter review'
 );
 
+select ok(
+  not has_table_privilege('authenticated', 'public.room_allocations', 'insert')
+  and not has_table_privilege('authenticated', 'public.room_occupancy_slots', 'update')
+  and not has_table_privilege('authenticated', 'public.exact_room_payment_obligations', 'update'),
+  'a landlord reporting rooms cannot allocate slots or change booking obligations'
+);
+
 select * from finish();
 rollback;

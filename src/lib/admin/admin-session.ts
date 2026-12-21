@@ -44,6 +44,7 @@ function accounts(): Staff[] {
 }
 
 type Account = {
+  id: string;
   email: string;
   role: StaffRole;
   status: "active" | "disabled";
@@ -75,7 +76,7 @@ async function findAccount(email: string) {
   return (
     (
       await supabaseSecretRest<Account[]>(
-        "agency_staff?select=email,role,status,password_hash,must_reset,session_version&email=eq." +
+        "agency_staff?select=id,email,role,status,password_hash,must_reset,session_version&email=eq." +
           encodeURIComponent(email) +
           "&limit=1",
       )
@@ -83,12 +84,12 @@ async function findAccount(email: string) {
   );
 }
 
-// Import missing environment credentials once. Never overwrite a disabled or reset account.
+// Only an empty staff directory can be bootstrapped from environment credentials.
 async function bootstrap(configured: Staff[]) {
   const existing = await supabaseSecretRest<{ email: string }[]>("agency_staff?select=email");
+  if (existing.length) return;
   const rows = [];
   for (const staff of configured) {
-    if (existing.some((person) => person.email === staff.email)) continue;
     rows.push({
       email: staff.email,
       full_name: staff.email.split("@")[0].slice(0, 120),
@@ -113,7 +114,7 @@ export async function supportStaff() {
   return staff.map((person) => person.email);
 }
 
-export async function verifyAdminCredentials(input: string, password: string) {
+export async function verifyAdminCredentials(input: string, password: string, onSuspended?: () => void) {
   const email = normalizeEmail(input);
   if (!password || password.length > 1024 || email.length > 254) return null;
   let account = await findAccount(email);
@@ -125,6 +126,7 @@ export async function verifyAdminCredentials(input: string, password: string) {
     }
   }
   const hash = await hashStaffPassword(password, account?.password_hash.split(":")[0]);
+  if (account?.status === "disabled") onSuspended?.();
   return account?.status === "active" &&
     account.email === email &&
     constantTimeEqual(hash, account.password_hash)
@@ -139,7 +141,7 @@ export async function completeStaffSetup(account: Account, password: string) {
       account.session_version,
     {
       method: "PATCH",
-      headers: { "x-agency-actor": account.email },
+      headers: await (await import("@/lib/admin/audit")).auditHeaders(account.email),
       prefer: "return=representation",
       body: JSON.stringify({ password_hash: await hashStaffPassword(password), must_reset: false }),
     },
@@ -194,6 +196,6 @@ export const getAdminSession = cache(async function getAdminSession() {
   const account = await findAccount(email);
   if (!account || account.email !== email || account.must_reset || account.status !== "active") return null;
   return constantTimeEqual(signature, sessionSignature(account, expiresAt))
-    ? { email: account.email, role: account.role }
+    ? { id: account.id, email: account.email, role: account.role }
     : null;
 });

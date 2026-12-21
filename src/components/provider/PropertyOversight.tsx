@@ -164,7 +164,7 @@ export default async function PropertyOversight({ id }: { id: string }) {
                       ]),
                     ])
                   : [
-                      ["correction", "Room correction or availability issue"],
+                      ["correction", "Room unavailable or booking issue · agency investigation"],
                       ["pause", "Pause listing"],
                       ["archive", "Archive listing"],
                       ["display_name", "Change display name"],
@@ -207,7 +207,9 @@ export default async function PropertyOversight({ id }: { id: string }) {
               </Link>
             )}
             <label>
-              {pricing ? "Reason for the price change" : "Room or listing details and requested change"}
+              {pricing
+                ? "Reason for the price change"
+                : "Describe the issue and room. Only the agency can change a booking."}
               <textarea
                 name="details"
                 required

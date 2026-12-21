@@ -1,5 +1,7 @@
 "use server";
 
+import { recordFailure } from "@/lib/admin/audit";
+import { financialReason } from "@/lib/admin/finance";
 import { adminRest } from "@/lib/admin/rest";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -11,27 +13,35 @@ function feedback(message: string, outcome: "message" | "error" = "error"): neve
 
 export async function configureProviderPaystackAccount(formData: FormData) {
   const staff = await requireAdmin("/admin/payments");
+  const reason = await financialReason(formData, staff.email);
+  async function invalid(message: string): Promise<never> {
+    await recordFailure(staff.email, "configure_paystack", "provider_payment_accounts", "unknown", message);
+    feedback(message);
+  }
   const providerId = String(formData.get("providerId") ?? "").trim();
   const code = String(formData.get("subaccountCode") ?? "").trim();
   const status = String(formData.get("status") ?? "pending");
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(providerId))
-    feedback("Provider could not be identified.");
+    return invalid("Provider could not be identified.");
   if (!/^ACCT_[A-Za-z0-9]+$/.test(code))
-    feedback("Enter a valid Paystack subaccount code beginning with ACCT_.");
-  if (!["pending", "active", "disabled"].includes(status)) feedback("Choose a valid payment-account status.");
+    return invalid("Enter a valid Paystack subaccount code beginning with ACCT_.");
+  if (!["pending", "active", "disabled"].includes(status))
+    return invalid("Choose a valid payment-account status.");
 
   const providers = await adminRest<unknown[]>(
     "providers?id=eq." +
       providerId +
       "&provider_type=in.(landlord,property_manager)&verification_status=eq.verified&select=id&limit=1",
   ).catch(() => null);
-  if (!providers) feedback("Could not check provider verification. Try again later.");
-  if (!providers.length) feedback("Only verified landlords or property managers can receive payments.");
+  if (!providers) return invalid("Could not check provider verification. Try again later.");
+  if (!providers.length) return invalid("Only verified landlords or property managers can receive payments.");
   try {
     const rows = await adminRest<unknown[]>(
       "provider_payment_accounts?on_conflict=provider_id&select=provider_id",
       {
         method: "POST",
+        reason,
+        auditId: providerId,
         prefer: "resolution=merge-duplicates,return=representation",
         body: JSON.stringify({
           provider_id: providerId,

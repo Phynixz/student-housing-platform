@@ -11,6 +11,7 @@ registerHooks({ resolve(specifier, context, next) {
   if (specifier === "server-only") return { url: "data:text/javascript,export%20%7B%7D", shortCircuit: true };
   return next(specifier, context);
 } });
+mock.module(file("src/lib/admin/audit.ts"),{namedExports:{ auditHeaders:async email=>({"x-agency-actor":email}),recordFailure:async()=>{} }});
 let authorized = true;
 let requests = [];
 let fail = false;

@@ -15,6 +15,7 @@ Apply the existing migration chain, including the following migrations in order,
 8. `202612200008_agency_staff.sql` adds the private staff directory, session revocation and audit triggers.
 9. `202612200009_scheduled_prices.sql` schedules approved price updates every five minutes.
 10. `202612200010_finance_review.sql` adds financial reviews, draft terms, conditional checkout splits and settlement reporting.
+11. `202612210001_activity_and_permissions.sql` adds staff attribution, audit protections, draft bands and booking restrictions. It connects the existing listing review guard to publication decisions where the trigger is missing.
 
 ## Staff access
 
