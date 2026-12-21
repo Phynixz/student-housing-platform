@@ -11,6 +11,7 @@ export async function requestChange(form: FormData) {
   const id = String(form.get("id"));
   const [kind, target] = String(form.get("kind")).split("/");
   const details = String(form.get("details") ?? "").trim();
+  const intervention=String(form.get("intervention")??"");
   const price = ["rent", "fee"].includes(kind);
   const amount = String(form.get("amount") ?? "").trim();
   const date = String(form.get("date") ?? "");
@@ -20,6 +21,7 @@ export async function requestChange(form: FormData) {
   if (!student) await requireLandlord();
   try {
     if (
+      (intervention && (student || kind!=="correction" || !uuid.test(intervention))) ||
       details.length < 5 ||
       details.length > 1500 ||
       !(
@@ -55,6 +57,7 @@ export async function requestChange(form: FormData) {
         requester: user.id,
         property_id: property,
         booking_id: student ? id : null,
+        ...(intervention ? {intervention_booking_id: intervention} : {}),
         kind,
         price_target: price ? target : null,
         details,

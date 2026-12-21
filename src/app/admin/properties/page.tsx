@@ -1,3 +1,4 @@
+import AgencyIntake from "@/components/admin/AgencyIntake";
 import PropertyOperations from "@/components/admin/PropertyOperations";
 import DirectorySearch from "@/components/admin/DirectorySearch";
 import type { DirectoryQuery } from "@/lib/data/admin-directory";
@@ -155,6 +156,8 @@ async function PropertyRegister({ searchParams }: AdminRegisterPageProps) {
           Verify providers
         </Link>
       </div>
+      <AdminActionFeedback message={message} error={error} />
+      <AgencyIntake />
       <PropertyOperations />
       <DirectorySearch
         results={results}

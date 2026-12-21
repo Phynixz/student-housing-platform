@@ -393,6 +393,20 @@ test("notifications open matching records with role-filtered agency links", asyn
   assert.equal(personalLink({ ...base, topic: "cancellation" }, false), null);
   assert.equal(personalLink({ ...base, record_id: "//example.test", topic: "booking" }, true), null);
 });
+test("intervention is context on an agency request only", async () => {
+  profile.role = "landlord";
+  calls.length = 0;
+  const data = form("correction");
+  data.set("intervention", id);
+  await assert.rejects(requestChange(data), /message=/);
+  assert.equal(calls.length, 1);
+  const sent = JSON.parse(calls[0].body);
+  assert.equal(sent.booking_id, null);
+  assert.equal(sent.intervention_booking_id, id);
+  data.set("kind", "archive");
+  await assert.rejects(requestChange(data), /error=/);
+  assert.equal(calls.length, 1);
+});
 test("check-in confirmation requires agency confirmation, identity and evidence", async () => {
   const { confirmCheckIn } = await import("../src/app/admin/payments/finance-actions.ts");
   staff.role = "support";

@@ -574,3 +574,16 @@ export async function setPhysicalRoomStatus(formData: FormData) {
 
   inventoryRedirect("message", "Physical room status updated.", "rooms", propertyId);
 }
+
+export async function updateInstitution(form:FormData) {
+ await requireAdmin("/admin/inventory");
+ const id=textField(form,"id"),reason=textField(form,"reason");
+ const name=textField(form,"name"),city=textField(form,"city"),state=textField(form,"state");
+ if(!isUuid(id)||reason.length<5||reason.length>500||[name,city,state].some(v=>!v||v.length>120))
+ inventoryRedirect("error","Check the institution and change reason.","sessions");
+ const saved=await supabaseSecretRest<string>("rpc/update_institution",{method:"POST",reason,auditId:id,body:JSON.stringify({
+ p_id:id,p_name:name,p_city:city,p_state:state,p_previous:{name:form.get("oldName"),city:form.get("oldCity"),state:form.get("oldState")}
+ })}).catch(()=>null);
+ if(saved!==id)inventoryRedirect("error","Check for duplicate names or a recent change to this institution.","sessions");
+ inventoryRedirect("message","Institution updated. Existing listings and sessions remain linked.","sessions");
+}

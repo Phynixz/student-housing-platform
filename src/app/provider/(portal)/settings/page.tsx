@@ -164,7 +164,7 @@ async function ProviderSettingsContent({
               </dd>
               <dd className="mt-1 text-xs leading-5 text-[var(--portal-muted)]">
                 {paymentAccount
-                  ? "Student payments settle to this account after verification."
+                  ? "Checkout is in test mode. Simulated payments do not transfer funds. See Reports for verified collections and recorded settlements."
                   : "Contact the agency to set up your payment account before students can pay online."}
               </dd>
             </div>

@@ -12,6 +12,7 @@ import AdminDataUnavailable from "@/components/admin/AdminDataUnavailable";
 import {
   createAcademicSession,
   createInstitution,
+  updateInstitution,
   registerPhysicalRoom,
   registerProposedRoomRange,
   setAcademicSessionStatus,
@@ -341,6 +342,23 @@ export default async function AdminInventoryContent({
               Add institution
             </ActionSubmitButton>
           </form>
+        </details>
+        <details className="admin-card p-4">
+          <summary className="cursor-pointer font-semibold">Edit institutions</summary>
+          {inventory.universities.map(u=><details key={u.id} className="mt-3 border-t py-3 text-sm">
+            <summary className="cursor-pointer">{u.name} · {u.city}, {u.state}</summary>
+            <form className="mt-3 grid gap-3" action={updateInstitution}>
+              <input type="hidden" name="id" value={u.id}/>
+              <input type="hidden" name="oldName" value={u.name}/>
+              <input type="hidden" name="oldCity" value={u.city}/>
+              <input type="hidden" name="oldState" value={u.state}/>
+              <label>Name<input className={fieldClassName} name="name" defaultValue={u.name} required maxLength={120}/></label>
+              <label>City<input className={fieldClassName} name="city" defaultValue={u.city} required maxLength={120}/></label>
+              <label>State<input className={fieldClassName} name="state" defaultValue={u.state} required maxLength={120}/></label>
+              <label>Reason<input className={fieldClassName} name="reason" minLength={5} maxLength={500} required/></label>
+              <ActionSubmitButton className={buttonClassName} pendingText="Saving…">Save changes</ActionSubmitButton>
+            </form>
+          </details>)}
         </details>
         </div>
       </section>

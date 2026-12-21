@@ -36,6 +36,7 @@ export default async function PropertyOversight({ id }: { id: string }) {
     ),
     supabaseSecretRest<
       {
+        id: string;
         full_name: string;
         room_code: string;
         session: string;
@@ -43,7 +44,7 @@ export default async function PropertyOversight({ id }: { id: string }) {
         session_ends_on: string;
       }[]
     >(
-      "stay_directory?select=full_name,room_code,session,session_starts_on,session_ends_on&confirmed=is.true" +
+      "stay_directory?select=id,full_name,room_code,session,session_starts_on,session_ends_on&confirmed=is.true" +
         scope +
         "&order=session_starts_on.desc,room_code.asc",
     ),
@@ -74,7 +75,7 @@ export default async function PropertyOversight({ id }: { id: string }) {
     ),
   ]);
   return (
-    <section className="grid gap-4 rounded-2xl border bg-white p-5 text-sm">
+    <section id="oversight" className="grid min-w-0 gap-4 rounded-2xl border bg-white p-5 text-sm">
       <h2 className="text-lg font-bold">Room oversight and agency requests</h2>
       <details>
         <summary className="cursor-pointer font-semibold">Verified rooms and occupancy</summary>
@@ -117,8 +118,8 @@ export default async function PropertyOversight({ id }: { id: string }) {
       <details>
         <summary className="cursor-pointer font-semibold">Confirmed occupants</summary>
         {people.length ? (
-          people.map((p, i) => (
-            <p key={i} className="mt-2">
+          people.map((p) => (
+            <p key={p.id} id={"occupant-" + p.id} className="mt-2">
               {p.full_name} · Room {p.room_code} · {p.session} · {p.session_starts_on} to {p.session_ends_on}
             </p>
           ))
@@ -141,6 +142,40 @@ export default async function PropertyOversight({ id }: { id: string }) {
           <p>No work recorded.</p>
         )}
       </details>
+      <details>
+        <summary className="cursor-pointer font-semibold">
+          Report a problem or request agency intervention
+        </summary>
+        <form action={requestChange} className="mt-3 grid gap-3">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="kind" value="correction" />
+          <label>
+            Property or confirmed booking
+            <select name="intervention" className="block w-full min-w-0 rounded border p-2">
+              <option value="">General property issue</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.room_code} · {p.full_name} · {p.session}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Describe the issue and the help needed
+            <textarea
+              name="details"
+              minLength={5}
+              maxLength={1500}
+              className="block w-full rounded border p-2"
+              required
+            />
+          </label>
+          <p>The agency will respond below. Sending a report leaves the booking unchanged.</p>
+          <button className="justify-self-start rounded bg-[var(--portal-navy)] px-4 py-2 text-white">
+            Request agency help
+          </button>
+        </form>
+      </details>
       {[false, true].map((pricing) => (
         <details key={String(pricing)}>
           <summary className="cursor-pointer font-semibold">
@@ -150,7 +185,7 @@ export default async function PropertyOversight({ id }: { id: string }) {
             <input type="hidden" name="id" value={id} />
             <label>
               Request{" "}
-              <select className="rounded border p-2" name="kind" required>
+              <select className="block w-full rounded border p-2" name="kind" required>
                 {pricing && <option value="">Select a room type or fee</option>}
                 {(pricing
                   ? types.flatMap((type) => [
@@ -164,7 +199,7 @@ export default async function PropertyOversight({ id }: { id: string }) {
                       ]),
                     ])
                   : [
-                      ["correction", "Room unavailable or booking issue · agency investigation"],
+                      ["correction", "Correct listing information"],
                       ["pause", "Pause listing"],
                       ["archive", "Archive listing"],
                       ["display_name", "Change display name"],
@@ -225,7 +260,7 @@ export default async function PropertyOversight({ id }: { id: string }) {
         </details>
       ))}
       {changes.map((r) => (
-        <p key={r.id} className="border-t pt-2">
+        <p key={r.id} id={"request-" + r.id} className="break-words border-t pt-2">
           <strong>
             {r.kind.replaceAll("_", " ")} · {r.status}
           </strong>{" "}

@@ -32,9 +32,7 @@ export async function handlePropertyRequest(form: FormData) {
   redirect(
     "/admin/properties?property=" +
       property +
-      (saved
-        ? "&message=Decision+recorded+and+requester+notified."
-        : "&error=Could+not+record+decision."),
+      (saved ? "&message=Decision+recorded+and+requester+notified." : "&error=Could+not+record+decision."),
   );
 }
 
@@ -77,4 +75,30 @@ export async function publishDocument(form: FormData) {
     redirect(url + "&error=Document+could+not+be+published.+Check+recipient+and+PDF.");
   }
   redirect(url + "&message=Document+published.");
+}
+
+export async function registerAgencyProperty(form: FormData) {
+  await requireAdmin("/admin/properties");
+  const read = (name: string) => String(form.get(name) ?? "").trim();
+  const provider = read("provider"),
+    university = read("university"),
+    reason = read("reason");
+  const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+  if (!uuid.test(provider) || !uuid.test(university) || reason.length < 5 || reason.length > 500)
+    redirect("/admin/properties?error=Check+the+provider,+institution+and+registration+reason.");
+  const id = await adminRest<string>("rpc/register_agency_property", {
+    method: "POST",
+    reason,
+    auditId: provider,
+    body: JSON.stringify({
+      p_provider: provider,
+      p_university: university,
+      p_name: read("name"),
+      p_area: read("area"),
+      p_description: read("description"),
+    }),
+  }).catch(() => null);
+  if (!id || !uuid.test(id))
+    redirect("/admin/properties?error=Check+the+details,+verified+provider+and+existing+properties.");
+  redirect("/admin/properties?property=" + id + "&message=Draft+created+and+landlord+notified.");
 }
