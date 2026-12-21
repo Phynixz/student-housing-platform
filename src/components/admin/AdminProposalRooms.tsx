@@ -5,7 +5,7 @@ import { generateRoomNumbers } from "@/lib/admin/room-numbers";
 
 type Range = { prefix: string; start: number; end: number; width: number };
 
-export default function AdminProposalRooms({ ranges, savedCodes, published = false }: { ranges?: Range[]; savedCodes?: string[] | null; published?: boolean }) {
+export default function AdminProposalRooms({ ranges, savedCodes, published = false, publication = true }: { publication?: boolean; ranges?: Range[]; savedCodes?: string[] | null; published?: boolean }) {
   const [rooms, setRooms] = useState<string[]>(() => savedCodes ?? (ranges ?? []).flatMap((range) =>
     Array.from({ length: Math.max(0, Math.min(500, range.end - range.start + 1)) }, (_, index) => range.prefix + String(range.start + index).padStart(range.width, "0")),
   ));
@@ -18,7 +18,7 @@ export default function AdminProposalRooms({ ranges, savedCodes, published = fal
     <input type="hidden" name="expectedRoomCodes" value={JSON.stringify(savedCodes ?? null)} />
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h4 className="text-base font-bold text-[var(--forest)]">Rooms for this property</h4>
-        <p className="mt-1 text-sm leading-5 text-[var(--muted)]">Check each room name. Add, rename or remove rooms before approval; your changes are saved when you publish.</p></div>
+        <p className="mt-1 text-sm leading-5 text-[var(--muted)]">Review the proposed room names. The agency registers physical rooms only when it confirms capacity and publishes.</p></div>
       <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[var(--forest)]">{rooms.length} {rooms.length === 1 ? "room" : "rooms"}</span>
     </div>
     {published ? <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900">This property is already published. Removing a name here does not remove a registered room; use the room register to take existing rooms out of service.</p> : null}
@@ -41,7 +41,7 @@ export default function AdminProposalRooms({ ranges, savedCodes, published = fal
       {rangeError ? <p role="alert" className="mt-2 text-sm text-rose-800">{rangeError}</p> : null}
       <button type="button" onClick={() => { const result = generateRoomNumbers(prefix, first, last, rooms); setRangeError(result.error); if (!result.error) setRooms((current) => [...current, ...result.codes]); }} className="mt-3 min-h-10 rounded-lg bg-[var(--forest)] px-4 text-sm font-semibold text-white">Add room range</button>
     </details>
-    {rooms.length > 0 && <label className="mt-4 block text-sm font-semibold text-[var(--forest)]">Maximum students in each room
+    {publication && rooms.length > 0 && <label className="mt-4 block text-sm font-semibold text-[var(--forest)]">Maximum students in each room
       <select name="roomCapacity" defaultValue="" className="mt-2 min-h-11 w-full rounded-xl border border-[var(--control-border)] bg-white px-3">
         <option value="">Choose confirmed capacity</option>
         {Array.from({ length: 20 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1} {index === 0 ? "student (private)" : "students (shared)"}</option>)}

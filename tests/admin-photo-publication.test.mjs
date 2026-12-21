@@ -55,7 +55,7 @@ async function retryPhotoPublication(response) {
   globalThis.photoPublicationTest = { response, copies: [], requests: [] };
   const form = new FormData();
   form.set("submissionId", "submission");
-  form.set("decision", "retry_photos");
+  form.set("decision", "publish_listing");
   form.set("detailStatus", "approved");
   form.set("detailOffset", "25");
   const redirect = await reviewPropertyDetails(form).catch((error) => error.message);

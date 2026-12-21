@@ -80,7 +80,7 @@ export async function reviewPropertyDetails(formData: FormData) {
     kind: "message" | "error" = "error",
     retryPhotos = false,
   ): never {
-    const query = new URLSearchParams({ [kind]: message, feedbackSection: "property-details" });
+    const query = new URLSearchParams({ [kind]: message, feedbackSection: "property-details", queue: "property-details" });
     const filterPropertyId = retryPhotos ? reviewPropertyId : propertyId;
     if (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(filterPropertyId))
       query.set("propertyId", filterPropertyId);
@@ -94,7 +94,7 @@ export async function reviewPropertyDetails(formData: FormData) {
     redirect("/admin/reviews?" + query + "#action-feedback");
   }
 
-  if (!submissionId || !["approved", "changes_requested", "rejected", "retry_photos"].includes(decision)) {
+  if (!submissionId || !["approved", "changes_requested", "rejected", "publish_listing"].includes(decision)) {
     returnToDetailQueue("Property details review could not be completed.");
   }
 
@@ -105,7 +105,7 @@ export async function reviewPropertyDetails(formData: FormData) {
     returnToDetailQueue("Feedback must be 2,000 characters or fewer.");
   }
   if (
-    (decision === "approved" || decision === "retry_photos") &&
+    (decision === "approved" || decision === "publish_listing") &&
     roomCapacity !== null &&
     (!Number.isInteger(roomCapacity) || roomCapacity < 1 || roomCapacity > 20)
   ) {
@@ -118,7 +118,7 @@ export async function reviewPropertyDetails(formData: FormData) {
   }
 
   if (
-    (decision === "approved" || decision === "retry_photos") &&
+    (decision === "approved" || decision === "publish_listing") &&
     formData.get("roomProposalEditor") === "1"
   ) {
     const roomCodes = formData.getAll("roomCode").map((value) => String(value).trim());
@@ -140,7 +140,7 @@ export async function reviewPropertyDetails(formData: FormData) {
     ) {
       returnToDetailQueue("Give each room a unique name of up to 80 characters.");
     }
-    if (roomCodes.length > 0 && roomCapacity === null)
+    if (decision === "publish_listing" && roomCodes.length > 0 && roomCapacity === null)
       returnToDetailQueue("Confirm the maximum number of students in each room before publishing.");
     try {
       const saved = await supabaseSecretRest<string>("rpc/set_admin_room_proposal", {
@@ -181,7 +181,7 @@ export async function reviewPropertyDetails(formData: FormData) {
     );
   }
 
-  if (decision !== "retry_photos") {
+  if (decision !== "publish_listing") {
     try {
       await supabaseSecretRest<string>("rpc/review_property_details", {
         method: "POST",
@@ -202,7 +202,11 @@ export async function reviewPropertyDetails(formData: FormData) {
     }
   }
 
-  if (decision === "approved" || decision === "retry_photos") {
+  if (decision === "approved") {
+    returnToDetailQueue("Property details approved. Review the listing and rooms before publishing.", "message", true);
+  }
+
+  if (decision === "publish_listing") {
     let approvedPropertyId: string;
     try {
       approvedPropertyId = await publishApprovedPhotos(submissionId);
@@ -273,7 +277,7 @@ export async function reviewPropertyDetails(formData: FormData) {
   }
 
   returnToDetailQueue(
-    decision === "approved" || decision === "retry_photos"
+    decision === "publish_listing"
       ? "Property approved and published."
       : decision === "changes_requested"
         ? "Changes requested. The landlord can now revise and resubmit."

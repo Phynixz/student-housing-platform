@@ -57,8 +57,8 @@ select throws_ok(
   'P0001', 'A listing in review or published must retain at least one photo.',
   'the last photo cannot be removed after publication'
 );
-insert into public.property_detail_submissions (property_id, provider_id, status)
-values ('40000000-0000-4000-8000-000000000083', '30000000-0000-4000-8000-000000000081', 'pending_review');
+insert into public.property_detail_submissions (property_id, provider_id, status, reported_physical_room_count, proposed_room_type_name, proposed_annual_rent, proposed_required_fees)
+values ('40000000-0000-4000-8000-000000000083', '30000000-0000-4000-8000-000000000081', 'pending_review', 1, 'Single room', 100000, '[]'::jsonb);
 select throws_ok(
   $$select public.record_listing_review('property_published', '40000000-0000-4000-8000-000000000083', null)$$,
   'P0001', 'Property details must be approved before listing review.',

@@ -97,6 +97,8 @@ test("property review shows individual proposed rooms and controls before approv
   assert.match(html, /name="roomCode"[^>]*value="A02"/);
   assert.match(html, /Add a room/);
   assert.match(html, /Remove room A01/);
+  assert.match(html, /Approve details/i);
+  assert.doesNotMatch(html, /Publish approved listing|name="roomCapacity"|Approve and publish/i);
 });
 
 test("review opens property submissions by default", async () => {

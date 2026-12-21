@@ -340,7 +340,7 @@ export default async function AdminReviewContent({
             Property submissions
           </h2>
           <p className="admin-section-description">
-            Open a submission to review photos, pricing and the landlord, then approve it for publication.
+            Review photos, pricing and the landlord before approving details. Publication requires a separate decision.
           </p>
         </div>
 
@@ -406,7 +406,7 @@ export default async function AdminReviewContent({
                             {property?.area ?? "Area unavailable"}
                             {" · "}
                             {property?.providers?.display_name ?? "Landlord"}
-                            {submission.status === "pending_review" || (submission.status === "approved" && !submission.photos_published_at) ? (
+                            {submission.status === "pending_review" || (submission.status === "approved" && (!submission.photos_published_at || property?.publication_status !== "published")) ? (
                               <a className="admin-review-jump" href="#detail-decision">Review actions &darr;</a>
                             ) : null}
                           </p>
@@ -596,8 +596,8 @@ export default async function AdminReviewContent({
                               className="admin-card h-fit p-4 sm:p-5"
                             >
                               <div className="mb-4 border-b border-[var(--border)] pb-3">
-                                <h3 className="font-serif text-xl text-[var(--forest)]">Publication decision</h3>
-                                <p className="mt-1 text-sm leading-5 text-[var(--muted)]">Approval publishes the listing once photos are ready and the landlord and listing meet the publication requirements.</p>
+                                <h3 className="font-serif text-xl text-[var(--forest)]">Property details decision</h3>
+                                <p className="mt-1 text-sm leading-5 text-[var(--muted)]">Approve the submitted details or send feedback. Publishing the listing requires a separate decision.</p>
                               </div>
                               <input
                                 type="hidden"
@@ -608,7 +608,8 @@ export default async function AdminReviewContent({
                               <input type="hidden" name="detailOffset" value={detailOffset} />
                               <input type="hidden" name="reviewPropertyId" value={submission.property_id} />
                               {propertyId ? <input type="hidden" name="propertyId" value={propertyId} /> : null}
-                              <AdminProposalRooms ranges={submission.proposed_room_ranges} savedCodes={submission.admin_room_codes} published={property?.publication_status === "published"} />
+
+                              <AdminProposalRooms publication={false} ranges={submission.proposed_room_ranges} savedCodes={submission.admin_room_codes} published={property?.publication_status === "published"} />
                               <label className="block">
                                 <span className="text-sm font-semibold text-[var(--forest)]">
                                   Feedback to landlord
@@ -629,7 +630,7 @@ export default async function AdminReviewContent({
                                   pendingText="Approving…"
                                   className="col-span-full min-h-11 rounded-lg bg-[var(--forest)] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[var(--admin-action)]"
                                 >
-                                  {property?.providers?.verification_status === "verified" ? "Approve and publish" : "Verify landlord and publish"}
+                                  {property?.providers?.verification_status === "verified" ? "Approve details" : "Verify landlord and approve details"}
                                 </ActionSubmitButton>
                                 <ActionSubmitButton
                                   name="decision"
@@ -675,12 +676,12 @@ export default async function AdminReviewContent({
                               <AdminProposalRooms ranges={submission.proposed_room_ranges} savedCodes={submission.admin_room_codes} published={property.publication_status === "published"} />
                               <ActionSubmitButton
                                 name="decision"
-                                value="retry_photos"
+                                value="publish_listing"
                                 disabled={property.providers?.verification_status !== "verified"}
                                 pendingText="Publishing listing…"
                                 className="mt-4 min-h-11 w-full rounded-lg bg-[var(--forest)] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[var(--admin-action)]"
                               >
-                                {submission.photos_published_at ? "Publish approved listing" : "Retry photos and publish"}
+                                {submission.photos_published_at ? "Publish approved listing" : "Publish photos and listing"}
                               </ActionSubmitButton>
                             </form>
                             </div>
