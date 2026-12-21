@@ -18,12 +18,29 @@ Apply the existing migration chain, including the following migrations in order,
 11. `202612210001_activity_and_permissions.sql` adds staff attribution, audit protections, draft bands and booking restrictions. It connects the existing listing review guard to publication decisions where the trigger is missing.
 12. `202612210002_financial_ledger.sql` adds the ledger, checkout evidence, signed delivery history and reconciliation functions.
 13. `202612210003_audit_centre.sql` provides owner-only audit queries, the financial evidence projection, safe handling of telemetry failures and commission controls.
+14. `202612210004_commission_schedule.sql` adds versioned annual rent bands, quote snapshots, test subaccounts and settlement evidence.
+15. `202612210005_cancellation_reviews.sql` adds cancellation requests, owner decisions, notifications and refund liabilities.
+16. `202612210006_financial_reporting.sql` adds statement and case reporting, published fee previews and reserve protections.
+17. `202612210007_confirmed_check_in.sql` adds versioned agency evidence and blocks decisions until the booking date is verified.
+18. `202612210008_portal_notifications.sql` adds record links, personal read states and event delivery.
+19. `202612210009_property_operations.sql` adds agency draft intake, institution corrections and booking-specific landlord interventions.
+20. `202612210010_booking_visibility.sql` adds account-scoped check-in and physical room counts.
+
+Apply pending migrations in filename order to a disposable database before testing the updated application. Live checkout, reserve deductions and refund transfers stay disabled.
+
+## Cross-portal operations
+
+Use **Property register** to start a draft for a verified provider. The provider completes the property submission and uploads photographs. In **Property submissions**, check the details or request corrections with feedback. Details approval opens the approved submission for a separate publication decision. Confirm room names and occupancy limits before publishing. Save institution changes from **Sessions & rooms**. Existing property links and session IDs remain intact.
+
+Students and providers open /notifications from their dashboards. Agency users open /admin/notifications. Read status is individual. Access to a linked record still requires the appropriate account and role. Security events are owner-only. Historical notifications without record identifiers retain their original text.
+
+A confirmed allocation appears in the student booking history and landlord property oversight. The landlord can reference that stay in an intervention request. Agency staff respond under **Property requests**. Responses do not change reservations. The landlord dashboard counts verified physical rooms, with occupied rooms based on confirmed allocations for the booking period. Shared rooms with vacant slots may also be available.
 
 ## Staff access
 
-For a fresh installation configure an owner with `ADMIN_LOGIN_EMAIL` and `ADMIN_LOGIN_PASSWORD` or supply a JSON array of email, password and role entries through `ADMIN_STAFF_JSON`. A successful bootstrap login imports missing identities with salted scrypt hashes. Existing rows always take precedence, including disabled accounts. Environment changes do not override an existing password. After confirming named owner access, retire unused bootstrap credentials. Existing sessions must sign in again on upgrade.
+For a fresh installation configure an owner with `ADMIN_LOGIN_EMAIL` and `ADMIN_LOGIN_PASSWORD` or supply a JSON array of email, password and role entries through `ADMIN_STAFF_JSON`. Bootstrap imports named identities with salted scrypt hashes only while the staff directory is empty. Each administrator needs a personal account. Never share owner credentials. Existing rows always take precedence, including disabled accounts. Environment changes do not override an existing password. After confirming named owner access, retire unused bootstrap credentials. Existing sessions must sign in again on upgrade.
 
-An owner can open **Staff access** at `/admin/staff` to add a named staff member, change roles, suspend access or set a temporary password. Share the temporary password privately. The staff member selects **Use a temporary password** on the admin sign-in page and chooses a different password before signing in. No invite email is sent. Changes rotate the session version, which is checked on every authenticated request. An owner cannot change their own access. Use a second owner for recovery. The history link shows audit events without passwords or password hashes.
+An owner can open **Staff access** at `/admin/staff` to add a named staff member, change roles, suspend access or set a temporary password. Provide an explanation for every access change. Share the temporary password privately. The staff member selects **Use a temporary password** on the admin sign-in page and chooses a different password before signing in. No invite email is sent. Changes rotate the session version, which is checked on every authenticated request. An owner cannot change their own access. Use a second owner for recovery. The history link shows audit events without passwords or password hashes.
 
 | Role | Workspace access |
 | --- | --- |
@@ -58,11 +75,15 @@ Run the SQL tests in a disposable migrated database. Verify staff access with ea
 
 ## Financial reviews
 
-Students can request cancellation or refund review from Bookings. Owners and finance staff respond from **Financial review** under Payments. The student sees the reply. Signed payment exceptions and verified reversals go to separate internal cases. Closing a review leaves the payment and room allocation unchanged.
+Students request cancellation and review the agency response under **Bookings**. Landlords can report an unavailable room through a property correction request. Owners and finance staff can open a failure case by booking ID or mark a student case under review. Only an owner can approve or reject. Approval cancels the reservation and releases the room immediately. The allocation and payment remain in history. A refund approval records a liability only. No transfer or processor refund is available.
 
-Owners and finance staff may save provider-specific commission and fee drafts. Portal roles cannot approve or activate terms. The private approval table is initially empty. The checkout integration supports mode-specific Paystack subaccounts, a fixed transaction charge in kobo and an explicit fee bearer. A quote with approved terms records the commission, student fee and provider share. A missing or mismatched destination stops split initialization. Existing quotes retain their original amounts.
+The calculation uses the original request time, the verified payment time, and the check-in date in Lagos. Without a verified booking check-in date, calculations stay provisional. Confirm the date and record the evidence under Reservations or Cancellation requests before deciding. The system never uses the academic calendar as a substitute. Confirmed agency or landlord failure qualifies for the full student payment. Within 48 hours and at least seven days before arrival also qualifies for 100%. Otherwise the rates are 90% over 30 days, 75% for 15–30 days and 50% for 7–14 days. Late requests and documented serious claims after arrival require individual review. A change of mind after arrival has no refund. The provisional split of an approved amount is proportional to the original recipient shares, with rounding assigned to the agency. Missing historical split data stays unknown. Reconcile reversals and unresolved payments separately.
 
-Only record ledger entries after checking the external statement, reference, date, amount and property owner. These entries appear on the landlord's Reports page. Verified collections are separate from payouts and maintenance reserve entries. A missing statement does not imply a zero balance. The portal does not send money, fund reserves or submit processor refunds.
+Open **Payments → Financial review → Commission bands and maintenance reserve**. Owners can create, change or disable bands effective today or later in Lagos. Lower bounds are inclusive and upper bounds exclusive. An empty upper bound has no ceiling. Overlaps are rejected. Gaps stop new quotes. Each revision records a reason. Existing quotes retain their amounts. Legacy quotes without an initialized checkout require agency review.
+
+The student pays the De Crown Service Fee on annual accommodation rent. Required property charges go to the landlord with the full rent. De Crown pays Paystack processing charges. A test checkout requires the provider's verified test subaccount saved under **Provider payout setup**. Reconfirm older entries before use. Test receipts are simulations. Maintenance reserve percentages and terms are displayed as Coming Soon. No reserve entries or deductions are enabled.
+
+**Payments → Reports and CSV exports** opens /admin/payments/reports. Select test or live history and a creation date range. Cases use the request date. Commission, charge and settlement reports show verified collections. The summary excludes reversals and keeps approved refunds separate. Compare expected amounts to independent recipient statements. A blank amount means evidence is unavailable. Landlord statements and downloads are scoped to the signed-in provider under /provider/reports.
 
 ## Financial ledger and settlement evidence
 
@@ -81,6 +102,8 @@ The server supplies identity and metadata. Configure AGENCY_TRUSTED_IP_HEADER on
 The centre is restricted to owners. The five views at /admin/activity show the overview, staff actions, financial evidence, security events and system activity. Use the date range in Lagos time. The summary counts matching events across sources. Categories can overlap. A single payment can have multiple events, so use the ledger for monetary reconciliation. Scheduled runs are visible while the scheduler retains their metadata.
 
 Use the export link for CSV across all matching pages. Exports include the selected event details and should be treated as confidential. Each export records the actor, section, format and filters. While the new database function is missing, the page can display recent records from the existing audit table. Full filtering and exports require the migration.
+
+## Open policy decisions
 
 Outstanding decisions include mid-session transfers and associated adjustments, maintenance spending thresholds, document purpose and retention schedules, audit retention and escalation rules, and financial workflows F-08 and F-09. Live split activation, automated refunds, payouts and reassignment remain pending.
 
