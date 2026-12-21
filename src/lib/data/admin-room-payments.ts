@@ -22,6 +22,7 @@ export interface AdminRoomPayment {
 }
 
 export function getAdminRoomPaymentGroup(payment: AdminRoomPayment) {
+  if (payment.booking_status === "cancelled") return "cancelled";
   if (
     !payment.allocation_confirmed &&
     (payment.verified_at ||

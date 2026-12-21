@@ -31,7 +31,7 @@ export async function reconcileRoomPayment(formData: FormData) {
     const result = await verifyAndAllocateExactRoom(reference, { admin: true, reason });
     retryStatus = result.status;
     message =
-      result.status === "allocated"
+      result.status === "cancelled" ? "The agency has already cancelled this booking." : result.status === "allocated"
         ? "Payment verified and exact room allocated."
         : result.status === "failed"
           ? "Payment failure verified. The hold was released; the student can check room availability again."

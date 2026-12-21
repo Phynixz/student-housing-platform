@@ -135,6 +135,8 @@ export async function verifyAndAllocateExactRoom(
   ) {
     throw new Error("Payment reference not found.");
   }
+  if (checkout.verified_at && checkout.room_reservations.status === "cancelled")
+    return { bookingId: checkout.booking_id, status: "cancelled" as const };
   const obligation = checkout.exact_room_payment_obligations;
   if (
     obligation.currency !== "NGN" ||

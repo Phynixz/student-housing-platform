@@ -1,4 +1,5 @@
 import FinanceSettings from "./FinanceSettings";
+import CancellationCases from "./CancellationCases";
 import { recordProviderEntry, reviewFinance } from "@/app/admin/payments/finance-actions";
 import { requireAdmin } from "@/lib/data/admin";
 import { adminRest } from "@/lib/admin/rest";
@@ -42,20 +43,16 @@ export default async function FinanceReview({
         (propertyId ? "&property_id=eq." + propertyId : ""),
     ),
     adminRest<Case[]>(
-      "financial_cases?select=id,booking_id,kind,status,reason,event_key,feedback,created_at,room_reservations!inner(properties(name))&order=created_at.desc" +
+      "financial_cases?kind=neq.cancellation&select=id,booking_id,kind,status,reason,event_key,feedback,created_at,room_reservations!inner(properties(name))&order=created_at.desc" +
         (propertyId ? "&room_reservations.property_id=eq." + propertyId : ""),
     ),
   ]);
   return (
     <section className="admin-section" id="financial-review">
       <h2>Refund and dispute management</h2>
-      <button disabled className="my-2 rounded border px-3 py-2 text-sm opacity-60">
-        Refunds unavailable
-      </button>
-      <p className="admin-section-description">
-        Review requests and payment events here. Closing a case leaves the booking, allocation and payment
-        unchanged.
-      </p>
+      <CancellationCases owner={actor.role === "owner"} propertyId={propertyId} />
+      <h3 className="mt-6 font-bold">Disputes, reversals and legacy requests</h3>
+      <p className="admin-section-description">Closing a dispute leaves the booking and payment unchanged.</p>
       <AdminRecordTable
         label="Financial cases"
         columns={["Property", "Case", "Received", "Status"]}

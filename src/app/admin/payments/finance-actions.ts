@@ -72,6 +72,58 @@ export async function configureFinances(form: FormData) {
   );
 }
 
+export async function openFailure(form: FormData) {
+  const actor = await requireAdmin(path);
+  const reason = await financialReason(form, actor.email),
+    booking = String(form.get("booking")),
+    cause = String(form.get("cause"));
+  if (!uuid.test(booking) || !["landlord_failure", "agency_failure"].includes(cause))
+    return invalid(actor.email, "financial_cases", "Check the booking and cause.");
+  try {
+    await adminRest("rpc/request_cancellation", {
+      method: "POST",
+      reason,
+      auditId: booking,
+      body: JSON.stringify({ p_booking: booking, p_reason: reason, p_cause: cause }),
+    });
+  } catch {
+    result("Check the booking and any existing requests.");
+  }
+  result("Cancellation review opened. The student has been notified.", true);
+}
+
+export async function decideCancellation(form: FormData) {
+  const actor = await requireAdmin(path);
+  if (actor.role !== "owner")
+    return invalid(actor.email, "financial_cases", "Only owners may approve or reject cancellations.");
+  const reason = await financialReason(form, actor.email),
+    id = String(form.get("id")),
+    manual = form.get("manual") ? hundredths(form.get("manual")) : null;
+  if (!uuid.test(id) || !form.has("confirmed") || (form.get("manual") && manual === null))
+    return invalid(actor.email, "financial_cases", "Check the amount and confirm your decision.");
+  try {
+    await adminRest("rpc/decide_cancellation", {
+      method: "POST",
+      reason,
+      auditId: id,
+      body: JSON.stringify({
+        p_case: id,
+        p_decision: form.get("decision"),
+        p_cause: form.get("cause"),
+        p_arrival: form.get("arrival"),
+        p_manual: manual,
+        p_evidence: reason,
+        p_feedback: String(form.get("feedback") ?? "").trim(),
+        p_previous: form.get("previous"),
+      }),
+    });
+  } catch {
+    result(
+      "Decision declined. Refresh the case, check payment reconciliation and enter a manual amount only for manual reviews.",
+    );
+  }
+  result("Decision recorded and student notified. No money was sent.", true);
+}
 export async function reviewFinance(form: FormData) {
   const actor = await requireAdmin(path);
   const id = String(form.get("id")),
@@ -88,7 +140,12 @@ export async function reviewFinance(form: FormData) {
     return invalid(actor.email, "financial_cases", "Check the review and response.");
   await financialReason(form, actor.email, "feedback");
   const changed = await adminRest<unknown[]>(
-    "financial_cases?select=id&kind=neq.refund&id=eq." + id + "&status=eq." + previous,
+    "financial_cases?select=id&kind=" +
+      (status === "closed" ? "not.in.(refund,cancellation)" : "neq.refund") +
+      "&id=eq." +
+      id +
+      "&status=eq." +
+      previous,
     {
       method: "PATCH",
       reason: feedback,

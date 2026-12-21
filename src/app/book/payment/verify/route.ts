@@ -17,6 +17,7 @@ export async function GET(request: Request) {
   }
   try {
     const result = await verifyAndAllocateExactRoom(reference, { studentId: account.user.id });
+    if (result.status === "cancelled") return NextResponse.redirect(new URL("/account/bookings", url));
     const destination = new URL("/book/status", url);
     destination.searchParams.set("bookingId", result.bookingId);
     if (result.status === "failed") destination.searchParams.set("checkout", "failed");

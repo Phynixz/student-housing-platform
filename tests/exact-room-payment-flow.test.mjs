@@ -167,3 +167,7 @@ test("new checkout cannot omit split or make landlord pay processor charges",asy
  await assert.rejects(beginExactRoomCheckout("booking","quote","student","a@example.test"),/invalid/);
  }
 });
+test("verified cancellation replay never reallocates a released room",async()=>{
+ request=async path=>{assert.match(path,/^exact_room_checkouts/);return [{...stored,verified_at:"2026-12-20",room_reservations:{...stored.room_reservations,status:"cancelled"}}]};
+ assert.equal((await verifyAndAllocateExactRoom(reference,{webhookMode:"test"})).status,"cancelled");
+});

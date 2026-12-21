@@ -111,6 +111,28 @@ test("landlords can report inability to the agency but cannot act on a booking",
   assert.equal(calls[0].path, "portal_requests");
   assert.equal(JSON.parse(calls[0].body).booking_id, null);
 });
+test("refund is visible but unavailable and crafted submissions are refused", async () => {
+  calls.length = 0;
+  profile.role = "student";
+  assert.match(
+    readFileSync("src/components/account/BookingReviews.tsx", "utf8"),
+    /Refund payments are disabled/,
+  );
+  assert.match(
+    readFileSync("src/components/admin/CancellationCases.tsx", "utf8"),
+    /Refund payments disabled/,
+  );
+  await assert.rejects(requestReview(form("refund")), /error=/);
+  assert.equal(calls.length, 0);
+  await assert.rejects(requestReview(form("cancellation")), /message=/);
+  assert.equal(calls[0].path, "rpc/request_cancellation");
+  assert.equal(calls[0].headers["x-agency-actor"], id);
+  assert.equal(JSON.parse(calls[0].body).p_booking, id);
+  const forged = form("cancellation");
+  forged.set("cause", "agency_failure");
+  await assert.rejects(requestReview(forged), /error=/);
+  assert.equal(calls.length, 1);
+});
 test("only owner sees activity and only owner or finance can query or reconcile", async () => {
   for (const role of ["manager", "support", "finance", "owner"]) {
     staff.role = role;
@@ -308,4 +330,22 @@ test("band configuration uses kobo and basis points and never accepts an inverte
   data.set("max", "50000");
   await assert.rejects(configureFinances(data), /error=/);
   assert.equal(calls[1].path, "audit_events");
+});
+test("case approval requires owner and explicit confirmation, excludes student-supplied totals", async () => {
+  const { decideCancellation } = await import("../src/app/admin/payments/finance-actions.ts");
+  const data = form("cancellation");
+  data.set("refund_kobo", "50000000");
+  staff.role = "finance";
+  calls.length = 0;
+  await assert.rejects(decideCancellation(data), /Only\+owners/);
+  staff.role = "owner";
+  await assert.rejects(decideCancellation(data), /error=/);
+  data.set("confirmed", "on");
+  data.set("decision", "approved");
+  data.set("cause", "agency_failure");
+  await assert.rejects(decideCancellation(data), /message=/);
+  const call = calls.at(-1);
+  assert.equal(call.path, "rpc/decide_cancellation");
+  assert.equal(JSON.parse(call.body).p_manual, null);
+  assert.doesNotMatch(call.body, /50000000/);
 });

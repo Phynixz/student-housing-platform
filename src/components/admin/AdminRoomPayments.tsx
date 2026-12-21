@@ -9,6 +9,7 @@ const allocationFilters = [
   { value: "exception", label: "Allocation exceptions" },
   { value: "awaiting", label: "Pending confirmation" },
   { value: "failed", label: "Failed attempts" },
+  { value: "cancelled", label: "Cancelled bookings" },
   { value: "confirmed", label: "Confirmed allocations" },
 ];
 
@@ -86,7 +87,7 @@ export default function AdminRoomPayments({
                     payment.allocation_confirmed ? "positive" : group === "exception" ? "negative" : "neutral"
                   }
                 >
-                  {payment.allocation_confirmed
+                  {group === "cancelled" ? "Released" : payment.allocation_confirmed
                     ? "Confirmed"
                     : group === "exception"
                       ? "Exception"
@@ -118,7 +119,8 @@ export default function AdminRoomPayments({
                       </div>
                     ))}
                   </dl>
-                  {!payment.allocation_confirmed ? (
+                  <a href={"/admin/payments/ledger?reference="+encodeURIComponent(payment.reference)} className="admin-row-action">View rent, service fee and split evidence</a>
+                  {!payment.allocation_confirmed && group !== "cancelled" ? (
                     <form action={reconcileRoomPayment} className="grid gap-2">
                       <label>
                         Reason for checking this payment
