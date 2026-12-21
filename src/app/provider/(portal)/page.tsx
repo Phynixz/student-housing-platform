@@ -75,7 +75,7 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
     return action ? [{ property, action }] : [];
   }).sort((a, b) => a.action.priority - b.action.priority);
   const primary = nextActions[0];
-  const paymentsAvailable = !workspace.warnings.includes("payments");
+  const paymentsAvailable = !workspace.warnings.some(key => key === "payments" || key === "room collections");
   const inspectionsAvailable = !workspace.warnings.includes("inspections");
   const publishedCount = scoped.properties.filter((property) => isPubliclyLive(property) && property.room_types.length > 0).length;
   const listingReviewCount = scoped.properties.filter((property) => property.publication_status === "pending_review").length;

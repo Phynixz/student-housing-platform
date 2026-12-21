@@ -131,7 +131,7 @@ async function PerformanceContent({ searchParams }: PerformancePageProps) {
 
           <SectionCard
             title="Occupancy by property"
-            description="Occupied rooms are total rooms minus available rooms. Availability is maintained as part of property operations."
+            description="Occupancy counts rooms with a confirmed allocation for the selected booking period. A shared room can still have available places."
             bodyClassName="p-0"
           >
             <div className="hidden md:block">

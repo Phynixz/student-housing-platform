@@ -15,6 +15,7 @@ export interface ExactRoomBooking {
   hold_expires_at: string;
   payment_started_at: string | null;
   allocation_confirmed?: boolean;
+  confirmed_check_in?: string;
 }
 
 export interface StudentExactRoomBooking extends ExactRoomBooking {
@@ -103,4 +104,10 @@ export async function getBookingAttempts() {
     attempts.push(...rows);
     if (rows.length < 500) return attempts;
   }
+}
+
+export function getBookingDates() {
+  return supabaseAuthenticatedRest<{booking_id:string;check_in:string}[]>(
+    "rpc/own_booking_dates", {method:"POST",body:"{}"},
+  );
 }

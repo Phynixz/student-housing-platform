@@ -8,7 +8,7 @@ import StudentSiteHeader from "@/components/layout/StudentSiteHeader";
 import { getCurrentAccount } from "@/lib/data/account";
 import { canRecheckExactRoomPayment, canResumeExactRoomCheckout, getStudentCheckouts, isVerifiedCheckout } from "@/lib/data/exact-room-checkouts";
 import { getExactRoomPaymentObligation } from "@/lib/data/payment-obligations";
-import { getExactRoomBooking } from "@/lib/data/room-bookings";
+import { getBookingDates, getExactRoomBooking } from "@/lib/data/room-bookings";
 import { exactRoomCheckoutAvailable } from "@/lib/payments/paystack";
 
 function BookingStatusNotice({
@@ -77,13 +77,17 @@ async function StatusContent({
       />
     );
   }
-  const summary = await getExactRoomPaymentObligation(booking.booking_id);
+  const [summary,dates] = await Promise.all([
+    getExactRoomPaymentObligation(booking.booking_id),
+    getBookingDates().catch(() => []),
+  ]);
+  const checkIn=dates.find(d=>d.booking_id===booking.booking_id)?.check_in;
   const checkouts = summary.status === "available" ? await getStudentCheckouts(booking.booking_id) : { status: "unavailable" as const };
   const checkout = checkouts.status === "available" ? checkouts.checkouts[0] : undefined;
   const checkoutAvailable = checkouts.status === "available" && exactRoomCheckoutAvailable();
   return (
     <>
-      <BookingHoldStatus key={booking.booking_id} booking={booking} checkoutAvailable={checkoutAvailable} />
+      <BookingHoldStatus key={booking.booking_id} booking={{...booking,confirmed_check_in:checkIn}} checkoutAvailable={checkoutAvailable} />
       <ExactRoomPaymentSummary
         bookingId={booking.booking_id}
         canPrepare={booking.status === "held" && !booking.payment_started_at}

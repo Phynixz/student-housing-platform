@@ -218,8 +218,7 @@ async function ReportsContent({ searchParams }: ReportsPageProps) {
                 </div>
               </dl>
               <p className="mt-4 border-t border-[var(--portal-line)] pt-3 text-[0.68rem] leading-5 text-[var(--portal-muted)]">
-                Occupied rooms are calculated as total rooms minus available
-                rooms.
+                Occupancy counts rooms with confirmed allocations. A shared room may also have available places.
               </p>
             </SectionCard>
           </div>

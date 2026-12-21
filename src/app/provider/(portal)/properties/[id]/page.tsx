@@ -529,10 +529,7 @@ async function PropertyDetailContent({
                   </thead>
                   <tbody className="divide-y divide-[var(--portal-line)]">
                     {property.room_types.map((room) => {
-                      const occupied = Math.max(
-                        0,
-                        room.total_count - room.available_count,
-                      );
+                      const occupied = room.occupied_count;
                       const rate =
                         room.total_count > 0
                           ? Math.round((occupied / room.total_count) * 100)
@@ -582,10 +579,7 @@ async function PropertyDetailContent({
 
             <ul className="divide-y divide-[var(--portal-line)] md:hidden">
               {property.room_types.map((room) => {
-                const occupied = Math.max(
-                  0,
-                  room.total_count - room.available_count,
-                );
+                const occupied = room.occupied_count;
                 const rate =
                   room.total_count > 0
                     ? Math.round((occupied / room.total_count) * 100)

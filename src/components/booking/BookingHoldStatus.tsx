@@ -42,7 +42,7 @@ export default function BookingHoldStatus({ booking, checkoutAvailable = false }
     sessionId: booking.academic_session_id,
     physicalRoomId: booking.room_id,
   });
-  const heading = isExpired
+  const heading = booking.status === "cancelled" ? "Booking cancelled" : isExpired
     ? "Your uninitiated hold has expired"
     : isPaymentFailed
       ? "Your payment did not go through"
@@ -58,7 +58,7 @@ export default function BookingHoldStatus({ booking, checkoutAvailable = false }
   const needsSupport = booking.status === "allocated" && !booking.allocation_confirmed;
   const confirmed = booking.status === "allocated" && booking.allocation_confirmed;
   const processing = ["payment_pending", "reconciliation_required", "paid_awaiting_allocation"].includes(booking.status);
-  const message = isExpired || isPaymentFailed ? "This booking no longer reserves capacity. Check the same room again; it will not be substituted. If it is available, you can start a new booking."
+  const message = booking.status === "cancelled" ? "This room has been released. View your bookings for the cancellation decision and any refund status." : isExpired || isPaymentFailed ? "This booking no longer reserves capacity. Check the same room again; it will not be substituted. If it is available, you can start a new booking."
     : isHeld ? checkoutAvailable
       ? "This is a temporary hold. Start payment before the timer expires."
       : "This is a temporary hold. Payment is not available yet, so the hold will expire."
@@ -95,6 +95,9 @@ export default function BookingHoldStatus({ booking, checkoutAvailable = false }
             <div className="grid gap-1 py-3 sm:grid-cols-[minmax(9rem,1fr)_minmax(0,1.5fr)]">
               <dt className="text-[var(--muted)]">Initial hold expiry</dt><dd className="font-semibold">{expiry} (Lagos time)</dd>
             </div>
+            {booking.confirmed_check_in && <div className="grid gap-1 py-3 sm:grid-cols-[minmax(9rem,1fr)_minmax(0,1.5fr)]">
+              <dt className="text-[var(--muted)]">Verified check-in</dt><dd className="font-semibold">{booking.confirmed_check_in}</dd>
+            </div>}
           </dl>
         </div>
         <aside className="dc-panel">

@@ -36,6 +36,7 @@ export interface LandlordRoomType {
   annual_rent: number;
   capacity: number;
   total_count: number;
+  occupied_count: number;
   available_count: number;
   availability_updated_at: string;
 }
@@ -60,7 +61,7 @@ export interface LandlordProperty {
 
 interface RawLandlordProperty
   extends Omit<LandlordProperty, "room_types"> {
-  room_types: Array<Omit<LandlordRoomType, "annual_rent"> & {
+  room_types: Array<Omit<LandlordRoomType, "annual_rent" | "occupied_count" | "total_count" | "available_count"> & {
     annual_rent: number | string;
   }>;
 }
@@ -132,7 +133,7 @@ export interface LandlordWorkspace {
 }
 
 const PROPERTY_SELECT =
-  "id,name,slug,area,description,distance_label,publication_status,verification_status,created_at,updated_at,published_at,universities(name),property_images(id,storage_path,alt_text,sort_order),room_types(id,name,annual_rent,capacity,total_count,available_count,availability_updated_at),property_amenities(amenities(name))";
+  "id,name,slug,area,description,distance_label,publication_status,verification_status,created_at,updated_at,published_at,universities(name),property_images(id,storage_path,alt_text,sort_order),room_types(id,name,annual_rent,capacity,availability_updated_at),property_amenities(amenities(name))";
 
 const PAYMENT_SELECT =
   "id,status,amount_kobo,currency,reference,property_id,room_type_id,paid_at,verified_at,created_at,properties(name,slug),room_types(name)";
@@ -146,12 +147,17 @@ function propertyFilter(propertyIds: string[]) {
     .join(",");
 }
 
-function normalizeProperty(row: RawLandlordProperty): LandlordProperty {
+type RoomCounts = Pick<LandlordRoomType,"total_count"|"occupied_count"|"available_count"> & {room_type_id:string};
+
+function normalizeProperty(row: RawLandlordProperty, inventory: Map<string,RoomCounts>): LandlordProperty {
   return {
     ...row,
     room_types: row.room_types.map((room) => ({
       ...room,
       annual_rent: Number(room.annual_rent),
+      total_count: inventory.get(room.id)?.total_count ?? 0,
+      occupied_count: inventory.get(room.id)?.occupied_count ?? 0,
+      available_count: inventory.get(room.id)?.available_count ?? 0,
     })),
   };
 }
@@ -163,7 +169,18 @@ export async function getLandlordProperties(providerId: string) {
     )}&select=${PROPERTY_SELECT}&order=name.asc&property_images.order=sort_order.asc&room_types.order=annual_rent.asc`,
   );
 
-  return rows.map(normalizeProperty);
+  const inventory = new Map<string,RoomCounts>();
+  if (rows.length) {
+    for (let offset = 0; ; offset += 250) {
+      const page = await supabaseAuthenticatedRest<RoomCounts[]>(
+        "rpc/own_room_inventory?order=room_type_id&limit=250&offset="+offset,
+        {method:"POST",body:JSON.stringify({p_provider:providerId})},
+      );
+      for(const entry of page) inventory.set(entry.room_type_id,entry);
+      if(page.length<250)break;
+    }
+  }
+  return rows.map(row=>normalizeProperty(row,inventory));
 }
 
 export async function getLandlordPropertyOptions(providerId: string) {
@@ -373,7 +390,7 @@ export function buildPropertyMetrics(
     (total, room) => total + room.available_count,
     0,
   );
-  const occupiedRooms = Math.max(0, totalRooms - availableRooms);
+  const occupiedRooms = property.room_types.reduce((sum,room)=>sum+room.occupied_count,0);
   const rents = property.room_types.map((room) => room.annual_rent);
 
   let verifiedRevenue = 0;
@@ -707,7 +724,7 @@ export function buildOccupancyReport(
     .filter((property) => !propertyId || property.id === propertyId)
     .flatMap((property) =>
       property.room_types.map((room) => {
-        const occupied = Math.max(0, room.total_count - room.available_count);
+        const occupied = room.occupied_count;
 
         return {
           property: property.name,

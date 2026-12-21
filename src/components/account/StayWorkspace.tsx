@@ -2,7 +2,7 @@ import { requestChange } from "@/app/portal-actions";
 import { getCurrentAccount } from "@/lib/data/account";
 import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
 import AgencyDocuments from "@/components/AgencyDocuments";
-import type { StudentExactRoomBooking } from "@/lib/data/room-bookings";
+import { getBookingDates,type StudentExactRoomBooking } from "@/lib/data/room-bookings";
 
 export default async function StayWorkspace({ bookings }: { bookings: StudentExactRoomBooking[] }) {
   const { user, profile } = await getCurrentAccount();
@@ -15,11 +15,7 @@ export default async function StayWorkspace({ bookings }: { bookings: StudentExa
       user.id +
       "&booking_id=not.is.null&order=created_at.desc",
   );
-  const dates = await supabaseSecretRest<{ booking_id: string; check_in: string }[]>(
-    "confirmed_booking_dates?select=booking_id,check_in&booking_id=in.(" +
-      confirmed.map((b) => b.booking_id).join(",") +
-      ")",
-  );
+  const dates = await getBookingDates();
   const arrivals = new Map(dates.map((row) => [row.booking_id, row.check_in]));
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Africa/Lagos" });
   return (
