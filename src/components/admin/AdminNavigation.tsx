@@ -15,7 +15,6 @@ const groups = [
       { href: "/admin", section: "overview", label: "Overview", icon: "overview" },
       { href: "/admin/notifications", section: "notifications", label: "Notifications", icon: "support" },
       { href: "/admin/staff", section: "staff", label: "Staff access", icon: "clients" },
-      { href: "/admin/activity", section: "activity", label: "Audit & Activity", icon: "file" },
       { href: "/admin/reports", section: "reports", label: "Reports", icon: "rooms" },
     ],
   },
@@ -56,7 +55,7 @@ const iconPaths = {
   brand: "m2 11 10-8 10 8M5 9v12h14V9M10 21v-7h4v7",
 };
 
-export type Section = (typeof groups)[number]["items"][number]["section"];
+export type Section = "activity" | (typeof groups)[number]["items"][number]["section"];
 
 function Icon({ name }: { name: keyof typeof iconPaths }) {
   return (
@@ -68,7 +67,9 @@ function Icon({ name }: { name: keyof typeof iconPaths }) {
       strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
-      width="18" height="18" className="size-[1.15rem] shrink-0"
+      width="18"
+      height="18"
+      className="size-[1.15rem] shrink-0"
     >
       <path d={iconPaths[name]} />
     </svg>
@@ -213,7 +214,7 @@ export default function AdminWorkspaceNav({
             <div className="admin-breadcrumb">
               <Link href="/admin">Admin</Link>
               <span aria-hidden="true">/</span>
-              <span>{section?.label}</span>
+              <span>{current==="activity"?"Audit & Activity":section?.label}</span>
             </div>
           </div>
           <Link href="/" className="admin-public">

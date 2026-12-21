@@ -74,6 +74,8 @@ Record a review with a case reference and explanation. For settlement, verify a 
 
 ## Audit & Activity
 
+The sidebar omits login and activity history. Owners can filter /admin/activity by individual account, action, result, date, property, booking, transaction or record. Open a row for before and after values and the explanation. Historical entries without role snapshots remain unattributed where evidence is missing. Failed sign-ins use a digest of the attempted identifier. Session tags are one-way digests. Keep secrets out of explanations.
+
 The server supplies identity and metadata. Configure AGENCY_TRUSTED_IP_HEADER only behind a trusted proxy that replaces the header on every request. Otherwise IP addresses remain unavailable. Verify header forwarding in staging. If an activity write fails, check the application error log and PostgreSQL warnings. Logging failures can leave gaps. Financial evidence, permission checks and required explanations remain mandatory.
 
 The centre is restricted to owners. The five views at /admin/activity show the overview, staff actions, financial evidence, security events and system activity. Use the date range in Lagos time. The summary counts matching events across sources. Categories can overlap. A single payment can have multiple events, so use the ledger for monetary reconciliation. Scheduled runs are visible while the scheduler retains their metadata.

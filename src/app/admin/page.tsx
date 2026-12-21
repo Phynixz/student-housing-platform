@@ -1,4 +1,3 @@
-import {DashboardActivity} from "@/components/admin/Activity";
 import { Suspense } from "react";
 import Link from "next/link";
 
@@ -142,10 +141,8 @@ async function AdminOverviewContent() {
           </dl>
         </section>
       </div>
-      <Suspense fallback={null}><DashboardActivity/></Suspense>
       <nav aria-label="Other admin workflows" className="admin-card admin-dashboard-footer">
         <Link href="/admin/payments#payout-setup">Provider payout setup →</Link>
-        <Link href="/admin/operations#audit">Moderation history &rarr;</Link>
       </nav>
     </div>
   );

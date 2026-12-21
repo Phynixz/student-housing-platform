@@ -287,27 +287,6 @@ function Recent({
     </section>
   );
 }
-export async function DashboardActivity() {
-  await requireAdmin(centre);
-  const latest = (section: Area) =>
-    activities({ section }, null, 3).catch((error) => {
-      if (!missingCentre(error)) throw error;
-      return recentHistory({ section }, 3);
-    });
-  const data = await Promise.all([latest("staff"), latest("finance")]).catch(() => null);
-  if (!data)
-    return (
-      <p className="ac-unavailable">
-        Recent events are unavailable. <Link href={centre}>Open Audit &amp; Activity →</Link>
-      </p>
-    );
-  return (
-    <div className="ac ac-pair ac-compact">
-      <Recent compact group="staff" rows={data[0]} />
-      <Recent compact group="finance" rows={data[1]} />
-    </div>
-  );
-}
 function Snapshot({ data, f }: { data: Summary; f: Selection }) {
   const metrics = [
     ["total", "Recorded activities", {}],
