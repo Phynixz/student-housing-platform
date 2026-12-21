@@ -174,7 +174,7 @@ export default function PhysicalRoomSelection({
                 <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-4 rounded-3xl px-5 py-5 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#102a56] sm:px-7 [&::-webkit-details-marker]:hidden">
                   <span className="flex items-center gap-4">
                     <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#e9f3fa] text-lg font-semibold text-[#244c77]">{groupRooms.length}</span>
-                    <span><span className="block font-serif text-xl font-medium text-[#102a56] sm:text-2xl">{group.name}</span><span className="mt-1 block text-sm text-slate-600">{groupRooms.length} {groupRooms.length === 1 ? "room" : "rooms"} available · {currencyFormatter.format(groupTotal)} total per year</span></span>
+                    <span><span className="block font-serif text-xl font-medium text-[#102a56] sm:text-2xl">{group.name}</span><span className="mt-1 block text-sm text-slate-600">{groupRooms.length} {groupRooms.length === 1 ? "room" : "rooms"} available · {currencyFormatter.format(groupTotal)} {group.feeUnavailable ? "before service fee" : "total per year"}</span></span>
                   </span>
                   <span className="flex items-center gap-2 rounded-full bg-[#102a56] px-4 py-2.5 text-xs font-semibold text-white"><span className="group-open:hidden">View rooms</span><span className="hidden group-open:inline">Hide rooms</span><span aria-hidden="true" className="transition-transform group-open:rotate-180">⌄</span></span>
                 </summary>
@@ -270,7 +270,7 @@ export default function PhysicalRoomSelection({
                         {currencyFormatter.format(roomType.annualRent)}
                       </p>
                       <p className="mt-1 text-xs text-slate-500">
-                        Required total incl. fees:{" "}
+                        {roomType.feeUnavailable ? "Subtotal before service fee" : "Required total incl. fees"}{" "}
                         <strong className="tabular-nums text-[#102a56]">
                           {currencyFormatter.format(total)}
                         </strong>

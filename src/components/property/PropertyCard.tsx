@@ -155,7 +155,7 @@ export default async function PropertyCard({
         <div className="flex flex-wrap items-end justify-between gap-3 border-t border-[var(--border)] pt-4">
           <div>
             <p className="text-xs text-[var(--muted)]">
-              {hasMultipleRoomTypes ? "Required annual cost from" : "Required annual cost"}
+              {property.roomTypes.some(room => room.feeUnavailable) ? "Annual subtotal before service fee" : hasMultipleRoomTypes ? "Required annual cost from" : "Required annual cost"}
             </p>
             <p className="mt-1 font-serif text-lg font-semibold tabular-nums text-[var(--forest)]">
               {Number.isFinite(requiredTotal) ? currencyFormatter.format(requiredTotal) : "Unavailable"}

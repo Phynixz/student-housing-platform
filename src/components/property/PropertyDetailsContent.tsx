@@ -128,7 +128,7 @@ export default async function PropertyDetailsContent({
           <PropertyGallery images={property.images.slice(0, 5)} propertyName={property.name} />
           <aside id="availability" aria-label="Cost and room availability" className="scroll-mt-24 overflow-hidden rounded-[1.75rem] border border-[#dce6f1] bg-white shadow-[0_18px_45px_-30px_rgba(16,42,86,0.4)]">
             <div className="bg-[#123760] px-6 py-6 text-white sm:px-7">
-              <p className="text-xs font-semibold text-[#f2c572]">Required annual cost from</p>
+              <p className="text-xs font-semibold text-[#f2c572]">{roomCosts.some(({room}) => room.feeUnavailable) ? "Annual subtotal from" : "Required annual cost from"}</p>
               <p className="mt-1 font-serif text-3xl font-medium tabular-nums">{currencyFormatter.format(lowestRequiredTotal)}</p>
               <a href="#annual-costs-heading" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-white underline decoration-white/45 underline-offset-4">See rent and fees</a>
             </div>
@@ -278,7 +278,7 @@ export default async function PropertyDetailsContent({
                       </span>
                       <span className="text-right">
                         <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                          Required annual total
+                          {room.feeUnavailable ? "Subtotal before service fee" : "Required annual total"}
                         </span>
                         <span className="mt-1 block font-semibold tabular-nums text-[#102a56]">
                           {currencyFormatter.format(total)}

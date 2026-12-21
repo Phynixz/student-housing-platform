@@ -86,9 +86,21 @@ function availabilityFor(
   return availableRooms <= 3 ? "limited" : "available";
 }
 
+async function serviceFees(rows: PublicPropertyRow[]) {
+  const rooms = rows.flatMap(row => row.room_types.map(room => room.id));
+  if (!rooms.length) return {};
+  return supabasePublicRest<Record<string, number | null>>("rpc/public_service_fees", {
+    method: "POST", body: JSON.stringify({ p_rooms: rooms }), cache: "no-store",
+  }).catch((): Record<string, number | null> => {
+    console.error("Service fee estimates unavailable.");
+    return {};
+  });
+}
+
 function mapRoomType(
   room: PublicPropertyRow["room_types"][number],
   inventory: RoomInventorySummaryRow | undefined,
+  serviceFee: number | null | undefined,
 ): StudentPropertyRoomType {
   const totalRooms = inventory?.total_rooms ?? 0;
   const availableRooms = inventory?.available_rooms ?? 0;
@@ -98,6 +110,7 @@ function mapRoomType(
     id: room.id,
     name: room.name,
     annualRent: Number(room.annual_rent),
+    feeUnavailable: serviceFee == null,
     totalRooms,
     availableRooms,
     unavailableRooms,
@@ -114,6 +127,7 @@ function mapRoomType(
         amount: Number(fee.amount),
         required: fee.required,
       })),
+      ...(serviceFee == null ? [] : [{ label: "De Crown Service Fee", amount: serviceFee / 100, required: true }]),
     ],
     availabilityUpdatedAt: inventory?.availability_updated_at ?? "",
   };
@@ -122,13 +136,14 @@ function mapRoomType(
 function mapProperty(
   row: PublicPropertyRow,
   inventoryByRoomType: Map<string, RoomInventorySummaryRow>,
+  fees: Record<string, number | null>,
 ): StudentProperty | null {
   if (row.room_types.length === 0) {
     return null;
   }
 
   const roomTypes = [...row.room_types]
-    .map((room) => mapRoomType(room, inventoryByRoomType.get(room.id)))
+    .map((room) => mapRoomType(room, inventoryByRoomType.get(room.id), fees[room.id]))
     .sort(
       (a, b) => a.annualRent - b.annualRent || a.name.localeCompare(b.name),
     );
@@ -284,12 +299,13 @@ export async function getPublishedProperties(
     if (!options.allowMissingInventory) return { status: "inventory_unavailable" as const };
     inventory = null;
   }
+  const fees = await serviceFees(rows);
   const summariesByRoomType = inventoryByRoomType(inventory ?? []);
 
   return {
     status: "available" as const,
     properties: rows
-      .map((row) => mapProperty(row, summariesByRoomType))
+      .map((row) => mapProperty(row, summariesByRoomType, fees))
       .filter((property): property is StudentProperty => Boolean(property))
       .map((property) => inventory === null ? { ...property, inventoryUnavailable: true } : property),
   };
@@ -313,7 +329,7 @@ export async function getPublishedPropertyBySlug(
     if (options.allowMissingInventory && error instanceof RoomInventoryUnavailableError) return null;
     throw error;
   });
-  const property = mapProperty(rows[0], inventoryByRoomType(inventory ?? []));
+  const property = mapProperty(rows[0], inventoryByRoomType(inventory ?? []), await serviceFees(rows));
   if (!property) {
     return null;
   }

@@ -18,6 +18,7 @@ export interface StudentPropertyImage {
 }
 
 export interface StudentPropertyRoomType {
+  feeUnavailable?: boolean;
   id: string;
   name: string;
   annualRent: number;

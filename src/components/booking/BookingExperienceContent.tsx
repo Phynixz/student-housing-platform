@@ -1193,13 +1193,13 @@ function ReviewStep({
           </div>
           <div className="mt-4 rounded-xl bg-[var(--dc-mist)] p-4">
             <p className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-              Required annual total
+              {room.feeUnavailable ? "Subtotal before service fee" : "Required annual total"}
             </p>
             <p className="mt-1 font-serif text-3xl font-semibold tabular-nums text-[var(--forest)]">
               {currencyFormatter.format(total)}
             </p>
             <p className="mt-2 text-xs leading-5 text-[var(--muted)]">
-              This is the current listed price; it is not yet a payment obligation.
+              {room.feeUnavailable ? "Service fee estimate unavailable. Checkout requires a valid quote." : "The De Crown Service Fee is based on annual rent only. Checkout confirms the final amount."}
             </p>
             {optionalFees.length > 0 ? (
               <p className="mt-2 text-xs leading-5 text-[var(--muted)]">
