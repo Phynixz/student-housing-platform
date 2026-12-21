@@ -679,7 +679,7 @@ export default async function StudentAccountContent({
                 const latestPayment = inspectionPayments[0];
 
                 return (
-                  <div key={item.id} className="py-4 first:pt-0">
+                  <div id={"inspection-"+item.id} key={item.id} className="py-4 first:pt-0">
                     <div className="flex items-start justify-between gap-4">
                       <div>
                         {item.properties ? (

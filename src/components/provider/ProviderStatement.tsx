@@ -80,7 +80,7 @@ export default async function ProviderStatement({ propertyId }: { propertyId: st
               </a>
               {!rows.length && <p>No verified payments.</p>}
               {rows.map((r) => (
-                <div key={String(r.reference)} className="break-words border-t py-3">
+                <div id={"settlement-"+r.booking_id} key={String(r.reference)} className="break-words border-t py-3">
                   <p className="font-semibold">
                     {String(r.verified_at).slice(0, 10)} · {r.property_name} · {r.reference}{" "}
                     {r.reversed ? "· Reversed" : ""}

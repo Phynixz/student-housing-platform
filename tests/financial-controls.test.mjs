@@ -372,6 +372,27 @@ test("statement export locks provider scope, separates test and live, and escape
   assert.doesNotMatch(csv, /666/);
 });
 
+test("notifications open matching records with role-filtered agency links", async () => {
+  const { agencyLink, personalLink } = await import("../src/lib/notification-links.ts");
+  const base = { record_id: id, property_id: id };
+  assert.equal(agencyLink({ ...base, queue: "activity", topic: "security" }, "finance"), null);
+  assert.equal(agencyLink({ ...base, queue: "payments", topic: "cancellation" }, "support"), null);
+  assert.equal(
+    agencyLink({ ...base, queue: "payments", topic: "cancellation" }, "finance"),
+    "/admin/payments?table.cancellation-requests.record=" + id + "#financial-review",
+  );
+  assert.equal(
+    agencyLink({ ...base, queue: "reviews", topic: "property_detail_submissions" }, "manager"),
+    "/admin/reviews?queue=property-details&record=" + id + "&propertyId=" + id,
+  );
+  assert.equal(personalLink({ ...base, topic: "booking" }, true), "/account/bookings#booking-" + id);
+  assert.equal(
+    personalLink({ ...base, topic: "occupant" }, false),
+    "/provider/properties/" + id + "#occupant-" + id,
+  );
+  assert.equal(personalLink({ ...base, topic: "cancellation" }, false), null);
+  assert.equal(personalLink({ ...base, record_id: "//example.test", topic: "booking" }, true), null);
+});
 test("check-in confirmation requires agency confirmation, identity and evidence", async () => {
   const { confirmCheckIn } = await import("../src/app/admin/payments/finance-actions.ts");
   staff.role = "support";

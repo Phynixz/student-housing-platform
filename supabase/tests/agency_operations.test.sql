@@ -1,5 +1,5 @@
 begin;
-select plan(41);
+select plan(48);
 select set_config('request.jwt.claim.role','service_role',true);
 select set_config('request.headers','{"x-agency-actor":"reviewer@example.test"}',true);
 
@@ -20,7 +20,19 @@ values ('33333333-3333-4333-8333-333333333393','22222222-2222-4222-8222-22222222
 insert into public.support_messages(request_id,sender,message) values ('33333333-3333-4333-8333-333333333393','agency','reply');
 insert into public.support_assignments values ('33333333-3333-4333-8333-333333333393','reviewer@example.test');
 
-select ok((select count(*)=2 from public.account_notifications where message like '%Agency Test Listing%'),'student and provider notified');
+select ok((select count(*)=2 from public.account_notifications where topic='inspection' and message like '%Agency Test Listing%'),'student and provider notified');
+select ok(exists(select from public.account_notifications where topic='listing' and property_id=(select id from public.properties where slug='agency-test-listing')),'landlord publication notification has property link');
+update auth.users set email_confirmed_at=now() where id='22222222-2222-4222-8222-222222222292';
+select ok(exists(select from public.account_notifications where topic='confirmation' and recipient='22222222-2222-4222-8222-222222222292'),'confirmation notice after confirmed address');
+savepoint notices;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222292',true);
+select ok(not public.read_account_notice((select id from public.account_notifications where topic='listing' limit 1),true),'cannot mark another recipients notice');
+set local role authenticated;
+select ok(public.read_account_notice((select id from public.account_notifications where topic='confirmation'),true),'can mark own notification read');
+select ok(exists(select from public.account_notifications where topic='confirmation' and read_at is not null),'read state persisted');
+select ok(public.read_account_notice((select id from public.account_notifications where topic='confirmation'),false),'can mark own notification unread');
+select ok(not exists(select from public.account_notifications where recipient<>auth.uid() or read_at is not null),'RLS blocks other inboxes');
+rollback to notices;
 select ok(exists(select from public.agency_notifications where queue='operations' and record_id='33333333-3333-4333-8333-333333333393'),'ticket notice');
 select ok(exists(select from public.search_directory('properties','agency test owner','published',0,null) d join public.properties p on p.id=d.id where p.slug='agency-test-listing'),'search by provider');
 select ok((select public.disable_listing(id,updated_at,'Reason') from public.properties where slug='agency-test-listing'),'archive once');
@@ -73,7 +85,7 @@ select ok(has_table_privilege('service_role','public.reports','update') and has_
 set local role service_role;
 select set_config('request.headers','{"x-agency-actor":"bootstrap"}',true);
 insert into public.agency_staff(email,full_name,role,password_hash,must_reset) values('owner@example.test','Owner','owner','fixture-hash',false);
-select set_config('request.headers','{"x-agency-actor":"owner@example.test"}',true);
+select set_config('request.headers','{"x-agency-actor":"owner@example.test","x-agency-reason":"VGVzdCBjaGFuZ2U="}',true);
 insert into public.agency_staff(email,full_name,role,password_hash,invited_by) values('staff@example.test','Staff','support','fixture-hash','owner@example.test');
 create temp table original_session as select session_version from public.agency_staff where email='staff@example.test';
 update public.agency_staff set role='manager' where email='staff@example.test';

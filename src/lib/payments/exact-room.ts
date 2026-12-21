@@ -191,6 +191,11 @@ export async function verifyAndAllocateExactRoom(
     return { bookingId, status: "allocated" as const };
   } catch {
     console.error("Verified exact-room payment awaits allocation.", { reference });
+    try {
+      await rpc("report_allocation_exception", { p_booking: bookingId });
+    } catch {
+      console.error("Could not notify the agency about pending allocation.", { reference });
+    }
     return { bookingId, status: "allocation_pending" as const };
   }
 }

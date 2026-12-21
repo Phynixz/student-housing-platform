@@ -102,6 +102,7 @@ test("pending transactions never allocate and failed allocation stays reconcilab
   assert.deepEqual(calls, ["rpc/record_exact_room_checkout_verification"]);
   gateway.verify = async () => ({ transactionId: 99, status: "success" });
   assert.equal((await verifyAndAllocateExactRoom(reference, { webhookMode: "test" })).status, "allocation_pending");
+  assert.equal(calls.at(-1), "rpc/report_allocation_exception");
 });
 
 test("verification errors mark the payment uncertain without allocating", async () => {

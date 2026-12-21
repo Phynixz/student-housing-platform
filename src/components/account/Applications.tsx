@@ -67,7 +67,7 @@ export default async function Applications() {
         <p>Select an institution in your profile with an open session to see options.</p>
       )}
       {rows.map((row) => (
-        <article key={row.id} className="grid gap-2 border-t pt-3">
+        <article id={"application-"+row.id} key={row.id} className="grid gap-2 border-t pt-3">
           <strong>
             {row.properties.name} · {row.room_types.name} · {row.academic_sessions.name}
           </strong>

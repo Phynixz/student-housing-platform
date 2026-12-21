@@ -75,7 +75,7 @@ export default function StudentBookingList({
               ? confirmed ? "Confirmed" : "Allocation unconfirmed"
               : bookingLabels[booking.status] ?? "Check status";
             return (
-            <article key={booking.booking_id} className="grid gap-3 rounded-xl border border-[var(--dc-line)] bg-[var(--dc-canvas)] p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-start sm:p-5">
+            <article id={"booking-"+booking.booking_id} key={booking.booking_id} className="grid gap-3 rounded-xl border border-[var(--dc-line)] bg-[var(--dc-canvas)] p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-start sm:p-5">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <h3 className="break-words font-serif text-xl font-semibold text-[var(--ink)]">{booking.property_name}</h3>
@@ -87,7 +87,7 @@ export default function StudentBookingList({
                 </p>
                 <p className="mt-2 text-sm text-[#102a56]">{bookingMessage(booking)}</p>
                 {booking.payment_status ? (
-                  <p className="mt-1 text-xs text-[#5c6a7d]">
+                  <p className="mt-1 break-all text-xs text-[#5c6a7d]">
                     Payment: {booking.payment_status.replaceAll("_", " ")}
                     {booking.payment_reference ? ` · ${booking.payment_reference}` : ""}
                   </p>

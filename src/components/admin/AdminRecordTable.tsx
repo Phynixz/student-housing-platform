@@ -73,8 +73,14 @@ export default function AdminRecordTable({
       (row.searchable ?? row.title).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   );
   const paginate = Boolean(searchLabel);
-  const currentPage = Math.min(page, Math.max(0, Math.ceil(matching.length / PAGE_SIZE) - 1));
+  const selectedIndex = expanded ? matching.findIndex(row => row.id === expanded) : -1;
+  const currentPage = selectedIndex >= 0 && paginate ? Math.floor(selectedIndex / PAGE_SIZE) : Math.min(page, Math.max(0, Math.ceil(matching.length / PAGE_SIZE) - 1));
   const start = paginate ? currentPage * PAGE_SIZE : 0;
+  useEffect(() => {
+    if (!workspace && expanded && selectedIndex >= 0) {
+      document.getElementById(tableId + "-" + expanded + "-inspect")?.scrollIntoView({block:"center"});
+    }
+  }, [workspace, expanded, selectedIndex, tableId]);
   const visible = paginate ? matching.slice(start, start + PAGE_SIZE) : matching;
   const hasDetails = records.some((row) => row.detail != null);
   const colCount = columns.length + (hasDetails ? 1 : 0);

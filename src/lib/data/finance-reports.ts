@@ -9,6 +9,7 @@ const base = ["created_at", "reference", "property_name", "mode"];
 const payment = [...base, "payment_status", "paid_kobo"];
 const statement = [
   ...base,
+  "booking_id",
   "verified_at",
   "rent_kobo",
   "property_fees_kobo",

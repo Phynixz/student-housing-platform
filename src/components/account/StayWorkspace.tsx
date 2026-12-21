@@ -15,7 +15,13 @@ export default async function StayWorkspace({ bookings }: { bookings: StudentExa
       user.id +
       "&booking_id=not.is.null&order=created_at.desc",
   );
-  const today = new Date().toISOString().slice(0, 10);
+  const dates = await supabaseSecretRest<{ booking_id: string; check_in: string }[]>(
+    "confirmed_booking_dates?select=booking_id,check_in&booking_id=in.(" +
+      confirmed.map((b) => b.booking_id).join(",") +
+      ")",
+  );
+  const arrivals = new Map(dates.map((row) => [row.booking_id, row.check_in]));
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Africa/Lagos" });
   return (
     <section className="dc-panel mt-6 grid gap-4">
       <h2 className="text-xl font-bold">Confirmed stays</h2>
@@ -27,11 +33,12 @@ export default async function StayWorkspace({ bookings }: { bookings: StudentExa
           <p>
             {b.session_starts_on} to {b.session_ends_on} (exclusive)
           </p>
+          <p>Check-in · {arrivals.get(b.booking_id) ?? "Awaiting agency confirmation"}</p>
           <AgencyDocuments booking={b.booking_id} />
           {requests
             .filter((r) => r.booking_id === b.booking_id)
             .map((r) => (
-              <p key={r.id}>
+              <p id={"request-" + r.id} key={r.id}>
                 {r.kind} · {r.status} · {r.feedback}
               </p>
             ))}

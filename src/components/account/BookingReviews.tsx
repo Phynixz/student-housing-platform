@@ -95,7 +95,7 @@ export default async function BookingReviews({ bookings }: { bookings: StudentEx
         </form>
       )}
       {reviews.map((r) => (
-        <p key={r.id} className="border-t pt-3">
+        <p id={"case-" + r.id} key={r.id} className="border-t pt-3">
           <strong>
             {r.created_at.slice(0, 10)} · {r.booking_id.slice(0, 8)} · {r.refund_status.replaceAll("_", " ")}
           </strong>
