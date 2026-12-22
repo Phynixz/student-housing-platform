@@ -1,4 +1,5 @@
 import AdminStatus from "@/components/admin/AdminStatus";
+import AdminSessionsWorkspace from "@/components/admin/AdminSessionsWorkspace";
 import Link from "next/link";
 import AdminRecordTable from "@/components/admin/AdminRecordTable";
 import AdminRoomCapacityFields from "@/components/admin/AdminRoomCapacityFields";
@@ -10,19 +11,14 @@ import AdminPageHeading from "@/components/admin/AdminPageHeading";
 import ActionSubmitButton from "@/components/ui/ActionSubmitButton";
 import AdminDataUnavailable from "@/components/admin/AdminDataUnavailable";
 import {
-  createAcademicSession,
   createInstitution,
   updateInstitution,
   registerPhysicalRoom,
   registerProposedRoomRange,
-  setAcademicSessionStatus,
-  updateAcademicSessionDates,
-  setSessionAutomation,
 } from "@/app/admin/inventory/actions";
 import { getAdminInventory } from "@/lib/data/admin-inventory";
 import { isSupabaseSecretKeyConfigured } from "@/lib/supabase/secret-rest";
 import { roomProposalProgress } from "@/lib/provider/room-proposal-progress";
-import { annualSessionWouldOverlap } from "@/lib/booking/automatic-session";
 
 interface AdminInventoryContentProps {
   searchParams: Promise<{
@@ -62,15 +58,6 @@ function StatusBadge({ status }: { status: string }) {
       {status.replaceAll("_", " ")}
     </span>
   );
-}
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${value}T00:00:00Z`));
 }
 
 export default async function AdminInventoryContent({
@@ -123,9 +110,6 @@ export default async function AdminInventoryContent({
   const roomTypeById = new Map(
     inventory.roomTypes.map((roomType) => [roomType.id, roomType]),
   );
-  const universityById = new Map(
-    inventory.universities.map((university) => [university.id, university]),
-  );
 
   const view=params.view === "institutions" || params.view === "sessions" ? params.view : params.feedbackSection==="sessions" ? "sessions" : "rooms";
   return (
@@ -145,186 +129,14 @@ export default async function AdminInventoryContent({
       </nav>
       {params.feedbackSection !== "rooms" ? <AdminActionFeedback message={params.message} error={params.error} /> : null}
 
-      {view==="sessions" && (      <section
-        id="sessions"
-        aria-labelledby="sessions-heading"
-        className="grid gap-8 border-b border-[var(--border)] py-9 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]"
-      >
-        <div>
-          <div className="flex items-baseline justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-                Academic calendar
-              </p>
-              <h2
-                id="sessions-heading"
-                className="mt-1 text-xl font-bold text-[var(--forest)]"
-              >
-                Sessions by institution
-              </h2>
-            </div>
-          </div>
-
-          {inventory.sessions.length === 0 ? (
-            <p className="mt-5 border-y border-dashed border-[var(--border)] py-6 text-sm leading-6 text-[var(--muted)]">
-              No academic sessions yet. Create a draft session for an
-              institution to begin.
-            </p>
-          ) : (
-            <ul className="mt-5 divide-y divide-[var(--border)] border-y border-[var(--border)]">
-              {inventory.sessions.map((session) => {
-                const university = universityById.get(session.university_id);
-                return (
-                  <li
-                    key={session.id}
-                    className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <h3 className="font-semibold text-[var(--forest)]">
-                          {session.name}
-                        </h3>
-                        <StatusBadge status={session.status} />
-                      </div>
-                      <p className="mt-1 text-sm text-[var(--muted)]">
-                        {university
-                          ? `${university.name} · ${university.city}`
-                          : "Institution unavailable"}
-                      </p>
-                      <p className="mt-1 text-xs tabular-nums text-[var(--muted)]">
-                        {formatDate(session.starts_on)} –{" "}
-                        {formatDate(session.ends_on)}
-                      </p>
-                      <p className="mt-2 text-xs text-[var(--muted)]">{session.automatic === undefined ? "Automatic updates are currently unavailable." : session.automatic ? "Automatic dates and yearly renewal enabled." : "Automatic updates paused."}</p>
-                      {session.automatic && <p className="mt-1 text-xs text-[var(--muted)]">Scheduled sessions open on their start date and close on their end date. A next-year draft is created only when its dates do not overlap.</p>}
-                      {session.automatic && annualSessionWouldOverlap(session.starts_on, session.ends_on) ? <p className="mt-1 text-xs text-amber-900">These dates span more than a year. Adjust them before a next-year session can be created without overlapping.</p> : null}
-                      {session.automatic && session.status === "closed" ? <p className="mt-1 text-xs text-amber-900">This session is closed. Activate it manually if you want bookings to open; automation does not reopen a closed session.</p> : null}
-                    </div>
-                    {session.status !== "archived" ? <details className="w-full rounded-2xl border border-[var(--border)] bg-white p-4 sm:max-w-xs">
-                      <summary className="cursor-pointer text-sm font-semibold text-[var(--forest)]">Edit dates</summary>
-                      <form action={updateAcademicSessionDates} className="mt-3 space-y-3">
-                        <input type="hidden" name="sessionId" value={session.id} />
-                        <input type="hidden" name="expectedStartsOn" value={session.starts_on} />
-                        <input type="hidden" name="expectedEndsOn" value={session.ends_on} />
-                        <label className="block text-sm font-semibold">Starts on<input className={fieldClassName} type="date" name="startsOn" defaultValue={session.starts_on} required /></label>
-                        <label className="block text-sm font-semibold">Ends on<input className={fieldClassName} type="date" name="endsOn" defaultValue={session.ends_on} required /></label>
-                        <p className="text-xs leading-5 text-[var(--muted)]">Dates cannot change once a booking references this session. Dates must not overlap another session for the same institution.</p>
-                        <ActionSubmitButton pendingText="Saving…" className={buttonClassName}>Save dates</ActionSubmitButton>
-                      </form>
-                    </details> : null}
-                    {session.status !== "archived" && session.automatic !== undefined ? <form action={setSessionAutomation} className="shrink-0">
-                      <input type="hidden" name="sessionId" value={session.id} />
-                      <input type="hidden" name="automatic" value={String(!session.automatic)} />
-                      <ActionSubmitButton pendingText="Saving…" className="admin-row-action">{session.automatic ? "Pause automatic updates" : "Enable automatic updates"}</ActionSubmitButton>
-                    </form> : null}
-                    {session.status === "archived" ? (
-                      <span className="text-xs font-medium text-[var(--muted)]">
-                        Archived
-                      </span>
-                    ) : (
-                      <form
-                        action={setAcademicSessionStatus}
-                        className="shrink-0"
-                      >
-                        <input
-                          type="hidden"
-                          name="sessionId"
-                          value={session.id}
-                        />
-                        <input
-                          type="hidden"
-                          name="status"
-                          value={session.status === "open" ? "closed" : "open"}
-                        />
-                        <ActionSubmitButton
-                          pendingText="Saving…"
-                          className="rounded-lg border border-[var(--border)] bg-white px-3.5 py-2 text-sm font-semibold text-[var(--forest)] transition hover:border-[var(--emerald)] hover:text-[var(--emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald)]"
-                        >
-                          {session.status === "open" ? "Deactivate" : "Activate"}
-                        </ActionSubmitButton>
-                      </form>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-
-        <div className="space-y-4">
-        <form
-          action={createAcademicSession}
-          className="admin-card h-fit p-5"
-        >
-          <h3 className="font-bold text-[var(--forest)]">
-            Create an academic session
-          </h3>
-          <p className="mt-1 text-sm leading-5 text-[var(--muted)]">
-            New sessions start as drafts and open on their start date. A next-year draft is prepared automatically when dates do not overlap. You can pause automation. Dates for the same institution cannot overlap.
-          </p>
-          <label className="mt-4 block text-sm font-semibold text-[var(--forest)]">
-            Institution
-            <select
-              name="universityId"
-              required
-              defaultValue=""
-              className={fieldClassName}
-            >
-              <option value="" disabled>
-                Select an institution
-              </option>
-              {inventory.universities.map((university) => (
-                <option key={university.id} value={university.id}>
-                  {university.name} · {university.city}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="mt-3 block text-sm font-semibold text-[var(--forest)]">
-            Session name
-            <input
-              name="name"
-              required
-              maxLength={120}
-              placeholder="2026 / 2027 academic year"
-              className={fieldClassName}
-            />
-          </label>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label className="block text-sm font-semibold text-[var(--forest)]">
-              Starts on
-              <input
-                name="startsOn"
-                type="date"
-                required
-                className={fieldClassName}
-              />
-            </label>
-            <label className="block text-sm font-semibold text-[var(--forest)]">
-              Ends on
-              <input
-                name="endsOn"
-                type="date"
-                required
-                className={fieldClassName}
-              />
-            </label>
-          </div>
-          <button
-            type="submit"
-            disabled={inventory.universities.length === 0}
-            className={`${buttonClassName} mt-5 w-full disabled:cursor-not-allowed disabled:opacity-50`}
-          >
-            Create draft session
-          </button>
-          {inventory.universities.length === 0 ? (
-            <p className="mt-2 text-xs leading-5 text-amber-800">
-              Add an institution before creating an academic session.
-            </p>
-          ) : null}
-        </form>
-        </div>
-      </section>)}
+      {view === "sessions" && (
+        <AdminSessionsWorkspace
+          sessions={inventory.sessions}
+          universities={inventory.universities}
+          fieldClassName={fieldClassName}
+          buttonClassName={buttonClassName}
+        />
+      )}
       {view==="institutions" && <section className="admin-section space-y-4">        <details className="admin-card group px-4 sm:px-5">
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 font-semibold text-[var(--forest)] [&::-webkit-details-marker]:hidden">
             Add an institution
