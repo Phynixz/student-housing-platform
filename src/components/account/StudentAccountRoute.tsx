@@ -12,12 +12,15 @@ interface StudentAccountRouteProps {
     error?: string;
     message?: string;
     next?: string;
+    bookingId?: string;
   }>;
 }
 
 const sectionPaths: Record<StudentAccountSection, string> = {
   overview: "/account",
   bookings: "/account/bookings",
+  stays: "/account/stays",
+  cancellations: "/account/cancellations",
   application: "/account/application",
   payments: "/account/payments",
   compare: "/account/compare",
@@ -54,8 +57,8 @@ function StudentAccountLoading() {
       className="student-experience min-h-screen flex-1 bg-[var(--paper)]"
     >
       <span className="sr-only">Loading student portal…</span>
-      <div className="ui-skeleton fixed inset-y-0 left-0 hidden w-64 border-r border-[#e2dccf] min-[1200px]:block" />
-      <div className="min-[1200px]:pl-64">
+      <div className="ui-skeleton fixed inset-y-0 left-0 hidden w-60 border-r border-[#e2dccf] lg:block" />
+      <div className="lg:pl-60">
         <div className="ui-skeleton h-16 border-b border-[#e2dccf]" />
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 xl:px-10 xl:py-10">
           <div className="ui-skeleton h-24 rounded-lg" />

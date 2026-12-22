@@ -7,7 +7,8 @@ import { getBookingDates,type StudentExactRoomBooking } from "@/lib/data/room-bo
 export default async function StayWorkspace({ bookings }: { bookings: StudentExactRoomBooking[] }) {
   const { user, profile } = await getCurrentAccount();
   const confirmed = bookings.filter((b) => b.status === "allocated" && b.allocation_id);
-  if (!user || profile?.role !== "student" || !confirmed.length) return null;
+  if (!user || profile?.role !== "student") return null;
+  if (!confirmed.length) return <p className="dc-panel">Your room, check-in details and agency requests will appear here after allocation.</p>;
   const requests = await supabaseSecretRest<
     { id: string; booking_id: string; kind: string; status: string; feedback: string | null }[]
   >(
@@ -43,7 +44,7 @@ export default async function StayWorkspace({ bookings }: { bookings: StudentExa
               <input type="hidden" name="id" value={b.booking_id} />
               <label>
                 Ask the agency
-                <select name="kind" className="ml-2 rounded border p-2">
+                <select name="kind" className="block w-full rounded border p-2">
                   <option value="renewal">Renew for next session</option>
                   {today >= b.session_starts_on && (
                     <option value="transfer">Transfer during this session</option>

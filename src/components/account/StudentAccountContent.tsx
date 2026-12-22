@@ -1,7 +1,8 @@
 import BookingReviews from "./BookingReviews";
 import StayWorkspace from "./StayWorkspace";
 import { getBookingAttempts } from "@/lib/data/room-bookings";
-import SupportContent from "@/components/SupportContent";
+import StudentWorkspace, {type WorkspaceSection} from "./StudentWorkspace";
+import PersonalInbox from "@/components/PersonalInbox";
 import Applications from "./Applications";
 import AccountUpdates from "@/components/AccountUpdates";
 import Image from "next/image";
@@ -13,7 +14,6 @@ import {
   rescheduleStudentInspection,
 } from "@/app/account/inspection-actions";
 import { updateStudentProfile } from "@/app/account/profile-actions";
-import { signOut } from "@/app/auth/actions";
 import StudentAccountOverview from "@/components/account/StudentAccountOverview";
 import StudentBookingList from "@/components/account/StudentBookingList";
 import StudentPaymentAttempts from "@/components/account/StudentPaymentAttempts";
@@ -43,14 +43,7 @@ function statusLabel(value: string) {
   return value.replaceAll("_", " ");
 }
 
-export type StudentAccountSection =
-  | "overview"
-  | "bookings"
-  | "application"
-  | "payments"
-  | "compare"
-  | "inspections"
-  | "profile";
+export type StudentAccountSection = Exclude<WorkspaceSection, "notifications">;
 
 interface StudentAccountContentProps {
   user: NonNullable<
@@ -65,6 +58,7 @@ interface StudentAccountSearchParams {
   error?: string;
   message?: string;
   next?: string;
+  bookingId?: string;
 }
 
 function lagosToday() {
@@ -75,20 +69,6 @@ function lagosToday() {
     day: "2-digit",
   }).format(new Date());
 }
-
-const accountSections: Array<{
-  href: string;
-  label: string;
-  id: StudentAccountSection;
-}> = [
-  { href: "/account", label: "Overview", id: "overview" },
-  { href: "/account/bookings", label: "Bookings", id: "bookings" },
-  { href: "/account/compare", label: "Saved homes", id: "compare" },
-  { href: "/account/inspections", label: "Inspections", id: "inspections" },
-  { href: "/account/payments", label: "Payments", id: "payments" },
-  { href: "/account/profile", label: "Profile & support", id: "profile" },
-  { href: "/account/application", label: "Application", id: "application" },
-];
 
 export default async function StudentAccountContent({
   user,
@@ -124,7 +104,7 @@ export default async function StudentAccountContent({
           });
           return { status: "unavailable" as const, payments: [] as AccommodationPayment[] };
         }),
-      section === "overview" || section === "bookings" || section === "payments"
+      ["overview", "bookings", "payments", "stays", "cancellations"].includes(section)
         ? getStudentExactRoomBookings()
         : { status: "available" as const, bookings: [] },
       section === "overview"
@@ -144,15 +124,6 @@ export default async function StudentAccountContent({
   const profileReturnTo = bookingReturnHref
     ? `/account/profile?next=${encodeURIComponent(bookingReturnHref)}`
     : "/account/profile";
-  const accountInitials =
-    displayName
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0] ?? "")
-      .join("")
-      .toUpperCase() || "DC";
-
   const paymentsByInspection = new Map<string, AccommodationPayment[]>();
 
   for (const payment of payments) {
@@ -161,164 +132,9 @@ export default async function StudentAccountContent({
     paymentsByInspection.set(payment.inspection_request_id, existing);
   }
 
-  const currentSection = accountSections.find((item) => item.id === section)!;
-
   return (
-    <div className="tenant-workspace min-h-screen">
-      <a className="skip-to-content" href="#student-content">Skip to content</a>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-[var(--midnight)] text-white min-[1200px]:flex">
-        <div className="border-b border-white/20 px-5 pb-5 pt-6">
-          <Link href="/account" className="flex items-center gap-3">
-            <span className="grid size-10 place-items-center rounded-md bg-[#f2c572] text-xs font-black tracking-wide text-[#102a56]">
-              DC
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate font-serif text-base font-semibold">
-                De Crown Cottage
-              </span>
-              <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-[0.16em] text-white/75">
-                Tenant portal
-              </span>
-            </span>
-          </Link>
-          <div className="mt-5 flex items-center gap-3 rounded-lg border border-white/20 bg-white/10 p-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-xs font-bold text-[#102a56]">
-              {accountInitials}
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-xs font-semibold">
-                {displayName}
-              </span>
-              <span className="block truncate text-[11px] text-white/75">
-                {user.email}
-              </span>
-            </span>
-          </div>
-        </div>
-
-        <nav
-          aria-label="Student dashboard sections"
-          className="portal-scroll flex-1 space-y-1 overflow-y-auto px-3 py-4"
-        >
-          {accountSections.map(({ href, label, id }) => (
-            <Link
-              key={id}
-              href={href}
-              aria-current={section === id ? "page" : undefined}
-              className={`block rounded-md border-l-2 px-3 py-2.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8622c] ${
-                section === id
-                  ? "border-[#f2c572] bg-white text-[#102a56]"
-                  : "border-transparent text-white/85 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-
-        <div className="border-t border-white/20 p-4">
-          <div className="flex items-center gap-2">
-            <Link
-              href="/explore"
-              className="flex-1 rounded-md border border-white/35 px-3 py-2.5 text-center text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              Explore
-            </Link>
-            <form action={signOut} className="flex-1">
-              <button
-                type="submit"
-                className="w-full rounded-md border border-white/35 px-3 py-2.5 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                Sign out
-              </button>
-            </form>
-          </div>
-        </div>
-      </aside>
-
-      <div className="min-[1200px]:pl-64">
-        <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-[#dce3ec] bg-white/95 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
-            <details className="relative min-[1200px]:hidden">
-              <summary className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-md border border-[#e2dccf] bg-white text-[#102a56] [&::-webkit-details-marker]:hidden">
-                <span className="sr-only">Open student dashboard navigation</span>
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  className="size-5"
-                >
-                  <path d="M4 7h16M4 12h16M4 17h16" />
-                </svg>
-              </summary>
-              <nav
-                aria-label="Student dashboard sections"
-                className="navigation-popover absolute left-0 top-full z-50 mt-2 w-[min(18rem,calc(100vw-2rem))] rounded-lg border border-[#e2dccf] bg-white p-2 shadow-lg"
-              >
-                {accountSections.map(({ href, label, id }) => (
-                  <Link
-                    key={id}
-                    href={href}
-                    aria-current={section === id ? "page" : undefined}
-                    className={`block px-3 py-3 text-sm font-medium hover:bg-[#f1e9dc]/70 ${
-                      section === id
-                        ? "bg-[#f1e9dc]/70 text-[#102a56]"
-                        : "text-[#102a56]"
-                    }`}
-                  >
-                    {label}
-                  </Link>
-                ))}
-                <Link
-                  href="/explore"
-                  className="block px-3 py-3 text-sm font-medium text-[#102a56] hover:bg-[#f1e9dc]/70"
-                >
-                  Explore homes
-                </Link>
-                <form action={signOut} className="border-t border-[#e2dccf] pt-2">
-                  <button
-                    type="submit"
-                    className="w-full px-3 py-3 text-left text-sm font-semibold text-[#102a56] hover:bg-[#f1e9dc]/70"
-                  >
-                    Sign out
-                  </button>
-                </form>
-              </nav>
-            </details>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-[#102a56]">
-                Tenant portal
-              </p>
-              <p className="truncate text-xs text-[#5c6a7d]">{displayName}</p>
-            </div>
-          </div>
-          <Link
-            href="/explore"
-            className="inline-flex min-h-11 shrink-0 items-center rounded-md bg-[var(--dark-blue)] px-3 sm:px-4 text-sm font-semibold text-white transition hover:bg-[#1a3a70] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8622c]"
-          >
-            Explore homes
-          </Link>
-        </header>
-        <nav aria-label="Main student sections" className="grid grid-cols-2 border-b border-[var(--border)] bg-white px-2 min-[360px]:grid-cols-4 md:grid-cols-7 min-[1200px]:hidden">
-          {accountSections.map(({ href, label, id }) => (
-            <Link
-              key={id}
-              href={href}
-              aria-current={id === section ? "page" : undefined}
-              className="flex min-h-11 items-center justify-center border-b-2 border-transparent px-2 text-center text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper)] focus-visible:outline-2 focus-visible:outline-[var(--ink)] aria-[current=page]:border-[#e8622c] aria-[current=page]:bg-[var(--paper)] sm:text-sm"
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-
-        <main id="student-content" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 xl:px-10 xl:py-10">
-          <div className="min-w-0">
-      {section === "overview" && <AccountUpdates />}
-      {section === "overview" ? (
+    <StudentWorkspace active={section} name={displayName}>
+      {section === "overview" && (
         <StudentAccountOverview
           name={displayName.split(/\s+/)[0]}
           savedHomes={savedHomes}
@@ -326,11 +142,10 @@ export default async function StudentAccountContent({
           result={bookings}
           support={support}
         />
-      ) : (
-        <div className="rounded-xl border border-[var(--dc-line)] bg-[var(--dc-mist)] px-5 py-5 sm:px-7">
-          <h1 className="dc-display text-4xl text-[var(--ink)] sm:text-5xl">
-            {currentSection.label}
-          </h1>
+      )}
+      {section === "overview" && (
+        <div className="dc-panel mt-5">
+          <PersonalInbox student preview />
         </div>
       )}
 
@@ -351,12 +166,19 @@ export default async function StudentAccountContent({
         </div>
       ) : null}
 
-      {section === "overview" || section === "bookings" ? (
-        <StudentBookingList result={bookings} preview={section === "overview"} />
-      ) : null}
-
-      {section === "bookings" && bookings.status==="available" && <StayWorkspace bookings={bookings.bookings}/>}
-      {section === "bookings" && bookings.status==="available" && <BookingReviews bookings={bookings.bookings}/>}
+      {section === "bookings" && <StudentBookingList result={bookings} />}
+      {["stays", "cancellations"].includes(section) && bookings.status === "unavailable" && (
+        <p role="status" className="dc-panel">Booking history is temporarily unavailable. Try again later.</p>
+      )}
+      {section === "stays" && bookings.status === "available" && (
+        <>
+          <StayWorkspace bookings={bookings.bookings} />
+          <AccountUpdates />
+        </>
+      )}
+      {section === "cancellations" && bookings.status === "available" && (
+        <BookingReviews bookings={bookings.bookings} selectedId={query.bookingId} />
+      )}
       {section === "profile" ? (
       <section
         id="profile"
@@ -459,7 +281,7 @@ export default async function StudentAccountContent({
             </ActionSubmitButton>
           </div>
         </form>
-        <SupportContent embedded searchParams={Promise.resolve({})} />
+        <Link className="student-text-link mt-5" href="/support">Contact support →</Link>
       </section>
       ) : null}
 
@@ -864,10 +686,12 @@ export default async function StudentAccountContent({
         <SavedHomesCompareContent savedHomes={savedHomes} />
       ) : null}
 
+      {section === "payments" ? <StudentPaymentAttempts history={history} result={bookings} checkouts={checkouts} /> : null}
+
       {section === "payments" ? (
       <section id="payments" className="mt-8 scroll-mt-24 border-y border-[var(--border)] bg-white/70 p-5 sm:p-6">
         <h2 className="text-xl font-bold text-[var(--forest)]">
-          Payments and receipts
+          Inspection payments
         </h2>
 
         {paymentResult.status === "unavailable" ? (
@@ -923,11 +747,6 @@ export default async function StudentAccountContent({
       </section>
       ) : null}
 
-      {section === "payments" ? <StudentPaymentAttempts history={history} result={bookings} checkouts={checkouts} /> : null}
-
-          </div>
-        </main>
-      </div>
-    </div>
+    </StudentWorkspace>
   );
 }

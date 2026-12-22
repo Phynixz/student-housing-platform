@@ -1,6 +1,12 @@
 @import "tailwindcss";
 
 :root {
+  --dcc-navy: #102a56;
+  --dcc-paper: #f7f4ec;
+  --dcc-sand: #f1e9dc;
+  --dcc-orange: #e8622c;
+  --dcc-line: #dce1e8;
+  --dcc-muted: #53647c;
   --forest: #102a56;
   --midnight: #0a1c3b;
   --dark-blue: #193c64;

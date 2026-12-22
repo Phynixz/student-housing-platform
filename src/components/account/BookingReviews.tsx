@@ -3,7 +3,7 @@ import { getCurrentAccount } from "@/lib/data/account";
 import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
 import type { StudentExactRoomBooking } from "@/lib/data/room-bookings";
 
-export default async function BookingReviews({ bookings }: { bookings: StudentExactRoomBooking[] }) {
+export default async function BookingReviews({ bookings, selectedId }: { bookings: StudentExactRoomBooking[]; selectedId?: string }) {
   const { user, profile } = await getCurrentAccount();
   if (!user || profile?.role !== "student") return null;
   const reviews = await supabaseSecretRest<
@@ -61,7 +61,8 @@ export default async function BookingReviews({ bookings }: { bookings: StudentEx
         <form action={requestReview} className="grid gap-3">
           <label>
             Booking
-            <select name="booking" required className="block w-full rounded border p-2">
+            <select name="booking" defaultValue={active.some(b => b.booking_id === selectedId) ? selectedId : ""} required className="block w-full rounded border p-2">
+              <option value="" disabled>Choose a booking</option>
               {active.map((b) => (
                 <option key={b.booking_id} value={b.booking_id}>
                   {b.property_name} · {b.room_code} · {b.session_name} · {b.status} ·{" "}
@@ -91,9 +92,11 @@ export default async function BookingReviews({ bookings }: { bookings: StudentEx
               className="block w-full rounded border p-2"
             />
           </label>
-          <button className="dc-button-outline justify-self-start">Request review</button>
+          <button className="dc-button justify-self-start">Request review</button>
         </form>
       )}
+      {!active.length && <p>No bookings are available for a new cancellation request.</p>}
+      {reviews.length > 0 && <h3 className="mt-4 text-base font-semibold">Request history</h3>}
       {reviews.map((r) => (
         <p id={"case-" + r.id} key={r.id} className="border-t pt-3">
           <strong>

@@ -25,7 +25,7 @@ export async function requestReview(form: FormData) {
       body: JSON.stringify({ p_booking: booking_id, p_cause: cause, p_reason: reason }),
     });
   } catch {
-    redirect("/account/bookings?error=Check+the+booking,+reason+and+any+open+requests.");
+    redirect("/account/cancellations?error=Check+the+booking,+reason+and+any+open+requests.");
   }
-  redirect("/account/bookings?message=Review+requested.+Your+booking+and+payments+are+unchanged.");
+  redirect("/account/cancellations?message=Review+requested.+Your+booking+and+payments+are+unchanged.");
 }

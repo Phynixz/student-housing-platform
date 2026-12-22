@@ -5,6 +5,7 @@ import AuthHashHandler from "@/components/auth/AuthHashHandler";
 
 import "./globals.css";
 import "./experience.css";
+import "./student.css";
 import "./admin/workspace.css";
 
 const geistSans = Geist({

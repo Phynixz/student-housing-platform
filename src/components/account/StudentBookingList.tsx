@@ -52,7 +52,7 @@ export default function StudentBookingList({
   return (
     <section id="bookings" className="dc-panel mt-7 scroll-mt-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="dc-display text-3xl text-[var(--ink)]">
+        <h2 className="text-lg font-semibold">
           {preview ? "Recent bookings" : "Your room bookings"}
         </h2>
         <Link href={preview ? "/account/bookings" : "/book"} className="dc-button-outline">
@@ -68,17 +68,17 @@ export default function StudentBookingList({
           Your room holds and confirmed bookings will appear here. Start a booking to choose a room and check availability for your academic session.
         </p>
       ) : (
-        <div className="mt-5 grid gap-3">
+        <div className="student-booking-list">
           {visibleBookings.map((booking) => {
             const confirmed = booking.status === "allocated" && Boolean(booking.allocation_id);
             const label = booking.status === "allocated"
               ? confirmed ? "Confirmed" : "Allocation unconfirmed"
               : bookingLabels[booking.status] ?? "Check status";
             return (
-            <article id={"booking-"+booking.booking_id} key={booking.booking_id} className="grid gap-3 rounded-xl border border-[var(--dc-line)] bg-[var(--dc-canvas)] p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-start sm:p-5">
+            <article id={"booking-"+booking.booking_id} key={booking.booking_id} className="student-booking-row">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <h3 className="break-words font-serif text-xl font-semibold text-[var(--ink)]">{booking.property_name}</h3>
+                  <h3 className="break-words text-base font-semibold text-[var(--ink)]">{booking.property_name}</h3>
                   <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${confirmed ? "bg-emerald-100 text-emerald-900" : booking.status === "held" ? "bg-amber-100 text-amber-950" : "bg-[var(--dc-mist)] text-[var(--dc-navy)]"}`}>{label}</span>
                 </div>
                 <p className="mt-1 text-sm font-medium text-[var(--ink)]">Room {booking.room_code} · {booking.room_type_name}</p>
@@ -93,12 +93,15 @@ export default function StudentBookingList({
                   </p>
                 ) : null}
               </div>
+              <div className="student-booking-actions">
+              <Link className="dc-button-outline" href={"/account/bookings/" + encodeURIComponent(booking.booking_id)}>Booking details</Link>
               <Link
                 href={`/book/status?bookingId=${encodeURIComponent(booking.booking_id)}`}
-                className="dc-button-outline w-fit"
+                className="student-text-link"
               >
                 View booking status
               </Link>
+              </div>
             </article>
           );})}
         </div>

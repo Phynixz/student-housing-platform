@@ -70,7 +70,8 @@ export default function StudentPaymentAttempts({
                     )
                   : undefined;
               return (
-                <article key={booking.payment_reference} className="py-4">
+                <article key={booking.payment_reference} className="student-payment-row">
+                 <div>
                   <p className="font-bold text-[var(--forest)]">
                     {booking.property_name} · Room {booking.room_code}
                   </p>
@@ -91,6 +92,8 @@ export default function StudentPaymentAttempts({
                       Annual total: {formatKobo(checkout.exact_room_payment_obligations.amount_kobo)}
                     </p>
                   ) : null}
+                 </div>
+                 <div>
                   {checkout?.gateway_status === "failed" && !isVerifiedCheckout(checkout) ? (
                     <p className="mt-1 text-sm">
                       The payment did not complete. Check booking status for the current reservation state.
@@ -110,6 +113,7 @@ export default function StudentPaymentAttempts({
                   >
                     View booking status
                   </Link>
+                  </div>
                 </article>
               );
             })}

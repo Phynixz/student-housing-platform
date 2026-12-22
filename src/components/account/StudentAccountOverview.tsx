@@ -48,21 +48,20 @@ export default function StudentAccountOverview({ name, savedHomes, inspections, 
 
   return (
     <>
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-7">
+      <header className="mb-6">
         <div>
-          <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-[var(--emerald)]">My accommodation</p>
-          <h1 className="mt-1 break-words font-serif text-4xl font-medium tracking-tight text-[var(--ink)] sm:text-5xl">Welcome, {name}</h1>
+          <h1 className="student-title">Welcome, {name}</h1>
         </div>
-        <Link href="/explore" className="hidden min-h-11 items-center text-sm font-bold text-[var(--ink)] underline decoration-[var(--gold)] underline-offset-4 sm:inline-flex">Browse residences <span aria-hidden="true" className="ml-2">→</span></Link>
       </header>
 
+      {result.status === "unavailable" && <p role="status" className="mb-4">Booking history is temporarily unavailable.</p>}
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
         <section aria-labelledby="student-next-action" className="overflow-hidden rounded-xl border border-[#cfdbeb] bg-white">
-          <div className="border-b-4 border-[#f2c572] bg-[#102a56] px-5 py-6 text-white sm:px-7 sm:py-7">
-            <p className="text-xs font-semibold text-[#f2c572]">
+          <div className="border-b-4 border-[var(--dcc-orange)] bg-[#102a56] px-5 py-6 text-white sm:px-7 sm:py-7">
+            <p className="text-xs font-semibold text-white/80">
               {booking ? booking === confirmed ? "Confirmed accommodation" : booking === open ? "Booking in progress" : "Latest booking" : "Room search"}
             </p>
-            <h2 id="student-next-action" className="mt-2 break-words font-serif text-3xl font-medium tracking-tight sm:text-4xl">
+            <h2 id="student-next-action" className="mt-2 break-words text-2xl font-semibold tracking-tight">
               {booking?.property_name ?? (savedHomes.length ? "Revisit your shortlist" : "Find a room near campus")}
             </h2>
             <p className="mt-2 break-words text-sm leading-6 text-white/85">
@@ -82,6 +81,7 @@ export default function StudentAccountOverview({ name, savedHomes, inspections, 
             >
               {booking ? "View booking status" : savedHomes.length ? "View saved homes" : "Explore homes"} <span aria-hidden="true">→</span>
             </Link>
+            {booking && <Link className="student-text-link ml-3" href={"/account/bookings/"+booking.booking_id}>Booking details</Link>}
             {confirmed && open ? (
               <Link href={`/book/status?bookingId=${encodeURIComponent(open.booking_id)}`} className="ml-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--ink)] underline underline-offset-4">View current room hold</Link>
             ) : null}
@@ -89,7 +89,7 @@ export default function StudentAccountOverview({ name, savedHomes, inspections, 
         </section>
 
         <section aria-labelledby="student-activity-title" className="rounded-xl border border-[var(--border)] bg-white p-5 sm:p-6">
-          <h2 id="student-activity-title" className="font-serif text-2xl text-[var(--ink)]">Your activity</h2>
+          <h2 id="student-activity-title" className="text-lg font-semibold text-[var(--ink)]">Your activity</h2>
           <ul className="mt-2 divide-y divide-[var(--border)]">
             <li className="py-3">
               <Link href="/account/inspections" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-sm text-[var(--ink)] hover:underline">
