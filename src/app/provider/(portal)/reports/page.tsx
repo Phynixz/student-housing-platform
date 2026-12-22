@@ -1,4 +1,4 @@
-import ProviderStatement from "@/components/provider/ProviderStatement";
+import LegacyRecordLink from "@/components/portal/LegacyRecordLink";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -134,7 +134,7 @@ async function ReportsContent({ searchParams }: ReportsPageProps) {
                 </a>
               }
             >
-              <dl className="grid grid-cols-3 gap-3 text-center">
+              <dl className="grid gap-3 text-left min-[560px]:grid-cols-3 min-[560px]:text-center sm:grid-cols-1 sm:text-left xl:grid-cols-3 xl:text-center">
                 <div>
                   <dt className="text-[0.6rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
                     Records
@@ -143,7 +143,7 @@ async function ReportsContent({ searchParams }: ReportsPageProps) {
                     {formatNumber(paymentRows.length)}
                   </dd>
                 </div>
-                <div className="border-x border-[var(--portal-line)]">
+                <div className="xl:border-x border-[var(--portal-line)]">
                   <dt className="text-[0.6rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
                     Verified
                   </dt>
@@ -167,7 +167,7 @@ async function ReportsContent({ searchParams }: ReportsPageProps) {
 
             <SectionCard
               title="Occupancy report"
-              description="Room-level totals, availability and occupancy for the selected scope."
+              description="Physical room totals, availability and occupancy for the selected scope."
               action={
                 <a
                   href={downloadHref("occupancy", scopedId)}
@@ -223,7 +223,8 @@ async function ReportsContent({ searchParams }: ReportsPageProps) {
             </SectionCard>
           </div>
 
-          <ProviderStatement propertyId={scopedId} />
+          <LegacyRecordLink base="/provider/reports"/>
+          <Link className="landlord-link" href={"/provider/settlements"+(scopedId?"?property="+scopedId:"")}>View settlement statements →</Link>
 
           <SectionCard
             title="Payment records preview"
@@ -247,7 +248,7 @@ async function ReportsContent({ searchParams }: ReportsPageProps) {
               </p>
             ) : (
               <div className="portal-table-wrap" role="region" aria-label="Payment history" tabIndex={0}>
-                <table className="w-full min-w-[760px] text-left text-sm">
+                <table className="landlord-table">
                   <thead>
                     <tr className="border-b border-[var(--portal-line)] bg-[var(--portal-paper)] text-[0.6rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
                       <th scope="col" className="px-5 py-3">
@@ -276,7 +277,7 @@ async function ReportsContent({ searchParams }: ReportsPageProps) {
 
                       return (
                         <tr key={`${row.reference}-${row.createdAt}`}>
-                          <td className="px-5 py-3.5">
+                          <td data-label="Reference" className="px-5 py-3.5">
                             <span className="font-mono text-[0.7rem] text-[var(--portal-ink)]">
                               {row.reference}
                             </span>
@@ -284,19 +285,19 @@ async function ReportsContent({ searchParams }: ReportsPageProps) {
                               {row.createdAt}
                             </p>
                           </td>
-                          <td className="px-4 py-3.5 text-[var(--portal-ink)]">
+                          <td data-label="Property" className="px-4 py-3.5 text-[var(--portal-ink)]">
                             {row.property}
                           </td>
-                          <td className="px-4 py-3.5 text-[var(--portal-muted)]">
+                          <td data-label="Room type" className="px-4 py-3.5 text-[var(--portal-muted)]">
                             {row.roomType}
                           </td>
-                          <td className="portal-tabular px-4 py-3.5 font-semibold text-[var(--portal-ink)]">
+                          <td data-label="Amount" className="portal-tabular px-4 py-3.5 font-semibold text-[var(--portal-ink)]">
                             {formatCurrency(Number(row.amount))}
                           </td>
-                          <td className="px-4 py-3.5">
+                          <td data-label="Status" className="px-4 py-3.5">
                             <StatusPill label={status.label} tone={status.tone} />
                           </td>
-                          <td className="portal-tabular px-5 py-3.5 text-[var(--portal-muted)]">
+                          <td data-label="Verified" className="portal-tabular px-5 py-3.5 text-[var(--portal-muted)]">
                             {row.verifiedAt || "—"}
                           </td>
                         </tr>
@@ -312,7 +313,7 @@ async function ReportsContent({ searchParams }: ReportsPageProps) {
             title="Occupancy report preview"
             description={`${formatNumber(
               occupancyRows.length,
-            )} room-level rows for the selected scope.`}
+            )} room types for the selected scope.`}
             action={
               <a
                 href={downloadHref("occupancy", scopedId)}
@@ -329,7 +330,7 @@ async function ReportsContent({ searchParams }: ReportsPageProps) {
               </p>
             ) : (
               <div className="portal-table-wrap" role="region" aria-label="Occupancy by room type" tabIndex={0}>
-                <table className="w-full min-w-[720px] text-left text-sm">
+                <table className="landlord-table">
                   <thead>
                     <tr className="border-b border-[var(--portal-line)] bg-[var(--portal-paper)] text-[0.6rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
                       <th scope="col" className="px-5 py-3">
@@ -360,25 +361,25 @@ async function ReportsContent({ searchParams }: ReportsPageProps) {
                       <tr
                         key={`${row.property}-${row.roomType}-${row.annualRent}`}
                       >
-                        <td className="px-5 py-3.5 text-[var(--portal-ink)]">
+                        <td data-label="Property" className="px-5 py-3.5 text-[var(--portal-ink)]">
                           {row.property}
                         </td>
-                        <td className="px-4 py-3.5 font-medium text-[var(--portal-ink)]">
+                        <td data-label="Room type" className="px-4 py-3.5 font-medium text-[var(--portal-ink)]">
                           {row.roomType}
                         </td>
-                        <td className="portal-tabular px-4 py-3.5 text-[var(--portal-ink)]">
+                        <td data-label="Annual rent" className="portal-tabular px-4 py-3.5 text-[var(--portal-ink)]">
                           {formatCurrency(Number(row.annualRent))}
                         </td>
-                        <td className="portal-tabular px-4 py-3.5 text-[var(--portal-muted)]">
+                        <td data-label="Total" className="portal-tabular px-4 py-3.5 text-[var(--portal-muted)]">
                           {formatNumber(row.totalRooms)}
                         </td>
-                        <td className="portal-tabular px-4 py-3.5 text-[var(--portal-muted)]">
+                        <td data-label="Occupied" className="portal-tabular px-4 py-3.5 text-[var(--portal-muted)]">
                           {formatNumber(row.occupiedRooms)}
                         </td>
-                        <td className="portal-tabular px-4 py-3.5 font-semibold text-[var(--portal-green)]">
+                        <td data-label="Available" className="portal-tabular px-4 py-3.5 font-semibold text-[var(--portal-green)]">
                           {formatNumber(row.availableRooms)}
                         </td>
-                        <td className="portal-tabular px-5 py-3.5 text-[var(--portal-ink)]">
+                        <td data-label="Occupancy" className="portal-tabular px-5 py-3.5 text-[var(--portal-ink)]">
                           {row.occupancyRate}
                         </td>
                       </tr>

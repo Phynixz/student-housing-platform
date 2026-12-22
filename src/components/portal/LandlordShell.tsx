@@ -22,7 +22,8 @@ type NavIconName =
   | "documents"
   | "settings"
   | "support"
-  | "marketplace";
+  | "marketplace"
+  | "calendar" | "people" | "bell" | "wallet" | "check" | "request";
 
 interface NavItem {
   href: string;
@@ -37,28 +38,25 @@ interface NavGroup {
 }
 
 const NAV_GROUPS: NavGroup[] = [
-  {
-    label: "Workspace",
-    items: [
-      { href: "/provider", label: "Overview", icon: "dashboard", exact: true },
-      { href: "/provider/properties", label: "Properties", icon: "properties" },
-      { href: "/provider/activity", label: "Agency activity", icon: "activity" },
-    ],
-  },
-  {
-    label: "Insights & records",
-    items: [
-      { href: "/provider/performance", label: "Performance", icon: "performance" },
-      { href: "/provider/reports", label: "Reports", icon: "reports" },
-      { href: "/provider/documents", label: "Documents", icon: "documents" },
-    ],
-  },
-  {
-    label: "Account",
-    items: [
-      { href: "/provider/settings", label: "Settings", icon: "settings" },
-    ],
-  },
+  { label: "Portfolio", items: [
+    { href: "/provider", label: "Overview", icon: "dashboard", exact: true },
+    { href: "/provider/properties", label: "My properties", icon: "properties" },
+    { href: "/provider/submissions", label: "Submissions", icon: "check" },
+    { href: "/provider/bookings", label: "Bookings", icon: "calendar" },
+    { href: "/provider/occupants", label: "Occupants", icon: "people" },
+  ] },
+  { label: "Finance", items: [
+    { href: "/provider/performance", label: "Performance", icon: "performance" },
+    { href: "/provider/settlements", label: "Settlements", icon: "wallet" },
+    { href: "/provider/reports", label: "Reports & exports", icon: "reports" },
+  ] },
+  { label: "Agency & account", items: [
+    { href: "/provider/requests", label: "Agency requests", icon: "request" },
+    { href: "/provider/activity", label: "Activity", icon: "activity" },
+    { href: "/provider/documents", label: "Documents", icon: "documents" },
+    { href: "/notifications", label: "Notifications", icon: "bell" },
+    { href: "/provider/settings", label: "Account settings", icon: "settings" },
+  ] },
 ];
 
 const ALL_NAV_ITEMS: NavItem[] = [
@@ -84,6 +82,18 @@ function NavIcon({ name }: { name: NavIconName }) {
   };
 
   switch (name) {
+    case "people":
+      return <svg {...common}><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6m1 3q4 1 4 6"/></svg>;
+    case "calendar":
+      return <svg {...common}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 15l3 3 5-5"/></svg>;
+    case "bell":
+      return <svg {...common}><path d="M5 11a7 7 0 0 1 14 0q0 4 2 6H3q2-2 2-6Zm5 9q2 2 4 0M12 2v2"/></svg>;
+    case "wallet":
+      return <svg {...common}><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 9V6q0-2 2-2h12v3M21 12h-5v3h5"/></svg>;
+    case "request":
+      return <svg {...common}><path d="M4 4h16v13H9l-5 4ZM8 9h8m-8 4h5"/></svg>;
+    case "check":
+      return <svg {...common}><path d="M9 5H5v16h14V5h-4m-7 8 3 3 5-6"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>;
     case "submit":
       return (
         <svg {...common}>
@@ -233,7 +243,7 @@ export default function LandlordShell({
         href={item.href}
         onNavigate={onNavigate}
         aria-current={active ? "page" : undefined}
-        className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+        className={`group flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition ${
           active
             ? "bg-[var(--portal-navy)] text-white shadow-sm"
             : "text-[var(--portal-navy)]/75 hover:bg-[var(--portal-sand)]/70 hover:text-[var(--portal-navy)]"
@@ -242,7 +252,7 @@ export default function LandlordShell({
         <span
           className={
             active
-              ? "text-[#f2c572]"
+              ? "text-white"
               : "text-[var(--portal-muted)] group-hover:text-[var(--portal-navy)]"
           }
         >
@@ -261,7 +271,7 @@ export default function LandlordShell({
 
   const sidebarBody = (onNavigate?: () => void) => (
     <>
-      <div className="border-b border-[var(--portal-line)] px-5 pb-5 pt-6">
+      <div className="border-b border-[var(--portal-line)] px-5 py-4">
         <Link
           href="/provider"
           onNavigate={onNavigate}
@@ -284,23 +294,11 @@ export default function LandlordShell({
           </span>
         </Link>
 
-        <div className="mt-5 rounded-xl border border-[var(--portal-line)] bg-[var(--portal-paper)] px-3.5 py-3">
-          <p className="truncate text-xs font-semibold text-[var(--portal-navy)]">
-            {provider.displayName || "Your portfolio"}
-          </p>
-          <p className="mt-0.5 font-mono text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[var(--portal-muted)]">
-            {providerTypeLabel(provider.type)}
-          </p>
-          <div className="mt-2.5">
-            <StatusPill label={verification.label} tone={verification.tone} />
-          </div>
-        </div>
-
         <Link
           href="/provider/properties/new"
           onNavigate={onNavigate}
           aria-current={activeHref === "/provider/properties/new" ? "page" : undefined}
-          className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--portal-orange)] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#d35421]"
+          className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--portal-orange)] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#d35421]"
         >
           <svg
             aria-hidden="true"
@@ -318,7 +316,7 @@ export default function LandlordShell({
       </div>
 
       <nav
-        className="portal-scroll flex-1 space-y-5 overflow-y-auto px-3 py-4"
+        className="portal-scroll flex-1 space-y-4 overflow-y-auto px-3 py-4"
         aria-label="Landlord portal"
       >
         {NAV_GROUPS.map((group) => (
@@ -335,63 +333,34 @@ export default function LandlordShell({
         ))}
       </nav>
 
-      <div className="border-t border-[var(--portal-line)] p-3">
-        <div className="rounded-xl border border-[var(--portal-line)] bg-[var(--portal-paper)] p-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--portal-navy)] text-[0.65rem] font-bold text-white">
-              {avatar}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-[var(--portal-navy)]">
-                {account.name}
-              </p>
-              <p className="truncate text-[0.65rem] text-[var(--portal-muted)]">
-                {account.email}
-              </p>
-            </div>
-          </div>
-          <div className="mt-3 flex gap-2">
-            <Link
-              href="/explore"
-              className="flex-1 rounded-lg border border-[var(--portal-line-strong)] bg-white px-3 py-2 text-center text-[0.7rem] font-semibold text-[var(--portal-navy)] transition hover:border-[var(--portal-navy)]/30"
-            >
-              Public site
-            </Link>
-            <form action={signOut} className="flex-1">
-              <button
-                type="submit"
-                className="w-full rounded-lg border border-[var(--portal-line-strong)] bg-white px-3 py-2 text-[0.7rem] font-semibold text-[var(--portal-navy)] transition hover:border-[var(--portal-navy)]/30"
-              >
-                Sign out
-              </button>
-            </form>
-          </div>
-          <Link
-            href="/support"
-            className="mt-2 block rounded-lg border border-[var(--portal-line-strong)] bg-white px-3 py-2 text-center text-[0.7rem] font-semibold text-[var(--portal-navy)] transition hover:border-[var(--portal-navy)]/30"
-          >
-            Contact support
-          </Link>
+      <div className="landlord-footer">
+        <Link href="/provider/settings" onNavigate={onNavigate} className="flex items-center gap-3">
+          <span className="landlord-avatar">{avatar}</span>
+          <span className="min-w-0"><strong className="block truncate">{account.name}</strong><span className="block truncate">{account.email}</span></span>
+        </Link>
+        <div className="flex items-center justify-between gap-2">
+          <Link href="/explore">Public site</Link><Link href="/support">Support</Link>
+          <form action={signOut}><button type="submit">Sign out</button></form>
         </div>
       </div>
     </>
   );
 
   const mobileTabs: NavItem[] = [
-    { href: "/provider", label: "Overview", icon: "dashboard", exact: true },
+    { href: "/provider", label: "Home", icon: "dashboard", exact: true },
     { href: "/provider/properties", label: "Properties", icon: "properties" },
-    { href: "/provider/performance", label: "Performance", icon: "performance" },
-    { href: "/provider/activity", label: "Activity", icon: "activity" },
+    { href: "/provider/bookings", label: "Bookings", icon: "calendar" },
+    { href: "/provider/occupants", label: "Occupants", icon: "people" },
   ];
 
   return (
     <div className="min-h-screen">
       <a className="skip-to-content" href="#landlord-content">Skip to content</a>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[268px] flex-col border-r border-[var(--portal-line)] bg-white text-[var(--portal-navy)] min-[1200px]:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[240px] flex-col border-r border-[var(--portal-line)] bg-white text-[var(--portal-navy)] lg:flex">
         {sidebarBody()}
       </aside>
 
-      <header className="sticky top-0 z-20 border-b border-[var(--portal-line)] bg-[var(--portal-paper)]/95 backdrop-blur-sm min-[1200px]:hidden">
+      <header className="sticky top-0 z-20 border-b border-[var(--portal-line)] bg-[var(--portal-paper)]/95 backdrop-blur-sm lg:hidden">
         <div className="flex items-center justify-between gap-2 px-4 py-3">
           <Link href="/provider" className="flex min-w-0 items-center gap-2.5">
             <span className="relative grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--portal-navy)] font-serif text-xs font-semibold text-white">
@@ -402,7 +371,7 @@ export default function LandlordShell({
               />
             </span>
             <span className="truncate font-serif text-sm font-semibold text-[var(--portal-navy)]">
-              Landlord portal
+              <span className="hidden min-[375px]:inline">Landlord portal</span>
             </span>
           </Link>
           <div className="flex items-center gap-2">
@@ -480,8 +449,15 @@ export default function LandlordShell({
           {sidebarBody(() => setOpen(false))}
       </dialog>
 
-      <div className="min-[1200px]:pl-[268px]">
-        <main id="landlord-content" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 xl:px-10 xl:py-10">
+      <div className="lg:pl-[240px]">
+        <div className="hidden min-h-[60px] items-center justify-between gap-6 border-b border-[var(--portal-line)] bg-white px-6 text-sm lg:flex xl:px-10">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="truncate font-semibold">{provider.displayName || providerTypeLabel(provider.type)}</span>
+            <StatusPill label={verification.label} tone={verification.tone} />
+          </div>
+          <Link href="/notifications" className="flex min-h-11 items-center gap-2"><NavIcon name="bell" />Notifications</Link>
+        </div>
+        <main id="landlord-content" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-7 xl:px-10">
           {children}
         </main>
       </div>

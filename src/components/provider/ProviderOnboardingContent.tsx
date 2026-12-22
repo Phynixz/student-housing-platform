@@ -20,6 +20,7 @@ export default async function ProviderOnboardingContent({
     searchParams,
   ]);
 
+  const contactNumber = profile?.phone ?? "";
   const suggestedDisplayName = user?.user_metadata?.full_name ?? "";
   const nextPath = params.next ? safeNextPath(params.next) : "/list-property";
 
@@ -38,7 +39,7 @@ export default async function ProviderOnboardingContent({
 
     return (
       <div className="mx-auto max-w-3xl px-5 py-14 lg:px-8 lg:py-20">
-        <div className="rounded-3xl border border-[var(--border)] bg-white p-8">
+        <div className="rounded-lg border border-[var(--border)] bg-white p-8">
           <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
             Landlord account
           </p>
@@ -53,7 +54,7 @@ export default async function ProviderOnboardingContent({
           </p>
           <Link
             href={nextPath}
-            className="mt-6 inline-flex rounded-xl bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white"
+            className="mt-6 inline-flex rounded-md bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white"
           >
             Continue
           </Link>
@@ -68,36 +69,26 @@ export default async function ProviderOnboardingContent({
         <p className="text-sm font-bold uppercase tracking-wider text-[var(--emerald)]">
           Landlord setup
         </p>
-        <h1 className="mt-3 text-4xl font-bold tracking-tight text-[var(--forest)] sm:text-5xl">
+        <h1 className="mt-3 text-4xl font-bold tracking-tight text-[var(--forest)] sm:text-4xl font-serif">
           Set up your landlord profile.
         </h1>
         <p className="mt-5 max-w-xl text-base leading-7 text-[var(--muted)]">
-          Your landlord login is already created. This step links a landlord
-          profile to that same account so your properties and verification
-          review have an owner. You are not creating a second account.
+          Use this account to submit a residence, track agency reviews and see confirmed occupants.
         </p>
 
-        <div className="mt-8 rounded-2xl border border-[var(--border)] bg-white p-5">
-          <p className="text-sm font-bold text-[var(--forest)]">
-            One login, one landlord workspace
-          </p>
-          <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-            Use your name or property business name. You can add and manage
-            your property listings from this account.
-          </p>
-        </div>
+
       </div>
 
-      <section className="rounded-3xl border border-[var(--border)] bg-white p-6 sm:p-8">
+      <section className="rounded-lg border border-[var(--border)] bg-white p-6 sm:p-8">
         <p className="text-sm font-bold uppercase tracking-wide text-[var(--emerald)]">
           Profile details
         </p>
         <h2 className="mt-2 text-2xl font-bold text-[var(--forest)]">
-          Where should listings appear?
+          Landlord contact
         </h2>
 
         {params.error ? (
-          <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+          <div className="mt-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
             {params.error}
           </div>
         ) : null}
@@ -117,17 +108,27 @@ export default async function ProviderOnboardingContent({
               maxLength={120}
               defaultValue={suggestedDisplayName}
               placeholder="Your full name or property business"
-              className="w-full rounded-xl border border-[var(--border)] px-4 py-3 outline-none focus:border-[var(--emerald)]"
+              className="w-full rounded-md border border-[var(--border)] px-4 py-3 outline-none focus:border-[var(--emerald)]"
             />
           </label>
 
-          <div className="rounded-2xl bg-[var(--cream)] p-4 text-sm leading-6 text-[var(--muted)]">
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold">Contact phone number</span>
+            <input type="tel" name="phone" autoComplete="tel" required maxLength={40}
+              placeholder="0801 234 5678" defaultValue={contactNumber}
+              className="w-full rounded-md border border-[var(--control-border)] px-4 py-3" />
+            <span className="mt-2 block text-sm text-[var(--muted)]">
+              Use a Nigerian number or include your country code. Agency staff use this number for listing enquiries.
+            </span>
+          </label>
+
+          <div className="rounded-lg bg-[var(--cream)] p-4 text-sm leading-6 text-[var(--muted)]">
             Your landlord profile begins as <strong>unverified</strong>.
             Verification is a separate review; setting up your workspace does
             not grant a verified badge.
           </div>
 
-          <button className="w-full rounded-xl bg-[var(--forest)] px-5 py-3 font-semibold text-white transition hover:bg-[var(--emerald)]">
+          <button className="w-full rounded-md bg-[var(--forest)] px-5 py-3 font-semibold text-white transition hover:bg-[var(--emerald)]">
             Continue to my landlord workspace
           </button>
         </form>

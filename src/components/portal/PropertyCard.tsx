@@ -98,7 +98,7 @@ export default function PropertyCard({
         </div> : null}
       </div>
 
-      <div className="col-span-2 flex items-center justify-between gap-4 border-t border-[var(--portal-line)] pt-3 sm:col-span-1 sm:flex-col sm:items-end sm:justify-center sm:border-0 sm:pt-0">
+      <div className="col-span-2 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--portal-line)] pt-3 sm:col-span-1 sm:flex-col sm:items-end sm:justify-center sm:border-0 sm:pt-0">
         <div className="sm:text-right">
           <p className="font-mono text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[var(--portal-muted)]">
             Recorded annual rent
@@ -107,6 +107,7 @@ export default function PropertyCard({
             {metrics.roomTypeCount > 0 ? rentLabel : "Not set"}
           </p>
         </div>
+        <Link className="landlord-link" href={base+"/rooms"}>View rooms →</Link>
         <Link
           href={next?.href ?? base}
           className={`inline-flex min-h-10 items-center justify-center rounded-xl px-3.5 text-xs font-semibold transition ${

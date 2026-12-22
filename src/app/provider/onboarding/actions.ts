@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { getCurrentAccount } from "@/lib/data/account";
 import { canStartProviderOnboarding, safeNextPath } from "@/lib/supabase/auth-shared";
 import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
-import type { TablesInsert } from "@/types/database";
+import { landlordPhone, contactMessage } from "@/lib/provider/contact";
+import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
 
 function resolvedNextPath(value: FormDataEntryValue | null) {
   return typeof value === "string" && value
@@ -54,6 +55,9 @@ export async function createLandlordProfile(formData: FormData) {
     );
   }
 
+  const phone = landlordPhone(formData.get("phone"));
+  if (!phone) redirect(onboardingUrl(nextPath, contactMessage));
+
   let existing: Array<{ id: string }>;
   try {
     existing = await supabaseAuthenticatedRest<Array<{ id: string }>>(
@@ -68,17 +72,11 @@ export async function createLandlordProfile(formData: FormData) {
     redirect(nextPath);
   }
 
-  const payload: TablesInsert<"providers"> = {
-    profile_id: user.id,
-    display_name: displayName,
-    provider_type: "landlord",
-  };
-
   try {
-    await supabaseAuthenticatedRest("providers", {
+    await supabaseSecretRest("rpc/save_landlord_contact", {
       method: "POST",
-      prefer: "return=representation",
-      body: JSON.stringify(payload),
+      headers: { "x-agency-actor": user.id },
+      body: JSON.stringify({ p_user: user.id, p_phone: phone, p_name: displayName, p_onboard: true }),
     });
   } catch {
     console.error("Landlord onboarding profile creation failed.");

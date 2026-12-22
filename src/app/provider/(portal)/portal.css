@@ -119,3 +119,101 @@
     transform: none;
   }
 }
+
+/* Portfolio navigation and records */
+.portal {
+  --portal-line: var(--dcc-line, #dce1e8);
+  --portal-muted: var(--dcc-muted, #53647c);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.portal :is(.rounded-2xl,.rounded-xl) { border-radius: 8px; }
+.portal main :is(input, select, textarea, button, summary) { max-width:100%; }
+.portal main :is(input:not([type=checkbox],[type=radio]),select) { min-height:44px; min-width:0; }
+.portal main :is(h1,h2,h3) { color:var(--portal-navy); }
+.portal main .text-white :is(h2,h3) { color:inherit; }
+.portal main h1 { font-size:clamp(1.7rem, 3vw, 2.1rem); }
+.portal main h2 { font-family:var(--font-geist-sans),sans-serif; letter-spacing:-.015em; font-size:1.08rem; font-weight:650; }
+.portal main :is(section,header,article,form,fieldset,details,label,dl,dd,dl>div) { min-width:0; }
+.portal :is(article,section,div)[id],.portal tr[id],.portal p[id] { scroll-margin-top:7.5rem; }
+.portal :target:not(main) { outline:2px solid var(--portal-orange); outline-offset:-2px; }
+.portal aside,.portal dialog { overflow-y:auto; }
+.portal aside>nav,.portal dialog>nav { flex:1 0 auto; }
+.portal aside nav a,.portal dialog nav a { min-height:42px; }
+.portal :is(aside,dialog,header) a.bg-\[var\(--portal-orange\)\] { background:var(--portal-navy); color:white; }
+.landlord-footer { padding:.875rem 1rem .375rem; border-top:1px solid var(--portal-line); font-size:.78rem; color:var(--portal-muted); }
+.landlord-footer strong { color:var(--portal-navy); }
+.landlord-footer>div :is(a,button) { display:inline-flex; align-items:center; min-height:44px; font-weight:600; color:var(--portal-navy); }
+.landlord-avatar { flex:none; display:grid; place-items:center; background:var(--portal-sand); color:var(--portal-navy); font-weight:700; width:36px; height:36px; border-radius:50%; }
+.landlord-link { display:inline-flex; align-items:center; min-height:40px; color:var(--portal-navy); text-decoration:underline; text-underline-offset:4px; text-decoration-color:var(--portal-line-strong); font-size:.875rem; font-weight:600; }
+.landlord-link:hover { text-decoration-color:var(--portal-orange); }
+.landlord-button { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:.625rem 1rem; border-radius:7px; background:var(--portal-navy); color:white; font-size:.875rem; font-weight:600; }
+.landlord-button:hover { background:var(--portal-blue); }
+.landlord-opening { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; border:1px solid var(--portal-line); border-left:4px solid var(--portal-orange); background:white; border-radius:8px; padding:1.25rem; }
+.landlord-opening p { font-size:.875rem; margin:.3rem 0 .5rem; color:var(--portal-muted); }
+.landlord-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border:1px solid var(--portal-line); border-radius:8px; background:var(--portal-line); gap:1px; overflow:hidden; }
+.landlord-metrics a { min-width:0; display:grid; align-content:space-between; gap:.3rem; background:white; padding:1rem; }
+.landlord-metrics a:hover { background:var(--portal-sand); }
+.landlord-metrics span { color:var(--portal-muted); font-size:.8rem; }
+.landlord-metrics strong { font-size:1.05rem; color:var(--portal-navy); }
+.landlord-tabs,.landlord-subtabs { display:flex; flex-wrap:wrap; align-items:center; background:white; border:1px solid var(--portal-line); border-radius:8px; padding-inline:.5rem; }
+.landlord-tabs a,.landlord-subtabs a { display:inline-flex; justify-content:center; align-items:center; min-height:46px; font-size:.83rem; line-height:1.2; padding:.5rem .7rem; font-weight:570; color:var(--portal-muted); text-align:center; border-bottom:3px solid transparent; }
+.landlord-tabs a:hover,.landlord-subtabs a:hover { color:var(--portal-navy); background:var(--portal-paper); }
+.landlord-tabs [aria-current],.landlord-subtabs [aria-current] { color:var(--portal-navy); font-weight:700; border-bottom-color:var(--portal-orange); }
+.landlord-subtabs { background:transparent; border:0; padding:0; margin-top:.5rem; }
+.landlord-subtabs [aria-current] { border-color:var(--portal-navy); }
+.landlord-filter { display:flex; flex-wrap:wrap; gap:.8rem; align-items:end; padding:1rem 1.25rem; }
+.landlord-filter label { display:grid; flex:1 1 15rem; gap:.4rem; font-size:.8rem; color:var(--portal-muted); font-weight:600; }
+.landlord-filter :is(input,select) { width:100%; border-radius:6px; padding:.65rem; color:var(--portal-navy); border:1px solid var(--portal-line-strong); font-size:.875rem; font-weight:400; }
+.landlord-table { width:100%; text-align:left; table-layout:fixed; font-size:.875rem; line-height:1.45; }
+.landlord-table :is(th,td) { padding:.8rem 1.25rem; border-top:1px solid var(--portal-line); vertical-align:top; }
+.landlord-table th { color:var(--portal-muted); font-size:.78rem; font-weight:600; background:var(--portal-paper); }
+.landlord-table small { display:block; font-size:.79rem; color:var(--portal-muted); margin-top:.2rem; }
+.landlord-table summary { min-height:36px; padding-block:.4rem; color:var(--portal-muted); font-size:.8rem; cursor:pointer; }
+.landlord-table .landlord-link { padding-block:.35rem; }
+.landlord-table .font-mono { font-size:.73rem; }
+@media (max-width:767px) {
+  .portal main :is(input, select,textarea) { font-size:1rem; }
+  .portal main header { padding-bottom:1rem; gap:.8rem; }
+  .portal main .shrink-0:not(svg) { max-width:100%; }
+  .landlord-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .landlord-metrics a { padding:.8rem; }
+  .landlord-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:0; }
+  .landlord-tabs a,.landlord-subtabs a { padding:.5rem .2rem; font-size:.8rem; }
+  .landlord-subtabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .landlord-table,.landlord-table tbody,.landlord-table tr { display:block; width:100%; }
+  .landlord-table thead { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+  .landlord-table tr { padding:.75rem 1rem; border-top:1px solid var(--portal-line); }
+  .landlord-table td { display:grid; grid-template-columns:minmax(70px,34%) minmax(0,1fr); gap:.25rem .6rem; align-items:baseline; padding:.35rem 0; border:none; }
+  .landlord-table td::before { content:attr(data-label); grid-row:1 / span 5; font-size:.755rem; color:var(--portal-muted); font-weight:550; }
+  .landlord-table td>* { grid-column:2; min-width:0; justify-self:start; }
+  .landlord-table [data-label="Room"] .landlord-link { min-height:44px; }
+}
+@media (max-width:374px) {
+  .landlord-tabs { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .landlord-tabs a,.landlord-subtabs a { font-size:.75rem; }
+  .portal main section { max-width:100%; }
+}
+
+.landlord-property { display:grid; align-items:center; grid-template-columns:minmax(0,1.35fr) minmax(0,.75fr) minmax(0,1fr) auto; gap:1rem; padding:1rem 1.25rem; font-size:.875rem; }
+.landlord-property:hover { background:#fcfaf6; }
+.landlord-property>a:first-child { display:flex; gap:.85rem; align-items:center; }
+.landlord-property>a:first-child:hover strong { text-decoration:underline; text-underline-offset:4px; }
+.landlord-property small { display:block; margin-top:.15rem; font-size:.785rem; color:var(--portal-muted); }
+.landlord-property>span { justify-self:start; }
+@media(max-width:767px) {
+  .landlord-property { grid-template-columns:minmax(0,1fr) auto; gap:.75rem; padding:1rem; }
+  .landlord-property>a:first-child { grid-column:1/-1; }
+  .landlord-property>span { grid-row:3; }
+  .landlord-property>div { grid-row:2; grid-column:1/-1; }
+}
+
+@media(max-width:767px) {
+  .landlord-table tfoot { display:block; }
+  .landlord-table tfoot th { display:block; padding:0 0 .5rem; border:none; }
+}
+.portal #oversight details { border-top:1px solid var(--portal-line); }
+.portal #oversight summary { padding-top:1rem; min-height:44px; }
+.portal #oversight input,.portal #oversight textarea,.portal #oversight select { border-color:var(--portal-line-strong); }
+.portal #oversight form button { min-height:44px; }
+.portal #oversight details[open] { padding-bottom:.75rem; }

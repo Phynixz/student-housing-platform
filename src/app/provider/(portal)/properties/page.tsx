@@ -238,7 +238,7 @@ async function PropertiesContent({
                 </p>
               </div>
               <p className="mt-3 text-xs leading-5 text-[var(--portal-muted)]">
-                Occupancy figures use historical room-type counts.
+                Occupancy uses verified physical rooms. A shared room may be occupied and still have available places.
               </p>
               <div className="mt-4 space-y-3">
                 {metrics.perProperty.map(({ property, metrics: propertyMetrics }) => {

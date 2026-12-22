@@ -238,7 +238,7 @@ async function PerformanceContent({ searchParams }: PerformancePageProps) {
             bodyClassName="p-0"
           >
             <div className="portal-table-wrap" role="region" aria-label="Revenue by property" tabIndex={0}>
-              <table className="w-full min-w-[600px] text-left text-sm">
+              <table className="landlord-table">
                 <thead>
                   <tr className="border-b border-[var(--portal-line)] bg-[var(--portal-paper)] text-[0.6rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
                     <th scope="col" className="px-5 py-3">
@@ -258,7 +258,7 @@ async function PerformanceContent({ searchParams }: PerformancePageProps) {
                 <tbody className="divide-y divide-[var(--portal-line)]">
                   {metrics.perProperty.map(({ property, metrics: item }) => (
                     <tr key={property.id}>
-                      <td className="px-5 py-4">
+                      <td data-label="Property" className="px-5 py-4">
                         <Link
                           href={`/provider/properties/${property.id}`}
                           className="font-semibold text-[var(--portal-ink)] underline-offset-4 hover:underline"
@@ -266,13 +266,13 @@ async function PerformanceContent({ searchParams }: PerformancePageProps) {
                           {property.name}
                         </Link>
                       </td>
-                      <td className="portal-tabular px-4 py-4 font-semibold text-[var(--portal-navy)]">
+                      <td data-label="Verified revenue" className="portal-tabular px-4 py-4 font-semibold text-[var(--portal-navy)]">
                         {formatCurrency(item.verifiedRevenue)}
                       </td>
-                      <td className="portal-tabular px-4 py-4 text-[var(--portal-ink)]">
+                      <td data-label="Verified payments" className="portal-tabular px-4 py-4 text-[var(--portal-ink)]">
                         {formatNumber(item.verifiedPaymentCount)}
                       </td>
-                      <td className="portal-tabular px-5 py-4 text-[var(--portal-muted)]">
+                      <td data-label="Pending" className="portal-tabular px-5 py-4 text-[var(--portal-muted)]">
                         {formatCurrency(item.pendingRevenue)}
                       </td>
                     </tr>
@@ -283,13 +283,13 @@ async function PerformanceContent({ searchParams }: PerformancePageProps) {
                     <th scope="row" className="px-5 py-3 text-left font-semibold text-[var(--portal-ink)]">
                       Total
                     </th>
-                    <td className="portal-tabular px-4 py-3 font-semibold text-[var(--portal-navy)]">
+                    <td data-label="Verified revenue" className="portal-tabular px-4 py-3 font-semibold text-[var(--portal-navy)]">
                       {formatCurrency(metrics.verifiedRevenue)}
                     </td>
-                    <td className="portal-tabular px-4 py-3 font-semibold text-[var(--portal-ink)]">
+                    <td data-label="Verified payments" className="portal-tabular px-4 py-3 font-semibold text-[var(--portal-ink)]">
                       {formatNumber(metrics.verifiedPaymentCount)}
                     </td>
-                    <td className="portal-tabular px-5 py-3 font-semibold text-[var(--portal-muted)]">
+                    <td data-label="Pending" className="portal-tabular px-5 py-3 font-semibold text-[var(--portal-muted)]">
                       {formatCurrency(metrics.pendingRevenue)}
                     </td>
                   </tr>
@@ -302,7 +302,7 @@ async function PerformanceContent({ searchParams }: PerformancePageProps) {
             <span className="font-semibold text-[var(--portal-ink)]">
               How these figures are calculated.
             </span>{" "}
-            Occupancy uses the room availability counts on each listing.
+            A verified room with a confirmed allocation counts as occupied, even if it also has places available.
             Verified revenue sums payments with a verified status; pending
             amounts are not revenue. No forecasts, estimates or comparisons are
             added. Figures are not a payout statement.

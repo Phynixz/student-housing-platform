@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireLandlord } from "@/lib/data/landlord-auth";
-import { supabaseAuthenticatedRest } from "@/lib/supabase/authenticated-rest";
+import { landlordPhone, contactMessage } from "@/lib/provider/contact";
+import { supabaseSecretRest } from "@/lib/supabase/secret-rest";
 
 function settingsMessage(message: string) {
   return `/provider/settings?message=${encodeURIComponent(message)}`;
@@ -18,7 +19,7 @@ export async function updateProviderProfile(formData: FormData) {
   const { user } = await requireLandlord();
 
   const fullName = String(formData.get("fullName") ?? "").trim();
-  const phone = String(formData.get("phone") ?? "").trim();
+  const phone = landlordPhone(formData.get("phone"));
 
   if (fullName.length < 2 || fullName.length > 100) {
     redirect(
@@ -26,34 +27,14 @@ export async function updateProviderProfile(formData: FormData) {
     );
   }
 
-  if (phone) {
-    const digits = phone.replace(/\D/g, "");
-
-    if (
-      !/^[+\d()\s.-]+$/.test(phone) ||
-      digits.length < 7 ||
-      digits.length > 20
-    ) {
-      redirect(settingsError("Enter a valid phone number."));
-    }
-  }
+  if (!phone) redirect(settingsError(contactMessage));
 
   try {
-    const rows = await supabaseAuthenticatedRest<Array<{ id: string }>>(
-      `profiles?id=eq.${encodeURIComponent(user.id)}&select=id`,
-      {
-        method: "PATCH",
-        prefer: "return=representation",
-        body: JSON.stringify({
-          full_name: fullName,
-          phone: phone || null,
-        }),
-      },
-    );
-
-    if (rows.length === 0) {
-      redirect(settingsError("Your profile could not be updated."));
-    }
+    await supabaseSecretRest("rpc/save_landlord_contact", {
+      method: "POST",
+      headers: { "x-agency-actor": user.id },
+      body: JSON.stringify({ p_user: user.id, p_phone: phone, p_name: fullName, p_onboard: false }),
+    });
   } catch {
     redirect(settingsError("Your profile could not be updated."));
   }

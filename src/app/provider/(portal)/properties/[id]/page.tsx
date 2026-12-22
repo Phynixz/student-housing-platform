@@ -1,3 +1,7 @@
+import PropertyNav, { propertyView } from "@/components/portal/PropertyNav";
+import ProviderStatement from "@/components/provider/ProviderStatement";
+import StayRegister from "@/components/provider/StayRegister";
+import RoomSessions from "@/components/provider/RoomSessions";
 import PropertyOversight from "@/components/provider/PropertyOversight";
 import Image from "next/image";
 import Link from "next/link";
@@ -52,6 +56,9 @@ interface PropertyDetailPageProps {
     id: string;
   }>;
   searchParams: Promise<{
+    view?: string;
+    booking?: string;
+    q?: string;
     error?: string;
     message?: string;
   }>;
@@ -67,6 +74,7 @@ async function PropertyDetailContent({
     requireLandlord(),
   ]);
 
+  const view = propertyView(query.view);
   const workspace = await getLandlordWorkspace(provider.id);
   const property = workspace.properties.find((item) => item.id === id);
 
@@ -174,7 +182,7 @@ async function PropertyDetailContent({
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <Link
         href="/provider/properties"
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--portal-muted)] transition hover:text-[var(--portal-navy)]"
@@ -228,6 +236,7 @@ async function PropertyDetailContent({
         }
       />
 
+      <PropertyNav base={propertyHref} view={view}/>
       <DataWarning warnings={workspace.warnings} />
 
       {query.message ? (
@@ -247,8 +256,72 @@ async function PropertyDetailContent({
         </p>
       ) : null}
 
-      <PropertyOversight id={property.id}/>
-      <PropertySubmissionProgress
+    {view==="overview" && <>
+      <div className="landlord-opening">
+        <div>
+          <h2>Room register</h2>
+          <p>{metrics.totalRooms ? formatNumber(metrics.occupiedRooms)+" of "+formatNumber(metrics.totalRooms)+" rooms occupied" : "No verified rooms recorded"}</p>
+          {metrics.totalRooms>0&&<OccupancyBar value={metrics.occupancyRate} size="sm"/>}
+        </div>
+        <Link href={propertyHref+"/rooms"} className="landlord-button">View rooms & occupants →</Link>
+      </div>
+      <div className="landlord-metrics">
+        <Link href={propertyHref+"?view=review"}><span>Agency review</span><strong>{detailsStatus?.label ?? publication.label}</strong></Link>
+        <Link href={propertyHref+"?view=occupancy"}><span>Rooms with space</span><strong>{formatNumber(metrics.availableRooms)}</strong></Link>
+        <Link href={propertyHref+"?view=finance"}><span>Verified revenue</span><strong>{workspace.warnings.some(w=>w==="payments"||w==="room collections")?"Unavailable":formatCurrency(metrics.verifiedRevenue)}</strong></Link>
+        <Link href={propertyHref+"?view=requests"}><span>Intervention & repairs</span><strong>Ask agency →</strong></Link>
+      </div>
+            <div className="grid items-start gap-6 rounded-2xl border border-[var(--portal-line)] bg-white p-5 sm:p-6 md:grid-cols-[minmax(180px,0.45fr)_minmax(0,1fr)]">
+        <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-[var(--portal-sand)]">
+          {cover ? (
+            <Image
+              src={propertyImagePublicUrl(cover.storage_path)}
+              alt={cover.alt_text || `${property.name} cover photo`}
+              fill
+              sizes="(max-width: 1024px) 100vw, 60vw"
+              className="object-cover"
+              unoptimized
+              priority
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center">
+              <span className="font-serif text-4xl font-semibold text-[var(--portal-navy)]/40">
+                {property.name.slice(0, 1).toUpperCase()}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <section aria-labelledby="property-facts-title">
+          <h2
+            id="property-facts-title"
+            className="font-serif text-xl font-semibold text-[var(--portal-navy)]"
+          >
+            Property facts
+          </h2>
+          <dl className="mt-4 grid grid-cols-1 min-[400px]:grid-cols-2 gap-x-5 gap-y-4 border-y border-[var(--portal-line)] py-4 text-sm">
+            {facts.map((fact) => (
+              <div key={fact.label}>
+                <dt className="text-[0.62rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
+                  {fact.label}
+                </dt>
+                <dd className="mt-1 text-[0.8rem] font-medium leading-5 text-[var(--portal-ink)]">
+                  {fact.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          <p className="mt-3 text-xs leading-5 text-[var(--portal-muted)]">
+            Operational information is read-only. Property details and
+            amenities can be submitted to De Crown Agency for review.
+          </p>
+        </section>
+      </div>
+      <Link href={propertyHref+"?view=information"} className="landlord-link">Open listing information →</Link>
+    </>}
+    {view==="review" && <>
+            <PropertySubmissionProgress
         propertyId={property.id}
         description={property.description}
         detailStatus={
@@ -280,23 +353,14 @@ async function PropertyDetailContent({
           </Link> : null}
         </section>
       ) : null}
-      <nav aria-label="Manage this property" className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-[var(--portal-line)] bg-white p-1.5">
-        {[
-          { href: "#property-information", label: "Information" },
-          { href: propertyHref + "/details", label: "Details and photos" },
-          { href: "#property-rooms", label: "Rooms and rent" },
-          { href: "#property-activity", label: "Activity" },
-        ].map(({ href, label }) => <Link key={href} href={href} className="inline-flex min-h-10 items-center rounded-xl px-3.5 text-xs font-semibold text-[var(--portal-navy)] transition hover:bg-[var(--portal-paper)]">{label}</Link>)}
-      </nav>
-
-      <section id="property-information" className="scroll-mt-6 rounded-2xl border border-[var(--portal-line)] bg-white p-5 sm:p-6">
+      <section id="submission-status" className="scroll-mt-6 rounded-2xl border border-[var(--portal-line)] bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-3 border-b border-[var(--portal-line)] pb-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="font-mono text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-[var(--orange-ink)]">
               For agency review
             </p>
             <h2 className="mt-1 font-serif text-xl font-semibold text-[var(--portal-navy)]">
-              Property details & amenities
+              Details review
             </h2>
             <p className="mt-1 text-sm leading-6 text-[var(--portal-muted)]">
               Changes to property information require agency approval.
@@ -347,80 +411,95 @@ async function PropertyDetailContent({
             and photos, then save a draft or send it for agency review.
           </p>
         )}
-
-        <div className="mt-5 grid gap-4 border-t border-[var(--portal-line)] pt-4 sm:grid-cols-2">
-          <div>
-            <h3 className="text-xs font-semibold text-[var(--portal-ink)]">
-              Current description
-            </h3>
-            <p className="mt-1 whitespace-pre-line text-sm leading-6 text-[var(--portal-muted)]">
-              {property.description.trim() || "No description provided."}
-            </p>
-          </div>
-          <div>
-            <h3 className="text-xs font-semibold text-[var(--portal-ink)]">
-              Current amenities
-            </h3>
-            <p className="mt-1 text-sm leading-6 text-[var(--portal-muted)]">
-              {property.property_amenities
-                .map((item) => item.amenities?.name)
-                .filter(Boolean)
-                .join(", ") || "No amenities recorded."}
-            </p>
-          </div>
-        </div>
         </div>
       </section>
-
-      <div className="grid items-start gap-6 rounded-2xl border border-[var(--portal-line)] bg-white p-5 sm:p-6 md:grid-cols-[minmax(180px,0.45fr)_minmax(0,1fr)]">
-        <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-[var(--portal-sand)]">
-          {cover ? (
-            <Image
-              src={propertyImagePublicUrl(cover.storage_path)}
-              alt={cover.alt_text || `${property.name} cover photo`}
-              fill
-              sizes="(max-width: 1024px) 100vw, 60vw"
-              className="object-cover"
-              unoptimized
-              priority
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center">
-              <span className="font-serif text-4xl font-semibold text-[var(--portal-navy)]/40">
-                {property.name.slice(0, 1).toUpperCase()}
-              </span>
+        <SectionCard
+          title="Inspections"
+          description="Inspection requests recorded for this property."
+        >
+          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="rounded-xl bg-[var(--portal-paper)] px-3 py-3">
+              <dt className="text-[0.62rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
+                Open
+              </dt>
+              <dd className="portal-tabular mt-1 text-xl font-semibold text-[var(--portal-ink)]">
+                {formatNumber(metrics.openInspections)}
+              </dd>
             </div>
-          )}
-        </div>
-
-        <section aria-labelledby="property-facts-title">
-          <h2
-            id="property-facts-title"
-            className="font-serif text-xl font-semibold text-[var(--portal-navy)]"
-          >
-            Property facts
-          </h2>
-          <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-4 border-y border-[var(--portal-line)] py-4 text-sm">
-            {facts.map((fact) => (
-              <div key={fact.label}>
-                <dt className="text-[0.62rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
-                  {fact.label}
-                </dt>
-                <dd className="mt-1 text-[0.8rem] font-medium leading-5 text-[var(--portal-ink)]">
-                  {fact.value}
-                </dd>
-              </div>
-            ))}
+            <div className="rounded-xl bg-[var(--portal-paper)] px-3 py-3">
+              <dt className="text-[0.62rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
+                Completed
+              </dt>
+              <dd className="portal-tabular mt-1 text-xl font-semibold text-[var(--portal-ink)]">
+                {formatNumber(metrics.completedInspections)}
+              </dd>
+            </div>
+            <div className="rounded-xl bg-[var(--portal-paper)] px-3 py-3">
+              <dt className="text-[0.62rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
+                Total
+              </dt>
+              <dd className="portal-tabular mt-1 text-xl font-semibold text-[var(--portal-ink)]">
+                {formatNumber(metrics.totalInspections)}
+              </dd>
+            </div>
           </dl>
 
-          <p className="mt-3 text-xs leading-5 text-[var(--portal-muted)]">
-            Operational information is read-only. Property details and
-            amenities can be submitted to De Crown Agency for review.
-          </p>
-        </section>
-      </div>
+          <p className="mt-4 text-xs leading-5 text-[var(--portal-muted)]">The agency coordinates and confirms visits. You can follow their progress here.</p>
+          {workspace.warnings.includes("inspections") ? <p role="status" className="mt-4 text-sm text-[var(--portal-muted)]">Inspection requests are temporarily unavailable.</p> : workspace.inspections.filter((item) => item.property_id === property.id).length === 0 ? <p className="mt-4 text-sm text-[var(--portal-muted)]">No inspection requests for this property yet.</p> : <ul className="mt-4 space-y-2">{workspace.inspections.filter((item) => item.property_id === property.id).slice(0, 10).map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--portal-paper)] px-4 py-3 text-sm"><span>{formatDate(item.preferred_date)} · {item.room_types?.name ?? "Room type not specified"}</span><span className="font-semibold capitalize text-[var(--portal-ink)]">{item.status}</span></li>)}</ul>}
+        </SectionCard>
+      <div id="property-activity" className="scroll-mt-6">
+      <SectionCard
+        title="Recent activity for this property"
+        description="Derived from inspections, payments, listing decisions and agency assignments."
+        action={
+          <Link
+            href={`/provider/activity?property=${encodeURIComponent(
+              property.id,
+            )}`}
+            className="text-xs font-semibold text-[var(--portal-navy)] underline-offset-4 hover:underline"
+          >
+            View all activity
+          </Link>
+        }
+      >
+        <ActivityFeed
+          events={activity}
+          showProperty={false}
+          emptyLabel="No activity has been recorded for this property yet."
+        />
+      </SectionCard>
 
-      {property.property_images.length > 1 ? (
+      </div>
+    </>}
+    {view==="information" && <SectionCard title="Property information" action={<Link className="landlord-link" href={propertyHref+"/details"}>Open details submission →</Link>}>
+      <div id="property-information" className="grid gap-5 text-sm">
+        <div><h3 className="font-semibold">Current description</h3><p className="mt-1 whitespace-pre-line">{property.description.trim() || "No description provided."}</p></div>
+        <div><h3 className="font-semibold">Location</h3><p className="mt-1">{property.area} · {property.universities?.name ?? "University not set"} · {property.distance_label?.trim() || "Distance not set"}</p></div>
+        {latestDetails?.description && latestDetails.description!==property.description &&
+          <div><h3 className="font-semibold">Latest submission · {detailsStatus?.label}</h3><p className="mt-1 whitespace-pre-line">{latestDetails.description}</p></div>}
+        {canSubmit&&<Link href={propertyHref+"/edit"} className="landlord-link">Edit name and location →</Link>}
+      </div>
+    </SectionCard>}
+    {view==="amenities" && <SectionCard title="Amenities" action={<Link className="landlord-link" href={propertyHref+"/details"}>Review details & propose changes →</Link>}>
+      <h3 className="text-sm font-semibold">Listed amenities</h3>
+      <ul className="mt-3 flex flex-wrap gap-2 text-sm">
+        {property.property_amenities.flatMap(row=>row.amenities?.name?[<li className="rounded bg-[var(--portal-sand)] px-3 py-2" key={row.amenities.name}>{row.amenities.name}</li>]:[])}
+        {!property.property_amenities.length&&<li>No amenities listed yet.</li>}
+      </ul>
+      {latestDetails&&<>
+        <h3 className="mt-6 border-t border-[var(--portal-line)] pt-4 font-semibold">Latest submission · {detailsStatus?.label}</h3>
+        <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+          {[["Facilities", latestDetails.facility_notes],["Security",latestDetails.security_details],["Utilities",latestDetails.utility_details],["Connectivity",latestDetails.connectivity_details]].map(([label,value])=>
+            <div key={label}><dt className="font-semibold">{label}</dt><dd className="mt-1 whitespace-pre-line">{value?.trim()||"Not provided"}</dd></div>)}
+        </dl>
+      </>}
+    </SectionCard>}
+    {view==="photos" && <>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <p>{property.property_images.length} listing photos · {latestDetails?.photo_paths?.length??0} in the latest submission</p>
+        <Link href={propertyHref+(latestDetails||!canSubmit?"/details#property-photos":"/images")} className="landlord-link">Manage photos →</Link>
+      </div>
+            {property.property_images.length > 0 ? (
         <section aria-labelledby="property-gallery-title">
           <div className="border-b border-[var(--portal-line)] pb-3">
             <h2
@@ -431,14 +510,14 @@ async function PropertyDetailContent({
             </h2>
           </div>
           <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {property.property_images.slice(1).map((image, index) => (
+            {property.property_images.map((image, index) => (
               <li
                 key={image.id}
                 className="relative aspect-[4/3] bg-[var(--portal-sand)]"
               >
                 <Image
                   src={propertyImagePublicUrl(image.storage_path)}
-                  alt={image.alt_text || `${property.name} photo ${index + 2}`}
+                  alt={image.alt_text || `${property.name} photo ${index + 1}`}
                   fill
                   sizes="(min-width: 1024px) 25vw, 50vw"
                   className="object-cover"
@@ -448,49 +527,17 @@ async function PropertyDetailContent({
             ))}
           </ul>
         </section>
-      ) : null}
-
-      <dl className="grid grid-cols-2 divide-x divide-y divide-[var(--portal-line)] border-y border-[var(--portal-line)] sm:grid-cols-4 sm:divide-y-0">
-        {[
-          {
-            label: "Occupancy",
-            value: formatPercent(metrics.occupancyRate),
-            detail: `${formatNumber(metrics.occupiedRooms)} of ${formatNumber(metrics.totalRooms)} rooms`,
-          },
-          {
-            label: "Room types",
-            value: formatNumber(metrics.roomTypeCount),
-            detail: "Read-only aggregate",
-          },
-          {
-            label: "Available rooms",
-            value: formatNumber(metrics.availableRooms),
-            detail: "Legacy room-type data",
-          },
-          {
-            label: "Verified revenue",
-            value: formatCurrency(metrics.verifiedRevenue),
-            detail: `${formatNumber(metrics.verifiedPaymentCount)} payments`,
-          },
-        ].map((item) => (
-          <div key={item.label} className="px-4 py-4 first:pl-0 sm:py-3">
-            <dt className="text-[0.65rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
-              {item.label}
-            </dt>
-            <dd className="portal-tabular mt-1 text-lg font-semibold text-[var(--portal-navy)]">
-              {item.value}
-            </dd>
-            <p className="mt-0.5 text-xs text-[var(--portal-muted)]">
-              {item.detail}
-            </p>
-          </div>
-        ))}
-      </dl>
-
-      <div id="property-rooms" className="scroll-mt-6">
+      ) : <p className="text-sm">No published photos for this property yet.</p>}
+    </>}
+    {view==="occupancy" && <>
+      <div className="landlord-opening">
+        <div><h2>Room occupancy</h2><p>{formatNumber(metrics.occupiedRooms)} of {formatNumber(metrics.totalRooms)} rooms occupied. Shared rooms can also have available spaces.</p></div>
+        <Link href={propertyHref+"/rooms"} className="landlord-button">Open room register →</Link>
+      </div>
+            <div id="property-rooms" className="scroll-mt-6">
       <SectionCard
         title="Room types"
-        description="Legacy aggregate room-type figures only; they are not an authoritative physical-room inventory."
+        description="Verified physical rooms grouped by room type. Open the register for individual capacities."
         bodyClassName="p-0"
       >
         {property.room_types.length === 0 ? (
@@ -624,9 +671,13 @@ async function PropertyDetailContent({
         )}
       </SectionCard>
       </div>
-
-      <div className="grid gap-6 xl:grid-cols-2">
-        <SectionCard
+      <RoomSessions propertyId={property.id}/>
+      <ReadOnlyNotice/>
+    </>}
+    {view==="bookings" && <StayRegister embedded propertyId={property.id} query={query.q}/>}
+    {view==="finance" && <>
+      <Link className="landlord-link" href={"/provider/reports?property="+property.id}>Payment and occupancy exports →</Link>
+              <SectionCard
           title="Revenue"
           description="Payments recorded against this property."
         >
@@ -662,67 +713,9 @@ async function PropertyDetailContent({
             It is not a payout statement.
           </p>
         </SectionCard>
-
-        <SectionCard
-          title="Inspections"
-          description="Inspection requests recorded for this property."
-        >
-          <dl className="grid grid-cols-3 gap-3">
-            <div className="rounded-xl bg-[var(--portal-paper)] px-3 py-3">
-              <dt className="text-[0.62rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
-                Open
-              </dt>
-              <dd className="portal-tabular mt-1 text-xl font-semibold text-[var(--portal-ink)]">
-                {formatNumber(metrics.openInspections)}
-              </dd>
-            </div>
-            <div className="rounded-xl bg-[var(--portal-paper)] px-3 py-3">
-              <dt className="text-[0.62rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
-                Completed
-              </dt>
-              <dd className="portal-tabular mt-1 text-xl font-semibold text-[var(--portal-ink)]">
-                {formatNumber(metrics.completedInspections)}
-              </dd>
-            </div>
-            <div className="rounded-xl bg-[var(--portal-paper)] px-3 py-3">
-              <dt className="text-[0.62rem] font-bold uppercase tracking-[0.1em] text-[var(--portal-muted)]">
-                Total
-              </dt>
-              <dd className="portal-tabular mt-1 text-xl font-semibold text-[var(--portal-ink)]">
-                {formatNumber(metrics.totalInspections)}
-              </dd>
-            </div>
-          </dl>
-
-          <p className="mt-4 text-xs leading-5 text-[var(--portal-muted)]">The agency coordinates and confirms visits. You can follow their progress here.</p>
-          {workspace.warnings.includes("inspections") ? <p role="status" className="mt-4 text-sm text-[var(--portal-muted)]">Inspection requests are temporarily unavailable.</p> : workspace.inspections.filter((item) => item.property_id === property.id).length === 0 ? <p className="mt-4 text-sm text-[var(--portal-muted)]">No inspection requests for this property yet.</p> : <ul className="mt-4 space-y-2">{workspace.inspections.filter((item) => item.property_id === property.id).slice(0, 10).map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--portal-paper)] px-4 py-3 text-sm"><span>{formatDate(item.preferred_date)} · {item.room_types?.name ?? "Room type not specified"}</span><span className="font-semibold capitalize text-[var(--portal-ink)]">{item.status}</span></li>)}</ul>}
-        </SectionCard>
-      </div>
-
-      <div id="property-activity" className="scroll-mt-6">
-      <SectionCard
-        title="Recent activity for this property"
-        description="Derived from inspections, payments, listing decisions and agency assignments."
-        action={
-          <Link
-            href={`/provider/activity?property=${encodeURIComponent(
-              property.id,
-            )}`}
-            className="text-xs font-semibold text-[var(--portal-navy)] underline-offset-4 hover:underline"
-          >
-            View all activity
-          </Link>
-        }
-      >
-        <ActivityFeed
-          events={activity}
-          showProperty={false}
-          emptyLabel="No activity has been recorded for this property yet."
-        />
-      </SectionCard>
-
-      </div>
-      <ReadOnlyNotice />
+      <ProviderStatement propertyId={property.id}/>
+    </>}
+    {view==="requests" && <PropertyOversight id={property.id} booking={query.booking}/>}
     </div>
   );
 }

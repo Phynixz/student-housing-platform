@@ -40,7 +40,7 @@ async function ProviderSettingsContent({
       <PageHeader
         eyebrow="Account"
         title="Settings & verification"
-        description="Keep the contact details De Crown Agency and students use to reach you up to date. Verification and payout details are managed by the platform team."
+        description="Manage the contact information used by De Crown Agency. The agency handles account verification and payouts."
       />
 
       {query.message ? (
@@ -89,16 +89,21 @@ async function ProviderSettingsContent({
 
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold text-[var(--portal-ink)]">
-                Phone number
+                Landlord contact number (required)
               </span>
               <input
                 name="phone"
+                required
+                aria-describedby="contact-phone-help"
                 type="tel"
                 autoComplete="tel"
                 defaultValue={profile?.phone ?? ""}
-                placeholder="e.g. 08012345678"
+                placeholder="+234 801 234 5678"
                 className="w-full rounded-xl border border-[var(--portal-line)] bg-white px-3.5 py-2.5 text-sm text-[var(--portal-ink)] outline-none transition focus:border-[var(--portal-navy)]"
               />
+              <span id="contact-phone-help" className="mt-2 block text-xs leading-5 text-[var(--portal-muted)]">
+                Required for listing review. Use a Nigerian number such as 08012345678 or include the country code, e.g. +2348012345678. The number is unverified.
+              </span>
             </label>
 
             <div className="pt-1 sm:col-span-2">

@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import type { FormActionState } from "@/components/provider/ActionStateForm";
+import { landlordPhone, submissionContactMessage } from "@/lib/provider/contact";
 import { requireLandlord } from "@/lib/data/landlord-auth";
 import { getLatestPropertyDetailsStatuses } from "@/lib/data/property-details";
 import {
@@ -15,12 +16,14 @@ export async function submitPropertyForReview(
   _previousState: FormActionState,
   formData: FormData,
 ): Promise<FormActionState> {
-  const { provider } = await requireLandlord();
+  const { provider, profile } = await requireLandlord();
   const propertyId = String(formData.get("propertyId") ?? "").trim();
 
   if (!propertyId) {
     return { error: "Property could not be submitted. Refresh and try again." };
   }
+
+  if (!landlordPhone(profile?.phone)) return { error: submissionContactMessage };
 
   const submissionFilter =
     `id=eq.${encodeURIComponent(propertyId)}` +
@@ -106,7 +109,8 @@ export async function submitPropertyForReview(
         }),
       },
     );
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("valid landlord phone")) return { error: submissionContactMessage };
     return {
       error: "The hostel could not be submitted for review. Please try again.",
     };

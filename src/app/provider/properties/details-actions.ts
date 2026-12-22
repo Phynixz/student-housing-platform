@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import type { FormActionState } from "@/components/provider/ActionStateForm";
+import { landlordPhone, submissionContactMessage } from "@/lib/provider/contact";
 import { requireLandlord } from "@/lib/data/landlord-auth";
 import {
   getEditablePropertyDetailSubmission,
@@ -44,7 +45,7 @@ export async function savePropertyDetails(
   _previousState: FormActionState,
   formData: FormData,
 ): Promise<FormActionState> {
-  const { provider } = await requireLandlord();
+  const { provider, profile } = await requireLandlord();
   const propertyId = String(formData.get("propertyId") ?? "").trim();
   const submissionId = String(formData.get("submissionId") ?? "").trim();
   const intent = String(formData.get("intent") ?? "save");
@@ -169,6 +170,8 @@ export async function savePropertyDetails(
     photoPaths = currentSubmission.photo_paths;
   }
 
+  if (intent === "submit" && !landlordPhone(profile?.phone)) return { error: submissionContactMessage };
+
   let savedSubmissionId: string;
 
   try {
@@ -227,7 +230,8 @@ export async function savePropertyDetails(
         method: "POST",
         body: JSON.stringify({ p_submission_id: savedSubmissionId }),
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("valid landlord phone")) return { error: submissionContactMessage };
       return {
         error: "Your draft was saved, but it could not be submitted. Try again.",
       };
