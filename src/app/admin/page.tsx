@@ -61,7 +61,7 @@ async function AdminOverviewContent() {
     {
       label: "Support requests",
       detail: "Open requests and requests in progress",
-      href: "/admin/operations#support",
+      href: "/admin/operations?view=support",
       count: counts.support,
     },
     {
@@ -81,12 +81,12 @@ async function AdminOverviewContent() {
     {
       label: "Registered physical rooms",
       count: counts.rooms,
-      href: "/admin/inventory#rooms",
+      href: "/admin/rooms",
     },
     {
       label: "Open academic sessions",
       count: counts.sessions,
-      href: "/admin/inventory#sessions",
+      href: "/admin/inventory?view=sessions",
     },
   ];
 
@@ -94,7 +94,7 @@ async function AdminOverviewContent() {
     <div className="admin-dashboard">
       <header className="admin-dashboard-intro">
         <h1>Agency overview</h1>
-        <p>See what needs a decision and check the state of student housing inventory.</p>
+        <p>Prioritise open work, then check room availability and bookings.</p>
       </header>
       <div className="admin-dashboard-grid">
         <section className="admin-card" aria-labelledby="admin-queue-heading">
@@ -102,7 +102,7 @@ async function AdminOverviewContent() {
             <h2 id="admin-queue-heading">Work queues</h2>
           </div>
           <ul className="admin-queue">
-            {queues.map(({ href, label, detail, count }) => (
+            {queues.toSorted((a,b) => Number(b.count > 0)-Number(a.count > 0)).map(({ href, label, detail, count }) => (
               <li key={href}>
                 <Link href={href} className="admin-queue-link">
                   <span>
@@ -142,7 +142,10 @@ async function AdminOverviewContent() {
         </section>
       </div>
       <nav aria-label="Other admin workflows" className="admin-card admin-dashboard-footer">
-        <Link href="/admin/payments#payout-setup">Provider payout setup →</Link>
+        <Link href="/admin/bookings">Find booking →</Link>
+        <Link href="/admin/rooms">Check occupancy →</Link>
+        <Link href="/admin/landlords">Find landlord →</Link>
+        <Link href="/admin/payments?view=payouts">Provider payout setup →</Link>
       </nav>
     </div>
   );

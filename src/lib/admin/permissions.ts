@@ -1,6 +1,10 @@
 const sections = {
   owner: [
     "clients",
+    "students",
+    "landlords",
+    "bookings",
+    "rooms",
     "properties",
     "reviews",
     "inventory",
@@ -9,12 +13,17 @@ const sections = {
     "payments",
     "applications",
     "activity",
+    "settings",
     "staff",
     "reports",
     "notifications",
   ],
   manager: [
     "clients",
+    "students",
+    "landlords",
+    "bookings",
+    "rooms",
     "properties",
     "reviews",
     "inventory",
@@ -40,5 +49,5 @@ export function canAccess(role: StaffRole, path: string) {
 }
 
 export function staffHome(role: StaffRole) {
-  return role === "owner" ? "/admin" : "/admin/" + sections[role][0];
+  return role === "owner" ? "/admin" : role === "manager" ? "/admin/properties" : "/admin/" + sections[role][0];
 }

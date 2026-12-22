@@ -6,12 +6,12 @@ import { requireAdmin } from "@/lib/data/admin";
 import { adminRest } from "@/lib/admin/rest";
 const path = "/admin/payments";
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
-function result(message: string, ok = false): never {
-  redirect(path + "?" + new URLSearchParams({ [ok ? "message" : "error"]: message }) + "#financial-review");
+function result(message: string, ok = false, view = "cancellations"): never {
+  redirect(path + "?" + new URLSearchParams({ view, [ok ? "message" : "error"]: message }) + "#financial-review");
 }
 async function invalid(email: string, entity: string, message: string): Promise<never> {
   await recordFailure(email, "validation", entity, "unknown", message);
-  result(message);
+  result(message, false, entity === "provider_ledger" ? "settlements" : ["commission_bands","configure_finances"].includes(entity) ? "settings" : "cancellations");
 }
 function hundredths(input: FormDataEntryValue | null) {
   const value = String(input ?? "").trim();
@@ -62,13 +62,13 @@ export async function configureFinances(form: FormData) {
       }),
     });
   } catch {
-    result("Unable to save. Check for overlapping bands, past dates or a newer revision.");
+    result("Unable to save. Check for overlapping bands, past dates or a newer revision.",false,"settings");
   }
   result(
     kind === "band"
       ? "Schedule saved. Existing quotes stay unchanged."
       : "Terms saved. Maintenance reserves remain disabled.",
-    true,
+    true, "settings",
   );
 }
 
@@ -153,8 +153,8 @@ export async function reviewFinance(form: FormData) {
       body: JSON.stringify({ status, feedback }),
     },
   ).catch(() => []);
-  if (!changed.length) result("The case could not be updated. Refresh before trying again.");
-  result("Review recorded. Booking and payment status are unchanged.", true);
+  if (!changed.length) result("The case could not be updated. Refresh before trying again.",false,"disputes");
+  result("Review recorded. Booking and payment status are unchanged.", true,"disputes");
 }
 
 export async function recordProviderEntry(form: FormData) {
@@ -188,8 +188,8 @@ export async function recordProviderEntry(form: FormData) {
       p_date: date,
     }),
   }).catch(() => null);
-  if (!entry) result("Entry could not be saved. Check for a duplicate reference or future date.");
-  result("Recorded the statement entry. No funds were moved.", true);
+  if (!entry) result("Entry could not be saved. Check for a duplicate reference or future date.",false,"settlements");
+  result("Recorded the statement entry. No funds were moved.", true,"settlements");
 }
 
 export async function confirmCheckIn(form: FormData) {

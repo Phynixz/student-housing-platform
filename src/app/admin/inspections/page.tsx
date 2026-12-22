@@ -118,7 +118,7 @@ async function InspectionQueue({
             </Link>
           )}
           {provider && staff.role !== "support" ? (
-            <Link className="underline" href={"/admin/clients?record=" + provider.id}>
+            <Link className="underline" href={"/admin/landlords?id=" + provider.id}>
               Landlord / provider · {provider.display_name}
             </Link>
           ) : (

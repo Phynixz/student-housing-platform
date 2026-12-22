@@ -6,6 +6,7 @@ export interface AdminClient {
   id: string;
   display_name: string | null;
   provider_type: string;
+  profile_id: string;
   verification_status: string;
   created_at: string;
   profiles: { full_name: string | null; phone: string | null } | null;
@@ -22,6 +23,6 @@ export function getAdminClients(params: DirectoryQuery = {}) {
   return directory<AdminClient>(
     "clients",
     params,
-    "id,display_name,provider_type,verification_status,created_at,profiles(full_name,phone),properties(id,name,area,publication_status,verification_status)",
+    "id,profile_id,display_name,provider_type,verification_status,created_at,profiles(full_name,phone),properties(id,name,area,publication_status,verification_status)",
   );
 }

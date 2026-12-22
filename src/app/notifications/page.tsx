@@ -1,3 +1,4 @@
+import StudentWorkspace from "@/components/account/StudentWorkspace";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -9,6 +10,15 @@ async function Inbox({ searchParams }: Props) {
   if (!user || !profile) redirect("/login?next=/notifications");
   const student = profile.role === "student";
   const { filter, before } = await searchParams;
+  if (student) {
+    return (
+      <StudentWorkspace active="notifications" name={profile.full_name?.trim() || user.user_metadata?.full_name || "Student"}>
+        <div className="dc-panel">
+          <PersonalInbox student filter={filter === "read" || filter === "unread" ? filter : "all"} before={before} />
+        </div>
+      </StudentWorkspace>
+    );
+  }
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
       <Link className="underline text-sm" href={student ? "/account" : "/provider"}>

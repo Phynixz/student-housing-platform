@@ -412,7 +412,7 @@ export default async function AdminReviewContent({
                           </p>
                           {property ? (
                             <div className="mt-3 text-xs leading-5 text-[var(--muted)]">
-                              <Link href={"/admin/clients?record=" + encodeURIComponent(submission.provider_id)} className="font-semibold text-[var(--emerald)] underline underline-offset-4">Open client account</Link>
+                              <Link href={"/admin/landlords?id=" + encodeURIComponent(submission.provider_id)} className="font-semibold text-[var(--emerald)] underline underline-offset-4">Open landlord account</Link>
                               <p>
                                 Listing status:{" "}
                                 <span className="capitalize">

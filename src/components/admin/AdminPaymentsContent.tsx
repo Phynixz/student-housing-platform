@@ -15,6 +15,10 @@ import { isSupabaseSecretKeyConfigured } from "@/lib/supabase/secret-rest";
 
 interface AdminPaymentsContentProps {
   searchParams: Promise<{
+    view?: string;
+    "table.cancellation-requests.record"?:string;
+    "table.financial-cases.record"?:string;
+    "table.reservations.record"?:string;
     propertyId?: string;
     message?: string;
     error?: string;
@@ -30,48 +34,42 @@ export default async function AdminPaymentsContent({ searchParams }: AdminPaymen
 
   const params = await searchParams;
   const propertyId = propertyScope(params.propertyId);
-  const [setup, roomPayments] = await Promise.all([
-    getPaymentProviderSetups().catch(() => null),
-    getAdminRoomPayments(propertyId),
-  ]);
+  const tabs = [
+    ["payments","Attempts"], ["holds","Reservations"], ["cancellations","Cancellations & refunds"],
+    ["disputes","Disputes"], ["settlements","Settlements"], ["payouts","Payout setup"], ["settings","Fee settings"],
+  ];
+  const view = params["table.cancellation-requests.record"] ? "cancellations" :
+    params["table.financial-cases.record"] ? "disputes" : params["table.reservations.record"] ? "holds" :
+    tabs.find(([key])=>key===params.view)?.[0] ?? "payments";
+  const setup = ["payouts","settlements"].includes(view) ? await getPaymentProviderSetups().catch(()=>null) : [];
   const providers = setup ?? [];
-  const activeCount = providers.filter((provider) => provider.paymentAccount?.status === "active" && provider.paymentAccount.checkout_mode==="test").length;
-  const pendingCount = providers.filter((provider) => provider.paymentAccount?.status === "pending").length;
-  const setupNeededCount = providers.filter((provider) => !provider.paymentAccount).length;
-
+  const activeCount = providers.filter(p=>p.paymentAccount?.status==="active" && p.paymentAccount.checkout_mode==="test").length;
+  const pendingCount = providers.filter(p=>p.paymentAccount?.status==="pending" || (p.paymentAccount?.status==="active" && p.paymentAccount.checkout_mode!=="test")).length;
+  const setupNeededCount = providers.filter(p=>!p.paymentAccount).length;
   return (
     <div className="admin-page">
-      <AdminPageHeading
-        title="Payments & allocations"
-        shortcuts={[
-          { href: "#holds", label: "Reservations and holds" },
-          { href: "#room-payments", label: "Room payment attempts" },
-          { href: "#financial-review", label: "Financial review" },
-          { href: "#payout-setup", label: "Provider payout setup" },
-        ]}
-      >
-        Reconcile room payment exceptions and manage provider payout accounts.
+      <AdminPageHeading title="Payments">
+        Review checkouts, manage cancellations and reconcile landlord settlements.
       </AdminPageHeading>
-
-      <Link
-        className="admin-row-action my-4"
-        href={"/admin/payments/ledger" + (propertyId ? "?property_id=" + propertyId : "")}
-      >
-        Financial transactions and ledger →
-      </Link>
+      <nav className="admin-review-queues" aria-label="Payment sections">
+        {tabs.map(([key,label])=><Link key={key} aria-current={view===key?"page":undefined}
+          href={"/admin/payments?view="+key+(propertyId && !["payouts","settings"].includes(key)?"&propertyId="+propertyId:"")}>{label}</Link>)}
+        <Link href={"/admin/payments/ledger"+(propertyId?"?property_id="+propertyId:"")}>Ledger →</Link>
+      </nav>
       <AdminActionFeedback message={params.message} error={params.error} />
-      <AdminPropertyScope id={propertyId} label="Payment attempts" reset="/admin/payments#room-payments" />
-      <FinancialOverview compact filters={{mode:"test",report:"transactions",...(propertyId?{property_id:propertyId}:{})}}/>
-      <AdminRoomPayments result={roomPayments} />
-      <ReservationQueue propertyId={propertyId} />
-      <FinanceReview providers={providers} propertyId={propertyId} />
-
-      {setup === null ? (
+      <AdminPropertyScope id={propertyId} label="Payments" reset={"/admin/payments?view="+view} />
+      {view==="payments" && <>
+        <FinancialOverview compact filters={{mode:"test",report:"transactions",...(propertyId?{property_id:propertyId}:{})}}/>
+        <AdminRoomPayments result={await getAdminRoomPayments(propertyId)} />
+      </>}
+      {view==="holds" && <ReservationQueue propertyId={propertyId} />}
+      {["disputes","cancellations","settings","settlements"].includes(view) && <FinanceReview view={view} providers={providers} propertyId={propertyId} />}
+      {view==="payouts" && (setup === null ? (
         <p id="payout-setup" role="status" className="mt-6">
           Provider payout setup is unavailable.
         </p>
       ) : (
-        <section id="payout-setup" aria-labelledby="payout-heading" className="mt-10">
+        <section id="payout-setup" aria-labelledby="payout-heading" className="mt-6">
           <h2 id="payout-heading" className="text-xl font-bold">
             Provider payout setup
           </h2>
@@ -116,7 +114,7 @@ export default async function AdminPaymentsContent({ searchParams }: AdminPaymen
 
           <AdminPaymentsList providers={providers} />
         </section>
-      )}
+      ))}
     </div>
   );
 }

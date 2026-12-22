@@ -123,6 +123,8 @@ export default function AdminPropertyEvidence({
         className="flex flex-wrap gap-4 text-sm font-semibold text-[var(--emerald)] underline underline-offset-4"
       >
         <Link href={"/admin/operations?propertyId=" + property.id + "#reports"}>Active reports</Link>
+        <Link href={"/admin/rooms?propertyId="+property.id}>Room occupancy</Link>
+        <Link href={"/admin/bookings?propertyId="+property.id}>Bookings</Link>
         <Link href={"/admin/inspections?propertyId=" + property.id}>Inspections</Link>
         {showPayments && (
           <Link href={"/admin/payments?propertyId=" + property.id + "#room-payments"}>Payment attempts</Link>
@@ -159,7 +161,7 @@ export default function AdminPropertyEvidence({
               {property.providers ? (
                 <Link
                   className="font-semibold text-[var(--emerald)] underline underline-offset-4"
-                  href={"/admin/clients?record=" + encodeURIComponent(property.providers.id)}
+                  href={"/admin/landlords?id=" + encodeURIComponent(property.providers.id)}
                 >
                   {property.providers.display_name ?? "Unnamed provider"}
                 </Link>

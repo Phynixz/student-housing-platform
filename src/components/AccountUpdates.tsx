@@ -20,9 +20,10 @@ export default async function AccountUpdates() {
           ")&order=created_at.desc",
       )
     : [];
+  if (student && !stays?.length) return stays ? null : <p role="status">Maintenance requests are temporarily unavailable.</p>;
   return (
     <section className="my-5 grid gap-3 rounded-lg border bg-white p-5 text-sm">
-      <PersonalInbox student={student} preview />
+      {student ? <h2 className="text-xl font-semibold">Maintenance</h2> : <PersonalInbox student={student} preview />}
       {stays?.map((stay) => (
         <div key={stay.id}>
           <h3 className="font-bold">

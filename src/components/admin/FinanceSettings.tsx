@@ -125,7 +125,7 @@ export default async function FinanceSettings({ owner }: { owner: boolean }) {
   );
   const reserve = reserves[0];
   return (
-    <details className="mt-6 text-sm" id="configuration">
+    <details open className="text-sm" id="configuration">
       <summary className="font-bold cursor-pointer text-base">
         Commission bands and maintenance reserve
       </summary>

@@ -26,6 +26,7 @@ import { annualSessionWouldOverlap } from "@/lib/booking/automatic-session";
 
 interface AdminInventoryContentProps {
   searchParams: Promise<{
+    view?: string;
     propertyId?: string;
     roomTypeId?: string;
     message?: string;
@@ -126,21 +127,25 @@ export default async function AdminInventoryContent({
     inventory.universities.map((university) => [university.id, university]),
   );
 
+  const view=params.view === "institutions" || params.view === "sessions" ? params.view : params.feedbackSection==="sessions" ? "sessions" : "rooms";
   return (
     <div className="admin-page">
-      <AdminPageHeading title="Sessions & rooms" shortcuts={[
-        { href: "#sessions", label: "Academic sessions", count: inventory.sessions.length },
-        { href: "#rooms", label: "Room register", count: inventory.rooms.length },
-        { href: "#register-room", label: "Register a room" },
-        { href: "#capacity-checks", label: "Capacity checks", count: unverifiedRooms.length },
-      ]}>
-        Set accommodation dates and maintain the agency&apos;s physical room register.
+      <AdminPageHeading title={view==="institutions"?"Institutions":view==="sessions"?"Academic sessions":"Room registration"}
+        shortcuts={view==="rooms"?[
+          { href:"#capacity-checks", label:"Capacity checks",count:unverifiedRooms.length },
+          { href:"#register-room", label:"Register a room" },
+        ]:[]}>
+        {view==="institutions"?"Manage university names and locations.":view==="sessions"?"Set booking dates and open or close each institutional calendar.":"Register physical rooms and verify capacity before publication."}
       </AdminPageHeading>
-
-
+      <nav className="admin-review-queues" aria-label="Housing register">
+        <Link href="/admin/inventory?view=institutions" aria-current={view==="institutions"?"page":undefined}>Institutions</Link>
+        <Link href="/admin/inventory?view=sessions" aria-current={view==="sessions"?"page":undefined}>Sessions</Link>
+        <Link href="/admin/inventory" aria-current={view==="rooms"?"page":undefined}>Registration</Link>
+        <Link href={"/admin/rooms"+(propertyId ? "?propertyId="+propertyId : "")}>Occupancy →</Link>
+      </nav>
       {params.feedbackSection !== "rooms" ? <AdminActionFeedback message={params.message} error={params.error} /> : null}
 
-      <section
+      {view==="sessions" && (      <section
         id="sessions"
         aria-labelledby="sessions-heading"
         className="grid gap-8 border-b border-[var(--border)] py-9 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]"
@@ -318,7 +323,9 @@ export default async function AdminInventoryContent({
             </p>
           ) : null}
         </form>
-        <details className="admin-card group px-4 sm:px-5">
+        </div>
+      </section>)}
+      {view==="institutions" && <section className="admin-section space-y-4">        <details className="admin-card group px-4 sm:px-5">
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 font-semibold text-[var(--forest)] [&::-webkit-details-marker]:hidden">
             Add an institution
             <span aria-hidden="true" className="text-lg text-[var(--admin-action)] group-open:rotate-45">+</span>
@@ -343,7 +350,7 @@ export default async function AdminInventoryContent({
             </ActionSubmitButton>
           </form>
         </details>
-        <details className="admin-card p-4">
+        <details open className="admin-card p-4">
           <summary className="cursor-pointer font-semibold">Edit institutions</summary>
           {inventory.universities.map(u=><details key={u.id} className="mt-3 border-t py-3 text-sm">
             <summary className="cursor-pointer">{u.name} · {u.city}, {u.state}</summary>
@@ -360,10 +367,8 @@ export default async function AdminInventoryContent({
             </form>
           </details>)}
         </details>
-        </div>
-      </section>
-
-      <section id="rooms" aria-labelledby="rooms-heading" className="space-y-5 py-9">
+</section>}
+      {view==="rooms" && (      <section id="rooms" aria-labelledby="rooms-heading" className="space-y-5 py-9">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="rooms-heading" className="font-serif text-2xl text-[var(--forest)] sm:text-3xl">Physical room register</h2>
@@ -646,7 +651,7 @@ export default async function AdminInventoryContent({
         <AdminBulkRoomForm propertyId={propertyId} features={inventory.features} fieldClassName={fieldClassName} buttonClassName={buttonClassName}
           roomTypes={approvedProperties.filter((property) => !propertyId || property.id === propertyId).flatMap((property) => inventory.roomTypes.filter((roomType) => roomType.property_id === property.id).map((roomType) => ({ id: roomType.id, label: `${property.name} · ${roomType.name}` })))} />
         </div>
-      </section>
+      </section>)}
     </div>
   );
 }

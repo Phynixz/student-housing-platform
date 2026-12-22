@@ -20,13 +20,13 @@ export function personalLink(n: Target, student: boolean) {
       case "booking":
         return "/account/bookings#booking-" + id;
       case "cancellation":
-        return "/account/bookings#case-" + id;
+        return "/account/cancellations#case-" + id;
       case "application":
         return "/account/application#application-" + id;
       case "inspection":
         return "/account/inspections#inspection-" + id;
       case "portal_request":
-        return "/account/bookings#request-" + id;
+        return "/account/stays#request-" + id;
       default:
         return null;
     }

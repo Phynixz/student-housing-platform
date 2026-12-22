@@ -25,6 +25,9 @@ import { supabaseSecretRest, isSupabaseSecretKeyConfigured } from "@/lib/supabas
 
 interface AdminOperationsPageProps {
   searchParams: Promise<{
+    view?: string;
+    "table.maintenance.record"?:string;
+    "table.support-requests.record"?:string;
     propertyId?: string;
     error?: string;
     message?: string;
@@ -148,39 +151,30 @@ async function AdminOperationsContent({ searchParams }: AdminOperationsPageProps
 
   const query = await searchParams;
   const propertyId = propertyScope(query.propertyId);
+  const tabs = [["reports","Property reports"],["support","Support requests"],["maintenance","Maintenance"],["resolutions","Resolution history"],
+   ...(staff.role==="support"?[]:[["audit","Moderation history"]]),["institutions","Universities"]];
+  const view=query["table.maintenance.record"]?"maintenance":query["table.support-requests.record"]?"support":
+    tabs.find(([key])=>key===query.view)?.[0] ?? "reports";
   const [reports, supportQueue, resolutions, assignees, universities, activity] = await Promise.all([
-    getAdminPropertyReports(propertyId),
-    getAdminSupportRequests(),
-    resolutionHistory(propertyId),
-    supportStaff(),
-    getUniversities(),
-    getRecentListingActivity(),
+    view==="reports" ? getAdminPropertyReports(propertyId) : [],
+    view==="support" ? getAdminSupportRequests() : {status:"unavailable" as const},
+    view==="resolutions" ? resolutionHistory(propertyId) : null,
+    view==="support" ? supportStaff() : [],
+    view==="institutions" ? getUniversities() : [],
+    view==="audit" && staff.role!=="support" ? getRecentListingActivity() : null,
   ]);
   const supportRequests = supportQueue.status === "available" ? supportQueue.requests : [];
 
   return (
     <div className="admin-page">
-      <AdminPageHeading
-        title="Support & reports"
-        shortcuts={[
-          { href: "#reports", label: "Property reports", count: reports.length },
-          {
-            href: "#support",
-            label: "Support requests",
-            count: supportQueue.status === "available" ? supportRequests.length : "Unavailable",
-          },
-          { href: "#maintenance", label: "Maintenance" },
-          { href: "#resolutions", label: "Resolution history" },
-          ...(staff.role === "support" ? [] : [{ href: "#audit", label: "Moderation history" }]),
-          { href: "#institutions", label: "Partner universities" },
-        ]}
-      >
-        Review reported listings and track support cases through resolution.
-      </AdminPageHeading>
+      <AdminPageHeading title="Support & reports">Review reports and follow up with students and landlords.</AdminPageHeading>
+      <nav className="admin-review-queues" aria-label="Operations">
+        {tabs.map(([key,label])=><Link key={key} aria-current={view===key?"page":undefined} href={"/admin/operations?view="+key+(propertyId && ["reports","resolutions"].includes(key)?"&propertyId="+propertyId:"")}>{label}</Link>)}
+      </nav>
 
       <AdminActionFeedback message={query.message} error={query.error} />
 
-      <section id="reports" aria-labelledby="reports-title" className="mt-10 scroll-mt-28">
+      {view==="reports" && (      <section id="reports" aria-labelledby="reports-title" className="mt-10 scroll-mt-28">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border)] pb-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-[var(--emerald)]">
@@ -272,9 +266,9 @@ async function AdminOperationsContent({ searchParams }: AdminOperationsPageProps
             ),
           }))}
         />
-      </section>
+      </section>)}
 
-      <section id="support" aria-labelledby="support-title" className="mt-10">
+      {view==="support" && (      <section id="support" aria-labelledby="support-title" className="mt-10">
         <div className="border-b border-[var(--border)] pb-3">
           <p className="text-xs font-bold uppercase tracking-wide text-[var(--emerald)]">Support desk</p>
           <h2 id="support-title" className="mt-1 text-2xl font-bold text-[var(--forest)]">
@@ -384,10 +378,10 @@ async function AdminOperationsContent({ searchParams }: AdminOperationsPageProps
             }))}
           />
         )}
-      </section>
+      </section>)}
 
-      <MaintenanceQueue />
-      <section id="resolutions" className="admin-section">
+      {view==="maintenance" && <MaintenanceQueue />}
+      {view==="resolutions" && (      <section id="resolutions" className="admin-section">
         <h2>Resolution history</h2>
         <p className="admin-section-description">
           {propertyId
@@ -444,9 +438,9 @@ async function AdminOperationsContent({ searchParams }: AdminOperationsPageProps
             })}
           />
         )}
-      </section>
+      </section>)}
 
-      {staff.role !== "support" && (
+      {view==="audit" && staff.role !== "support" && (
         <section id="audit" className="admin-section" aria-labelledby="audit-title">
           <h2 id="audit-title">Moderation history</h2>
           <p className="admin-section-description">
@@ -489,7 +483,7 @@ async function AdminOperationsContent({ searchParams }: AdminOperationsPageProps
         </section>
       )}
 
-      <section id="institutions" aria-labelledby="institutions-title" className="admin-card mt-10">
+      {view==="institutions" && (      <section id="institutions" aria-labelledby="institutions-title" className="admin-card mt-10">
         <div className="border-b border-[var(--border)] p-5">
           <h2 id="institutions-title" className="mt-1 text-xl font-bold text-[var(--forest)]">
             Partner universities
@@ -510,7 +504,7 @@ async function AdminOperationsContent({ searchParams }: AdminOperationsPageProps
         ) : (
           <p className="px-5 py-6 text-sm text-[var(--muted)]">No university records are available.</p>
         )}
-      </section>
+      </section>)}
     </div>
   );
 }

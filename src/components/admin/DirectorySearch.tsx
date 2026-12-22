@@ -6,23 +6,25 @@ export default function DirectorySearch({
   label,
   states,
   students = false,
+  path,
 }: {
   results: Results;
   label: string;
   states?: Record<string, string>;
   students?: boolean;
+  path?: string;
 }) {
   const { q, page, state, more } = results;
-  const base = states ? "/admin/properties" : "/admin/clients";
+  const base = path ?? (states ? "/admin/properties" : "/admin/clients");
   const url = (n: number) =>
     base + "?" + new URLSearchParams({ q, state, page: String(n), tab: students ? "students" : "" });
   return (
     <form action={base} className="my-5 flex flex-wrap items-end gap-3 text-sm">
       {students && <input type="hidden" name="tab" value="students" />}
-      <label className="grid flex-1 gap-1 font-semibold">
+      <label className="grid min-w-0 basis-56 grow gap-1 font-semibold">
         {label}
         <input
-          className="min-w-48 rounded-lg border bg-white p-2"
+          className="min-w-0 w-full min-h-11 rounded-lg border bg-white p-2"
           type="search"
           name="q"
           defaultValue={q}

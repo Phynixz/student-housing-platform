@@ -17,7 +17,7 @@ export async function requestChange(form: FormData) {
   const date = String(form.get("date") ?? "");
   const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   if (!uuid.test(id)) redirect("/");
-  const destination = student ? "/account/bookings" : "/provider/properties/" + id;
+  const destination = student ? "/account/stays" : "/provider/properties/" + id;
   if (!student) await requireLandlord();
   try {
     if (

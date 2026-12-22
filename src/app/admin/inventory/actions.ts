@@ -7,7 +7,7 @@ import { requireAdmin } from "@/lib/data/admin";
 
 
 type RedirectKind = "message" | "error";
-type InventorySection = "sessions" | "rooms";
+type InventorySection = "sessions" | "rooms" | "institutions";
 
 interface DatabaseError {
   code?: string;
@@ -22,6 +22,7 @@ function inventoryRedirect(
   propertyId?: string,
 ): never {
   const query = new URLSearchParams({ [kind]: message, feedbackSection: section });
+  if (section !== "rooms") query.set("view",section);
   if (propertyId && isUuid(propertyId)) query.set("propertyId", propertyId);
   redirect(`/admin/inventory?${query.toString()}#action-feedback`);
 }
@@ -196,7 +197,7 @@ export async function createInstitution(formData: FormData) {
     .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
   if (!name || name.length > 120 || !slug || !city || city.length > 120 || !state || state.length > 120) {
-    inventoryRedirect("error", "Enter an institution name, city and state, each up to 120 characters.", "sessions");
+    inventoryRedirect("error", "Enter an institution name, city and state, each up to 120 characters.", "institutions");
   }
 
   try {
@@ -207,12 +208,12 @@ export async function createInstitution(formData: FormData) {
     });
   } catch (error) {
     if (readDatabaseError(error).code === "23505") {
-      inventoryRedirect("error", "An institution with this identifier already exists. Use a distinct name.", "sessions");
+      inventoryRedirect("error", "An institution with this identifier already exists. Use a distinct name.", "institutions");
     }
-    reportActionFailure(error, "Institution creation failed.", "The institution could not be saved. Check the entries and try again.", "sessions");
+    reportActionFailure(error, "Institution creation failed.", "The institution could not be saved. Check the entries and try again.", "institutions");
   }
 
-  inventoryRedirect("message", "Institution added.", "sessions");
+  inventoryRedirect("message", "Institution added.", "institutions");
 }
 
 export async function createAcademicSession(formData: FormData) {
@@ -580,10 +581,10 @@ export async function updateInstitution(form:FormData) {
  const id=textField(form,"id"),reason=textField(form,"reason");
  const name=textField(form,"name"),city=textField(form,"city"),state=textField(form,"state");
  if(!isUuid(id)||reason.length<5||reason.length>500||[name,city,state].some(v=>!v||v.length>120))
- inventoryRedirect("error","Check the institution and change reason.","sessions");
+ inventoryRedirect("error","Check the institution and change reason.","institutions");
  const saved=await supabaseSecretRest<string>("rpc/update_institution",{method:"POST",reason,auditId:id,body:JSON.stringify({
  p_id:id,p_name:name,p_city:city,p_state:state,p_previous:{name:form.get("oldName"),city:form.get("oldCity"),state:form.get("oldState")}
  })}).catch(()=>null);
- if(saved!==id)inventoryRedirect("error","Check for duplicate names or a recent change to this institution.","sessions");
- inventoryRedirect("message","Institution updated. Existing listings and sessions remain linked.","sessions");
+ if(saved!==id)inventoryRedirect("error","Check for duplicate names or a recent change to this institution.","institutions");
+ inventoryRedirect("message","Institution updated. Existing listings and sessions remain linked.","institutions");
 }

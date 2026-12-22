@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/data/admin";
 
 function feedback(message: string, outcome: "message" | "error" = "error"): never {
-  redirect("/admin/payments?" + new URLSearchParams({ [outcome]: message }) + "#action-feedback");
+  redirect("/admin/payments?view=payouts&" + new URLSearchParams({ [outcome]: message }) + "#action-feedback");
 }
 
 export async function configureProviderPaystackAccount(formData: FormData) {

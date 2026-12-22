@@ -18,18 +18,25 @@ type Case = {
   room_reservations: { properties: { name: string } };
 };
 export default async function FinanceReview({
+  view,
   providers,
   propertyId,
 }: {
+  view: string;
   providers: PaymentProviderSetup[];
   propertyId?: string;
 }) {
   const actor = await requireAdmin("/admin/payments");
+  if(view === "settings") return <section className="admin-section" id="financial-review"><FinanceSettings owner={actor.role==="owner"}/></section>;
+  if(view === "cancellations") return <section className="admin-section" id="financial-review">
+    <h2>Cancellations & refunds</h2>
+    <CancellationCases owner={actor.role === "owner"} propertyId={propertyId}/>
+  </section>;
   const [properties, entries, cases] = await Promise.all([
-    adminRest<{ id: string; provider_id: string; name: string }[]>(
+    view !== "settlements" ? [] : adminRest<{ id: string; provider_id: string; name: string }[]>(
       "properties?select=id,provider_id,name&order=name" + (propertyId ? "&id=eq." + propertyId : ""),
     ),
-    adminRest<
+    view !== "settlements" ? [] : adminRest<
       {
         id: string;
         kind: string;
@@ -42,16 +49,15 @@ export default async function FinanceReview({
       "provider_ledger?select=id,kind,amount_kobo,occurred_on,evidence_reference,properties(name)&order=created_at.desc&limit=50" +
         (propertyId ? "&property_id=eq." + propertyId : ""),
     ),
-    adminRest<Case[]>(
+    view !== "disputes" ? [] : adminRest<Case[]>(
       "financial_cases?kind=neq.cancellation&select=id,booking_id,kind,status,reason,event_key,feedback,created_at,room_reservations!inner(properties(name))&order=created_at.desc" +
         (propertyId ? "&room_reservations.property_id=eq." + propertyId : ""),
     ),
   ]);
   return (
     <section className="admin-section" id="financial-review">
-      <h2>Refund and dispute management</h2>
-      <CancellationCases owner={actor.role === "owner"} propertyId={propertyId} />
-      <h3 className="mt-6 font-bold">Disputes, reversals and legacy requests</h3>
+      {view === "disputes" ? <>
+      <h2>Disputes, reversals and legacy requests</h2>
       <p className="admin-section-description">Closing a dispute leaves the booking and payment unchanged.</p>
       <AdminRecordTable
         label="Financial cases"
@@ -94,7 +100,8 @@ export default async function FinanceReview({
           ),
         }))}
       />
-      <FinanceSettings owner={actor.role === "owner"} />
+      </> : <>
+      <h2>External settlements</h2>
       <details className="mt-5">
         <summary className="cursor-pointer font-semibold">Record an external settlement</summary>
         <p className="my-3 text-sm">
@@ -147,7 +154,7 @@ export default async function FinanceReview({
             {(e.amount_kobo / 100).toFixed(2)} · {e.evidence_reference}
           </p>
         ))}
-      </details>
+      </details></>}
     </section>
   );
 }
