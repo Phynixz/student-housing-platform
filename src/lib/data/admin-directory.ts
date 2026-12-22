@@ -9,7 +9,7 @@ export async function directory<T extends { id: string }>(
   params: DirectoryQuery,
   select: string,
 ) {
-  await requireAdmin(kind === "properties" ? "/admin/properties" : "/admin/clients");
+  await requireAdmin("/admin/" + kind);
   const page = Math.min(1000000, Math.max(1, Math.trunc(Number(params.page)) || 1));
   const q = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const state = typeof params.state === "string" ? params.state : "";
