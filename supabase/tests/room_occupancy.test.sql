@@ -1,6 +1,6 @@
 begin;
 
-select plan(55);
+select plan(65);
 
 insert into public.universities (id, name, slug, city, state)
 values (
@@ -626,6 +626,47 @@ select is(
   2,
   'shared-room allocations remain bound to two distinct occupancy tokens'
 );
+
+-- Room directory returns identities only for confirmed allocations in an owned room.
+savepoint room_directory_fixture;
+select set_config('request.headers','{"x-agency-actor":"bootstrap"}',true);
+insert into public.agency_staff(email,full_name,role,password_hash,must_reset)
+values('operator@example.test','Manager','manager','fixture',false),
+ ('restricted@example.test','Support','support','fixture',false);
+select set_config('request.headers','{"x-agency-actor":"operator@example.test"}',true);
+select ok((public.room_directory(p_query=>'Occupancy Test Property')->>'total')::integer>0,
+ 'an active manager can search across registered rooms');
+select ok(not exists(select from jsonb_array_elements(public.room_directory()->'rooms') r
+ where jsonb_array_length(r->'residents')>0),'room listing contains no student profiles');
+select ok((public.room_directory(p_institution=>gen_random_uuid())->>'total')::integer=0,
+ 'agency institution filter is applied');
+select set_config('request.headers','{"x-agency-actor":"restricted@example.test"}',true);
+select throws_ok($select public.room_directory()$,'P0001','Property staff required','support cannot open agency room records');
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+create temporary table room_result as select public.room_directory(
+ '40000000-0000-4000-8000-000000000001',null,(select room_id from occupancy_test_rooms where label='shared'),
+ '60000000-0000-4000-8000-000000000001')->'rooms'->0 as r;
+select ok((select (r->>'occupied')::int=2 and jsonb_array_length(r->'residents')=2
+ and (r->>'available')::int=private.room_available_slot_count((r->>'id')::uuid,(r->>'session_id')::uuid)
+ from room_result),'landlord sees both confirmed students and the exact booking capacity');
+select ok((select count(distinct occupant->>'student')=2 and bool_and(occupant ? 'booking' and occupant ? 'name'
+ and occupant ? 'session' and occupant ? 'check_in' and not occupant ? 'phone' and not occupant ? 'email')
+ from room_result cross join lateral jsonb_array_elements(r->'residents') occupant),'student fields are restricted');
+select ok(jsonb_array_length(public.room_directory('40000000-0000-4000-8000-000000000001',null,
+ (select room_id from occupancy_test_rooms where label='shared'),'60000000-0000-4000-8000-000000000002')->'rooms'->0->'residents')=0,
+ 'unrelated sessions cannot leak occupant names');
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+select throws_ok($select public.room_directory('40000000-0000-4000-8000-000000000001')$,
+ 'P0001','A landlord property is required','students cannot open the landlord directory');
+insert into public.providers(profile_id,provider_type,display_name)
+ values('20000000-0000-4000-8000-000000000002','landlord','Other landlord');
+select ok((public.room_directory('40000000-0000-4000-8000-000000000001',null,
+ (select room_id from occupancy_test_rooms where label='shared'))->>'total')::int=0,
+ 'another landlord cannot open a room by guessing its UUID');
+select ok(not has_function_privilege('anon','public.room_directory(uuid,uuid,uuid,uuid,text,integer)','execute'),
+ 'anonymous access is denied');
+rollback to room_directory_fixture;
 
 select set_config('request.jwt.claim.role', 'authenticated', true);
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000003', true);

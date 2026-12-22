@@ -11,6 +11,8 @@ values
   ('20000000-0000-4000-8000-000000000098', 'authenticated', 'authenticated', 'quote-other@example.test', '', now());
 update public.profiles set university_id = '10000000-0000-4000-8000-000000000096'
 where id in ('20000000-0000-4000-8000-000000000097', '20000000-0000-4000-8000-000000000098');
+update public.profiles set phone='+2348012345678',listing_phone_validated=true
+where id='20000000-0000-4000-8000-000000000096';
 insert into public.providers (id, profile_id, provider_type, verification_status, display_name)
 values ('30000000-0000-4000-8000-000000000096', '20000000-0000-4000-8000-000000000096', 'landlord', 'verified', 'Quote Provider');
 insert into public.properties (id, provider_id, university_id, name, slug, area, verification_status, publication_status)

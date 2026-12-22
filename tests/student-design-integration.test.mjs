@@ -18,7 +18,7 @@ const mocks = {
   "@/app/auth/actions": "export async function signOut() {}",
   "@/lib/data/universities": "export async function getUniversities() { return []; }",
   "@/lib/data/student-saved-properties": "export async function getStudentSavedPropertyIds() { return new Set(); }",
-  "@/lib/pricing/annual-accommodation-cost": `export function getAnnualAccommodationCost(room) { const requiredFees = room.fees.filter((fee) => fee.required); return { requiredFees, total: room.annualRent + requiredFees.reduce((sum, fee) => sum + fee.amount, 0) }; }`,
+  "@/lib/pricing/annual-accommodation-cost": `export function getAnnualAccommodationCost(room) { const requiredFees = room.fees.filter((fee) => fee.required); const optionalFees = room.fees.filter((fee) => !fee.required); return { requiredFees, optionalFees, total: room.annualRent + requiredFees.reduce((sum, fee) => sum + fee.amount, 0) }; }`,
   "@/components/property/PropertyCard": `import {createElement} from "${reactUrl}"; export default function PropertyCard({property}) { return createElement("article",null,property.name); }`,
   "@/components/explore/ExploreFilters": `export { default } from "${new URL("../src/components/explore/ExploreFilters.tsx", import.meta.url)}";`,
   "@/components/explore/FacilityPicker": `export { default } from "${new URL("../src/components/explore/FacilityPicker.tsx", import.meta.url)}";`,

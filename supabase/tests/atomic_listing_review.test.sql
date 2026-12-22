@@ -8,6 +8,8 @@ values ('10000000-0000-4000-8000-000000000091', 'Review Test University',
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at)
 values ('20000000-0000-4000-8000-000000000091', 'authenticated', 'authenticated',
   'review-test-owner@example.test', '', now());
+update public.profiles set phone='+2348012345678',listing_phone_validated=true
+where id='20000000-0000-4000-8000-000000000091';
 insert into public.providers (id, profile_id, provider_type, display_name)
 values ('30000000-0000-4000-8000-000000000091',
   '20000000-0000-4000-8000-000000000091', 'landlord', 'Review Test Owner');

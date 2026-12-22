@@ -64,3 +64,11 @@ test("invalid ranges do not save or submit the draft", async () => {
   assert.match(result.error, /room ranges/i);
   assert.equal(calls.length, 0);
 });
+
+test("a landlord can save a draft but cannot submit it without a contact number", async () => {
+  calls.length = 0;
+  const data = form();
+  data.set("intent","submit");
+  assert.match((await savePropertyDetails({},data)).error,/phone number/);
+  assert.equal(calls.length,0);
+});

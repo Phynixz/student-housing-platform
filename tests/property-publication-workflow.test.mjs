@@ -12,7 +12,7 @@ const mocks = {
   "next/link": `import {createElement} from "${reactUrl}"; export default function Link({href,children,...props}) { return createElement("a",{href,...props},children); }`,
   "@/lib/data/admin": "export async function requireAdmin() { if (!globalThis.workflow.admin) throw new Error('ADMIN_REQUIRED'); } export async function getListingDetailStatuses(ids) { const result = globalThis.workflow.detailsResult; return result.status === 'available' ? new Map(ids.map(id => [id, result.submissions[0] ?? null])) : new Map(); }",
   "@/lib/admin/admin-session": "export async function getAdminSession() { return {email:'admin@example.test'}; }",
-  "@/lib/data/landlord-auth": "export async function requireLandlord() { return {provider:{id:'owner'}}; }",
+  "@/lib/data/landlord-auth": "export async function requireLandlord() { return {provider:{id:'owner'},profile:{phone:globalThis.workflow.noPhone?null:'+2348012345678'}}; }",
   "@/lib/data/property-details": "export async function getLatestPropertyDetailsStatuses() { return globalThis.workflow.detailsResult; }",
   "@/lib/property-images": "export const PROPERTY_DETAIL_STAGING_BUCKET='staging'; export const PROPERTY_IMAGE_BUCKET='images';",
   "@/lib/supabase/secret-rest": `
@@ -37,6 +37,7 @@ registerHooks({
     if (specifier === "@/lib/supabase/storage-object-not-found") {
       return { url: new URL("../src/lib/supabase/storage-object-not-found.ts", import.meta.url).href, shortCircuit: true };
     }
+    if (specifier === "@/lib/provider/contact") return {url:new URL("../src/lib/provider/contact.ts",import.meta.url).href,shortCircuit:true};
     if (specifier === "@/lib/provider/listing-progress") {
       return { url: new URL("../src/lib/provider/listing-progress.ts", import.meta.url).href, shortCircuit: true };
     }
@@ -666,4 +667,12 @@ test("failed photo publication returns to the approved submission for retry", as
   } finally {
     console.error = originalError;
   }
+});
+
+test("a forged listing submission cannot supply its own phone", async () => {
+  globalThis.workflow.noPhone = true;
+  try {
+    const result = await submitPropertyForReview({}, form({propertyId:"property",phone:"+2348012345678"}));
+    assert.match(result.error,/phone number/);
+  } finally { globalThis.workflow.noPhone = false; }
 });

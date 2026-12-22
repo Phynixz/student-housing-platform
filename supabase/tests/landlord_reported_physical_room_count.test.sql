@@ -21,6 +21,8 @@ values (
   now()
 );
 
+update public.profiles set phone='+2348012345678',listing_phone_validated=true
+where id='20000000-0000-4000-8000-000000000077';
 insert into public.providers (
   id,
   profile_id,
