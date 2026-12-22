@@ -82,14 +82,14 @@ async function Staff({ searchParams }: Props) {
         <p className="admin-section-description">
           Each person needs a separate account. Never share a login. Send the temporary password privately.
           Staff must{" "}
-          <Link className="underline" href="/admin/sign-in?setup=1">
+          <Link className="agency-link" href="/admin/sign-in?setup=1">
             set a new password
           </Link>{" "}
           before signing in. No email is sent.
         </p>
         <form
           action={manageStaff}
-          className="mt-4 grid items-end gap-4 text-sm md:grid-cols-2 xl:grid-cols-4"
+          className="admin-card mt-4 grid items-end gap-4 p-5 text-sm md:grid-cols-2 xl:grid-cols-4"
         >
           <label>
             Full name
@@ -109,33 +109,33 @@ async function Staff({ searchParams }: Props) {
       </section>
       <section className="admin-section">
         <h2>Staff accounts ({accounts.length})</h2>
-        <ul className="divide-y divide-[var(--border)]">
+        <ul className="admin-card mt-3 divide-y divide-[var(--border)]">
           {accounts.map((person) => {
             const enabled = person.status === "active";
             const self = person.email === owner.email;
             const version = <input type="hidden" name="version" value={person.session_version} />;
             return (
-              <li key={person.id} className="py-4 text-sm">
+              <li key={person.id} className="p-4 text-sm sm:px-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 break-words">
                     <strong className="text-base">
                       {person.full_name}
                       {self ? " (you)" : ""}
                     </strong>
-                    <p>{person.email}</p>
+                    <p className="text-[var(--muted)]">{person.email}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="capitalize">{person.role}</span>
-                    <span className="rounded-full bg-[var(--paper)] px-3 py-1">
+                    <span className="admin-status capitalize">{person.role}</span>
+                    <span className="admin-status" data-tone={!enabled ? "negative" : person.must_reset ? "pending" : "positive"}>
                       {!enabled ? "Disabled" : person.must_reset ? "Setup required" : "Active"}
                     </span>
-                    <Link href={"/admin/activity?record=" + person.id} className="underline">
+                    <Link href={"/admin/activity?record=" + person.id} className="agency-link">
                       History
                     </Link>
                   </div>
                 </div>
                 {!self && (
-                  <details className="mt-2">
+                  <details className="mt-3 rounded-md border border-[var(--border)] bg-[var(--paper)] p-3">
                     <summary className="cursor-pointer font-semibold text-[var(--forest)]">
                       Manage access
                     </summary>
