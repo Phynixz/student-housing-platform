@@ -25,7 +25,8 @@ const currencyFormatter = new Intl.NumberFormat("en-NG", {
   maximumFractionDigits: 2,
 });
 
-interface PropertyDetailsContentProps {
+export interface PropertyDetailsContentProps {
+  roomsOnly?: boolean;
   params: Promise<{
     slug: string;
   }>;
@@ -34,12 +35,14 @@ interface PropertyDetailsContentProps {
     universityId?: string;
     physicalRoomId?: string;
     arrangement?: string;
+    search?: string;
   }>;
 }
 
 export default async function PropertyDetailsContent({
   params,
   searchParams,
+  roomsOnly = false,
 }: PropertyDetailsContentProps) {
   const [{ slug }, journeyContext] = await Promise.all([params, searchParams]);
   const propertyHref = `/properties/${encodeURIComponent(slug)}`;
@@ -48,7 +51,10 @@ export default async function PropertyDetailsContent({
     const value = journeyContext[key];
     if (typeof value === "string" && value) retryParams.set(key, value);
   }
-  const retryHref = retryParams.size ? `${propertyHref}?${retryParams}` : propertyHref;
+  const query = retryParams.size ? "?" + retryParams : "";
+  const roomsHref = propertyHref + "/rooms" + query;
+  const overviewHref = propertyHref + query;
+  const retryHref = roomsOnly ? roomsHref : overviewHref;
   const [property, account] = await Promise.all([
     getPublishedPropertyBySlug(slug, undefined, { allowMissingInventory: true }),
     getCurrentAccount(),
@@ -90,53 +96,10 @@ export default async function PropertyDetailsContent({
   }));
   const lowestRequiredTotal = Math.min(...roomCosts.map((room) => room.total));
   const facilityItems = [...new Set([...property.facilities, ...property.utilities])];
-  const sessionFormAction = `/properties/${encodeURIComponent(property.slug)}`;
+  const sessionFormAction = roomsHref;
 
-  return (
-    <section className="bg-[#f2f6fb] pb-16 pt-4 sm:pb-24 sm:pt-7">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <Link
-          href="/explore"
-          className="inline-flex min-h-11 items-center gap-2 rounded-full px-1 text-sm font-semibold text-[#244f7c] hover:text-[#102a56] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#102a56]"
-        >
-          ← Back to Explore
-        </Link>
-
-        <header className="mb-6 mt-2 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-[#526982]">
-              <span className="font-semibold text-[var(--ink)]">{property.university}</span>
-              {" · "}{property.area}
-              {property.distanceFromCampus !== "Distance not provided" ? ` · ${property.distanceFromCampus}` : ""}
-            </p>
-            <h1 className="mt-2 max-w-4xl break-words font-serif text-[clamp(2.3rem,5.5vw,4.5rem)] font-medium leading-[1.06] tracking-tight text-[#102a56]">{property.name}</h1>
-            {property.verified ? <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#e0f2e9] px-3 py-1.5 text-xs font-semibold text-[#245b45]"><span aria-hidden="true">✓</span> Reviewed by De Crown Agency</p> : null}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <SavePropertyButton propertyId={property.id} propertySlug={property.slug} propertyName={property.name} initiallySaved={initiallySaved ?? false} variant="light" presentation="compact" />
-            <ComparePropertyButton property={property} presentation="label" />
-          </div>
-        </header>
-        <nav aria-label="Property sections" className="mb-5 flex flex-wrap items-center gap-2 text-sm font-semibold text-[#214b76]">
-          <a href="#availability" className="inline-flex min-h-10 items-center rounded-full border border-[#d4e1ee] bg-white px-4 hover:bg-[#e9f2fb]">Rooms & availability</a>
-          <a href="#annual-costs-heading" className="inline-flex min-h-10 items-center rounded-full border border-[#d4e1ee] bg-white px-4 hover:bg-[#e9f2fb]">Annual costs</a>
-          <a href="#residence-overview" className="inline-flex min-h-10 items-center rounded-full border border-[#d4e1ee] bg-white px-4 hover:bg-[#e9f2fb]">About</a>
-          <a href="#property-inspection" className="inline-flex min-h-10 items-center rounded-full border border-[#d4e1ee] bg-white px-4 hover:bg-[#e9f2fb]">Inspection</a>
-        </nav>
-
-        <div className="grid items-start gap-5 min-[820px]:grid-cols-[minmax(0,1fr)_minmax(19rem,.46fr)] lg:gap-6">
-          <PropertyGallery images={property.images.slice(0, 5)} propertyName={property.name} />
-          <aside id="availability" aria-label="Cost and room availability" className="scroll-mt-24 overflow-hidden rounded-[1.75rem] border border-[#dce6f1] bg-white shadow-[0_18px_45px_-30px_rgba(16,42,86,0.4)]">
-            <div className="bg-[#123760] px-6 py-6 text-white sm:px-7">
-              <p className="text-xs font-semibold text-[#f2c572]">{roomCosts.some(({room}) => room.feeUnavailable) ? "Annual subtotal from" : "Required annual cost from"}</p>
-              <p className="mt-1 font-serif text-3xl font-medium tabular-nums">{currencyFormatter.format(lowestRequiredTotal)}</p>
-              <a href="#annual-costs-heading" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-white underline decoration-white/45 underline-offset-4">See rent and fees</a>
-            </div>
-            <div className="p-5 sm:p-6">
-            <div>
-              <p className="block text-xs font-semibold text-[#102a56]">
-                Room availability
-              </p>
+  const availability = (
+    <div className="residence-availability">
               {inventoryUnavailable ? (
                 <div role="status" className="mt-2 text-sm leading-6 text-[var(--muted)]">
                   <p>Room availability is temporarily unavailable.</p>
@@ -173,86 +136,92 @@ export default async function PropertyDetailsContent({
                   An academic session is not linked to this residence.
                 </p>
               )}
-            </div>
 
-            {!inventoryUnavailable && selectedSession ? (
-              <div role="status" className="mt-4">
-                {physicalRooms.length > 0 ? (
-                  <p className="text-sm font-semibold text-[#245b3e]">
-                    {physicalRooms.length} verified{" "}
-                    {physicalRooms.length === 1 ? "room has" : "rooms have"} open
-                    capacity for {selectedSession.name}.
-                  </p>
-                ) : (
-                  <p className="text-sm font-semibold text-slate-600">
-                    No rooms are currently available to select. Please check back later.
-                  </p>
-                )}
-              </div>
-            ) : null}
-
-            {selectedSession && physicalRooms.length > 0 ? (
-              <a
-                href="#physical-rooms"
-                className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-[#f2c572] px-5 py-3 text-sm font-bold text-[var(--ink)] hover:bg-[#f7d599] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#102a56]"
-              >
-                Choose from {physicalRooms.length} verified{" "}
-                {physicalRooms.length === 1 ? "room" : "rooms"}
-              </a>
-            ) : null}
-
-            </div>
-          </aside>
-        </div>
-
-        {!inventoryUnavailable ? <div className="mt-8 rounded-[1.75rem] border border-[#dce6f1] bg-white px-5 pb-5 sm:px-8 sm:pb-8">
-          {selectedSession && universityId ? (
-            <PhysicalRoomSelection
-              propertyId={property.id}
-              propertyName={property.name}
-              propertySlug={property.slug}
-              universityId={universityId}
-              rooms={physicalRooms}
-              roomTypes={property.roomTypes}
-              selectedRoomId={journeyContext.physicalRoomId}
-              arrangement={journeyContext.arrangement}
-            />
-          ) : (
-            <section
-              id="physical-rooms"
-              className="scroll-mt-24 border-y border-[#e2dccf] py-8"
-            >
-              <h2 className="mt-2 font-serif text-2xl text-[#102a56]">
-                Rooms are not available to book yet
-              </h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                Room availability will appear when the agency opens a booking period.
-              </p>
-            </section>
-          )}
-        </div> : null}
-
-        <section id="residence-overview" className="mt-6 scroll-mt-24 rounded-[1.75rem] border border-[#dce6f1] bg-white px-5 py-7 sm:px-8 sm:py-9">
-          <div className="grid gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-            <div>
-              <h2 className="font-serif text-3xl text-[var(--ink)]">About the residence</h2>
-              <p className="mt-3 whitespace-pre-line text-sm leading-7 text-[var(--muted)] sm:text-base">{property.description || "The agency has not added a description for this residence yet."}</p>
-            </div>
-            <div className="border-t border-[var(--border)] pt-5 md:border-l md:border-t-0 md:pl-7 md:pt-0">
-              <h3 className="text-sm font-bold text-[var(--ink)]">Facilities and utilities</h3>
-              {facilityItems.length ? (
-                <ul className="mt-3 flex flex-wrap gap-2">
-                  {facilityItems.map((facility) => <li key={facility} className="rounded-full border border-[var(--border)] bg-[var(--paper)] px-3 py-1.5 text-xs font-medium text-[var(--ink)]">{facility}</li>)}
-                </ul>
-              ) : <p className="mt-2 text-sm text-[var(--muted)]">Facilities have not been provided.</p>}
-              {property.securityDetails ? <p className="mt-4 text-sm leading-6 text-[var(--muted)]"><strong className="text-[var(--ink)]">Security </strong>{property.securityDetails}</p> : null}
-              {property.connectivityDetails ? <p className="mt-2 text-sm leading-6 text-[var(--muted)]"><strong className="text-[var(--ink)]">Connectivity </strong>{property.connectivityDetails}</p> : null}
-            </div>
+    </div>
+  );
+  if (roomsOnly) {
+    return (
+      <div className="student-residence dc-wrap">
+        <Link className="student-text-link" href={overviewHref}>← Back to {property.name}</Link>
+        <header className="room-page-title">
+          <div>
+            <p className="student-overline">{property.university} · {property.area}</p>
+            <h1>Choose a room at {property.name}</h1>
           </div>
-        </section>
+          {availability}
+        </header>
+        {!inventoryUnavailable && selectedSession && universityId ? (
+          <PhysicalRoomSelection propertyId={property.id} propertyName={property.name} propertySlug={property.slug}
+            universityId={universityId} rooms={physicalRooms} roomTypes={property.roomTypes}
+            selectedRoomId={journeyContext.physicalRoomId} arrangement={journeyContext.arrangement}
+            search={typeof journeyContext.search === "string" ? journeyContext.search.slice(0,80) : ""} />
+        ) : null}
+      </div>
+    );
+  }
 
-        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,.48fr)]">
-          <div className="min-w-0 rounded-[1.75rem] border border-[#dce6f1] bg-white p-5 sm:p-8">
+  return (
+    <div className="student-residence dc-wrap">
+      <Link className="student-text-link" href="/explore">← Back to Explore</Link>
+      <header className="residence-heading">
+        <div>
+          <p>{property.area} · {property.university}</p>
+          <h1>{property.name}</h1>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <SavePropertyButton propertyId={property.id} propertySlug={property.slug} propertyName={property.name} initiallySaved={initiallySaved ?? false} variant="light" presentation="compact" />
+          <ComparePropertyButton property={property} presentation="label" />
+        </div>
+      </header>
+      <nav aria-label="Property sections" className="residence-sections">
+        <a href="#residence-overview">Overview</a>
+        <a href="#photos">Photos</a>
+        <a href="#amenities">Amenities</a>
+        <a href="#location">Location</a>
+        <a href="#annual-costs-heading">Costs</a>
+        <a href="#property-inspection">Inspection</a>
+        <Link className="residence-next" href={roomsHref}>Available rooms →</Link>
+      </nav>
+      <div className="residence-grid">
+        <section id="photos" aria-label="Photographs">
+          <PropertyGallery images={property.images} propertyName={property.name} />
+        </section>
+        <aside id="availability" aria-label="Cost and room availability" className="residence-summary">
+          <p className="student-overline">{roomCosts.some(({room}) => room.feeUnavailable) ? "Annual subtotal from" : "Required annual cost from"}</p>
+          <strong>{Number.isFinite(lowestRequiredTotal) ? currencyFormatter.format(lowestRequiredTotal) : "Unavailable"}</strong>
+          <a className="student-text-link" href="#annual-costs-heading">See rent and fees</a>
+          {availability}
+          {!inventoryUnavailable && selectedSession && (
+            <p role="status">
+              {physicalRooms.length === 0 ? "No rooms are currently available to select. Please check back later."
+                : physicalRooms.length + (physicalRooms.length === 1 ? " verified room available" : " verified rooms available")}
+            </p>
+          )}
+          <Link href={roomsHref} className="dc-button">{physicalRooms.length ? "Choose a room" : "Check room availability"} <span aria-hidden="true">→</span></Link>
+          <a href="#property-inspection" className="dc-button-outline">Request an inspection</a>
+          <p>Inspections are optional and do not reserve a room.</p>
+        </aside>
+        <div className="residence-sections-body">
+          <section id="residence-overview">
+            <h2>Overview</h2>
+            {property.verified && <p className="residence-verified">✓ Reviewed by De Crown Agency</p>}
+            <p className="whitespace-pre-line">{property.description || "No description has been provided yet."}</p>
+          </section>
+          <section id="amenities">
+            <h2>Amenities and utilities</h2>
+            {facilityItems.length ? <ul>{facilityItems.map(item => <li key={item}>{item}</li>)}</ul> : <p>No amenities listed.</p>}
+          </section>
+          <section id="location">
+            <h2>Location</h2>
+            <p><strong>{property.area}</strong> · {property.university}</p>
+            <p>{property.distanceFromCampus}</p>
+          </section>
+          <section id="important-information">
+            <h2>Important information</h2>
+            {property.securityDetails && <p><strong>Security </strong>{property.securityDetails}</p>}
+            {property.connectivityDetails && <p><strong>Connectivity </strong>{property.connectivityDetails}</p>}
+            <p>Choose a specific room to start a booking. A hold is temporary. You’ll see your confirmed room in My bookings after allocation.</p>
+          </section>
             <section aria-labelledby="annual-costs-heading">
               <h2
                 id="annual-costs-heading"
@@ -261,10 +230,10 @@ export default async function PropertyDetailsContent({
                 Annual cost by room type
               </h2>
               <div className="mt-4 divide-y divide-[#e2dccf] border-y border-[#e2dccf]">
-                {roomCosts.map(({ room, requiredFees, optionalFees, total }) => (
+                {roomCosts.map(({ room, requiredFees, optionalFees, total }, index) => (
                   <details
                     key={room.id}
-                    open
+                    open={index === 0}
                     className="group py-4"
                   >
                     <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#102a56]">
@@ -322,17 +291,8 @@ export default async function PropertyDetailsContent({
               </p>
             </section>
 
-            <div className="mt-8">
-              <ReportPropertyForm
-                propertyId={property.id}
-                propertySlug={property.slug}
-              />
-            </div>
-          </div>
 
-          <aside id="property-inspection" className="scroll-mt-24">
-            <p className="mb-3 px-1 text-sm leading-6 text-[#526982]">Inspections are optional and do not reserve a room.</p>
-            <div>
+          <section id="property-inspection">
               <InspectionRequestForm
                 propertyId={property.id}
                 propertySlug={property.slug}
@@ -348,10 +308,11 @@ export default async function PropertyDetailsContent({
                 }))}
                 availabilityUnavailable={inventoryUnavailable || !selectedSession}
               />
-            </div>
-          </aside>
+
+          </section>
+          <ReportPropertyForm propertyId={property.id} propertySlug={property.slug} />
         </div>
       </div>
-    </section>
+    </div>
   );
 }

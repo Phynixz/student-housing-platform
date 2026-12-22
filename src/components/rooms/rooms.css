@@ -1,0 +1,55 @@
+.room-register {
+  container: rooms / inline-size;
+  min-width: 0;
+  color: #102a56;
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+  background: white;
+  border: 1px solid #ded5c5;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.room-register a {color: #204f87; font-weight: 650; text-decoration: underline; text-underline-offset: .22em}
+.room-register a:hover {color: #983c19}
+.room-register :is(h2,h3) {font: 650 1.18rem/1.35 var(--font-geist-sans),sans-serif}
+.room-register h2 span {font-weight: 400}
+.room-register :is(small,p) {display: block; font-size: .83rem; line-height: 1.5; color: #52647a; margin-top: .2rem}
+.room-heading, .room-facts, .room-filters, .room-empty {padding: clamp(1rem,3cqi,1.5rem)}
+.room-heading, .room-register form {display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; justify-content: space-between}
+.room-register form {align-items: end; justify-content: start; gap: .75rem; max-width: 100%}
+.room-filters {background: #faf8f4; border-top: 1px solid #e7e1d7}
+.room-register label {display: grid; gap: .3rem; font-size: .8rem; font-weight: 600; min-width: 0; flex: 1 1 9rem}
+.room-register :is(select,input,button) {background: white; border: 1px solid #8290a1; color: #102a56; min-height: 44px; border-radius: 6px; padding: .5rem .7rem; min-width: 0; width: 100%; font-size: .93rem; font-weight: 400}
+.room-register button {width: auto; font-weight: 600; background: #102a56; color: white; padding-inline: 1.2rem; cursor: pointer}
+.room-register button:hover {background: #193c64}
+.room-filters a {padding: .6rem}
+.room-register table {width: 100%; table-layout: fixed; text-align: left; border-collapse: collapse}
+.room-register :is(th,td) {border-top: 1px solid #e7e1d7; padding: .9rem 1rem; vertical-align: middle}
+.room-register th, .room-label {font-size: .78rem; font-weight: 600; color: #52647a}
+.room-register th {background: #f1e9dc; padding-block: .6rem}
+.room-register :is(td:last-child,td small)::first-letter {text-transform: uppercase}
+.room-register tbody tr:hover {background: #faf8f4}
+.room-register td a {display: inline-block; padding-block: .35rem}
+.room-ref {font-family: var(--font-geist-mono),monospace; font-size: .81rem}
+.room-facts {display: grid; grid-template-columns: 1.25fr repeat(3,1fr); gap: 1.2rem; border-block: 1px solid #ded5c5; background: #faf8f4}
+.room-label {display: block; margin-bottom: .3rem}
+.room-capacity {min-width: 0; align-self: center}
+.room-meter {position: relative; display: flex; height: 8px; margin: .4rem 0; background: #dce6ee}
+.room-meter i {background: #102a56}
+.room-meter i + i {background: #e8622c}
+.room-meter::after {position: absolute; inset: 0; content: ""; background-image: linear-gradient(to right,transparent calc(100% - 2px),white 0); background-size: inherit}
+@container rooms (max-width: 730px) {
+  .room-facts {grid-template-columns: repeat(2,minmax(0,1fr))}
+  .room-register table, .room-register tbody {display:block}
+  .room-register thead {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  .room-register tr {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:.85rem 1rem; gap:.85rem; border-top:1px solid #ded5c5}
+  .room-register td {display:block; padding:0; border:0}
+  .room-register td::before {content:attr(data-label); display:block; margin-bottom:.2rem; color:#52647a; font-size:.76rem}
+  .room-register td:first-child {grid-column:1/-1}
+  .room-register td a {min-height:40px; padding-block:.55rem}
+}
+@container rooms (max-width: 400px) {
+  .room-register form, .room-register form label {width:100%; flex-basis:100%}
+  .room-register :is(.room-facts,tr) {grid-template-columns:minmax(0,1fr)}
+  .room-register :is(input,select) {font-size:1rem}
+}
